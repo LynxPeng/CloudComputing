@@ -1,0 +1,8 @@
+.git
+.conda
+.smoke-results
+**/__pycache__
+.env
+web/node_modules
+web/dist
+debug.log

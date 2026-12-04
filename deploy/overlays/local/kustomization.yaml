@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: traincloud
+resources:
+  - ../../base
+  - namespace.yaml
+  - postgres.yaml
+  - artifacts.yaml
+patches:
+  - target:
+      kind: ConfigMap
+      name: traincloud-execution
+    patch: |-
+      - op: replace
+        path: /data/GPU_RESOURCE
+        value: nvidia.com/gpu.shared
+      - op: add
+        path: /data/RUNTIME_CLASS
+        value: nvidia
+      - op: add
+        path: /data/ALLOW_PYTHON_REWARDS
+        value: "true"
+      - op: add
+        path: /data/MAX_MODEL_PARAMETERS
+        value: "30000000"
+      - op: add
+        path: /data/MAX_TRAIN_BATCH_SIZE
+        value: "4"
+      - op: add
+        path: /data/MAX_SEQUENCE_LENGTH
+        value: "512"

@@ -1,0 +1,87 @@
+"""Execute a stage from a persisted input manifest and commit its output."""
+
+import argparse
+import json
+import os
+import sys
+import traceback
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from uuid import UUID
+
+from traincloud.artifacts import run_directory, write_json
+from traincloud.prepare_data import prepare_data
+from traincloud.prepare_model import prepare_model
+from traincloud.training import run_training
+from traincloud.grpo import run_grpo
+from traincloud.evaluation import evaluate
+from traincloud.tracking import archive_run
+
+
+class JobLogStream:
+    def __init__(self, console, log):
+        self.console = console
+        self.log = log
+
+    def write(self, text):
+        self.log.write(text)
+        return self.console.write(text)
+
+    def flush(self):
+        self.log.flush()
+        self.console.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.console, name)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--stage", required=True)
+    parser.add_argument("--run", type=UUID, required=True)
+    parser.add_argument("--attempt", type=int, required=True)
+    args = parser.parse_args()
+    root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
+    directory = run_directory(root, args.run, args.attempt)
+    with (directory / "worker.log").open("a", encoding="utf-8", buffering=1) as log:
+        with redirect_stdout(JobLogStream(sys.stdout, log)), redirect_stderr(JobLogStream(sys.stderr, log)):
+            try:
+                print(json.dumps({"event": "worker_started", "stage": args.stage, "attempt": args.attempt}), flush=True)
+                execute(root, args.run, args.attempt, args.stage)
+            except Exception:
+                traceback.print_exc()
+                raise SystemExit(1) from None
+
+
+def execute(root, run_id, attempt, stage):
+    directory = run_directory(root, run_id, attempt)
+    request = json.loads((directory / "request.json").read_text(encoding="utf-8"))
+    if request["stage"] != stage:
+        raise ValueError("Request stage does not match the Kubernetes Job")
+
+    if stage == "prepare-data":
+        result = prepare_data(root, directory, request["config"])
+    elif stage == "prepare-model":
+        result = prepare_model(root, directory, request["config"], request["upstream"])
+    elif stage in {"pretrain", "continue-pretrain", "sft"}:
+        result = run_training(root, directory, request)
+    elif stage == "grpo":
+        result = run_grpo(root, directory, request)
+    elif stage == "evaluate":
+        result = evaluate(root, directory, request)
+    else:
+        raise ValueError(f"Unknown worker stage {stage}")
+    try:
+        tracking_id = archive_run(root, directory, run_id, attempt, request, result)
+        if tracking_id:
+            result["mlflow_run_id"] = tracking_id
+    except Exception as error:
+        result["tracking_error"] = f"MLflow archive failed ({type(error).__name__})"
+        print(json.dumps({"event": "tracking_error", "type": type(error).__name__}), flush=True)
+    write_json(directory / "result.json", result)
+    print(json.dumps({"event": "result_committed", **result}), flush=True)
+    return result
+
+
+if __name__ == "__main__":
+    main()

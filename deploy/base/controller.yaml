@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: traincloud-controller
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: traincloud-controller
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, create, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: traincloud-controller
+subjects:
+  - kind: ServiceAccount
+    name: traincloud-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: traincloud-controller
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traincloud-execution
+data:
+  WORKER_IMAGE: traincloud/data-worker:dev
+  TRAINING_IMAGE: traincloud/training-worker:dev
+  ARTIFACTS_CLAIM: traincloud-artifacts
+  GPU_RESOURCE: nvidia.com/gpu
+  ENABLED_STAGES: prepare-data,prepare-model,pretrain,continue-pretrain,sft,grpo,evaluate
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traincloud-controller
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: traincloud-controller}
+  template:
+    metadata:
+      labels: {app: traincloud-controller}
+    spec:
+      serviceAccountName: traincloud-controller
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: controller
+          image: traincloud/control-plane:dev
+          command: [python, -m, traincloud.controller]
+          envFrom:
+            - configMapRef: {name: traincloud-execution}
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: traincloud-database, key: database-url}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: {fieldPath: metadata.namespace}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: artifacts, mountPath: /artifacts}
+      volumes:
+        - name: artifacts
+          persistentVolumeClaim: {claimName: traincloud-artifacts}

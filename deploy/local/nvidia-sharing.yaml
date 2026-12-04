@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traincloud-nvidia-sharing
+  namespace: kube-system
+data:
+  plugin.yaml: |
+    version: v1
+    flags:
+      migStrategy: none
+      failOnInitError: true
+      plugin:
+        deviceListStrategy: envvar
+    sharing:
+      timeSlicing:
+        renameByDefault: true
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 2
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: traincloud-nvidia-device-plugin
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: traincloud-nvidia-device-plugin
+  template:
+    metadata:
+      labels:
+        app: traincloud-nvidia-device-plugin
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical
+      runtimeClassName: nvidia
+      nodeSelector:
+        traincloud.io/local-gpu: "true"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: device-plugin
+          image: nvcr.io/nvidia/k8s-device-plugin:v0.19.1
+          args: [--config-file=/etc/traincloud/plugin.yaml]
+          env:
+            - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+            - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: plugin-socket, mountPath: /var/lib/kubelet/device-plugins}
+            - {name: configuration, mountPath: /etc/traincloud, readOnly: true}
+      volumes:
+        - name: plugin-socket
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+            type: Directory
+        - name: configuration
+          configMap:
+            name: traincloud-nvidia-sharing

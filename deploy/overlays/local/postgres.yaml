@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: traincloud-postgres
+spec:
+  clusterIP: None
+  selector: {app: traincloud-postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: postgres}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: traincloud-postgres
+spec:
+  serviceName: traincloud-postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: traincloud-postgres}
+  template:
+    metadata:
+      labels: {app: traincloud-postgres}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:17.7-bookworm
+          ports:
+            - {name: postgres, containerPort: 5432}
+          env:
+            - {name: POSTGRES_USER, value: traincloud}
+            - {name: POSTGRES_DB, value: traincloud}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: traincloud-database, key: password}
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, "127.0.0.1", -U, traincloud, -d, traincloud]
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: database, mountPath: /var/lib/postgresql/data}
+  volumeClaimTemplates:
+    - metadata:
+        name: database
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 5Gi}
