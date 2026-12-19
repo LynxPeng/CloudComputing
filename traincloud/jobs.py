@@ -34,6 +34,7 @@ class JobSettings:
     elastic_pool: str = ""
     nfs_server: str = ""
     nfs_path: str = ""
+    code_map: str = ""
 
 
 def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) -> dict:
@@ -115,6 +116,10 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
                                  "effect": "NoSchedule"}],
                    volumes=[{"name": "artifacts", "nfs": {"server": settings.nfs_server,
                                                          "path": settings.nfs_path}}])
+        if settings.code_map:
+            pod["volumes"].append({"name": "release-code", "configMap": {"name": settings.code_map}})
+            container["volumeMounts"].append({"name": "release-code", "mountPath": "/app/traincloud",
+                                              "readOnly": True})
     if gpu and settings.runtime_class:
         pod["runtimeClassName"] = settings.runtime_class
     if gpu and settings.node_selector:

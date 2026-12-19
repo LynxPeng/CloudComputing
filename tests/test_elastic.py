@@ -1,5 +1,6 @@
 """Offline tests. No Kubernetes or Alibaba Cloud credentials required."""
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Obj
@@ -19,6 +20,15 @@ SETTINGS = JobSettings("traincloud", "worker", "claim", "", elastic_pool="test",
 
 
 class ElasticTests(unittest.TestCase):
+    def test_worker_uses_release_that_created_its_job(self):
+        pinned = replace(SETTINGS, code_map="tc-code-aabbcc")
+        job = training_job(uuid4(), 1, "pretrain", pinned)["spec"]["template"]["spec"]
+        self.assertEqual(job["volumes"][-1]["configMap"]["name"], pinned.code_map)
+        mount = job["containers"][0]["volumeMounts"][-1]
+        self.assertEqual(mount["mountPath"], "/app/traincloud")
+        self.assertTrue(mount["readOnly"])
+        self.assertEqual(job["volumes"][0]["name"], "artifacts")
+
     def test_pack_then_scale_then_reject(self):
         tasks = [(i, NEED) for i in range(9)]
         decisions = list(plan({}, [], tasks, [], 671))

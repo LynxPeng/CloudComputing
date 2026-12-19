@@ -209,6 +209,7 @@ def main():
         worker_image=os.environ["WORKER_IMAGE"],
         training_image=os.getenv("TRAINING_IMAGE"),
         elastic_pool=os.getenv("ELASTIC_POOL", ""),
+        code_map=os.getenv("TRAINCLOUD_CODE_MAP", ""),
         nfs_server=os.getenv("ARTIFACT_NFS_SERVER", ""),
         nfs_path=os.getenv("ARTIFACT_NFS_PATH", ""),
         allow_python_rewards=os.getenv("ALLOW_PYTHON_REWARDS") == "true",
