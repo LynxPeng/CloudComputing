@@ -2,6 +2,21 @@
 
 TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户选择模型、数据、训练参数和 GRPO 奖励配置，平台负责调度、状态、监控和产物管理。项目范围、里程碑与验收条件见 [实施方案](docs/implementation-plan.md) 和 [实施进度](docs/implementation-progress.md)。
 
+后端支持将公开 Hugging Face 模型、数据集导入为可复用资产版本，并按阶段配置详细训练参数。参数使用严格白名单校验，实际采用的 Trainer 与优化器配置可查询。接口示例、支持范围、网络出口配置与前端待办见 [Hugging Face 训练接口](docs/huggingface-training-api.md) 和 [前后端交接](docs/frontend-backend-handoff.md)。
+
+北京 CPU 演示可用 [弹性计算池](deploy/elastic/README.md)。管理员在集群管理中查看节点、费用估算和回收记录。计算节点可缩至零，提交任务会触发按量付费。默认本地部署保留原 GPU 调度。
+
+## 获取源码
+
+使用有仓库读取权限的 GitHub 账号，在 Linux 或 WSL 中克隆源码。默认分支为 `main`。[GitHub 私有仓库](https://github.com/LynxPeng/CloudComputing)
+
+```bash
+git clone https://github.com/LynxPeng/CloudComputing.git
+cd CloudComputing
+```
+
+在本机搭建 Demo 时使用 [WSL K3s 参考环境](#本地参考环境)。已有 Linux Kubernetes 集群时，按 [迁移步骤](#迁移到另一套-linux-kubernetes-集群) 准备目标镜像仓库、GPU、数据库，以及保存训练数据和检查点的共享持久卷。验收脚本在当前部署机生成 `.smoke-results/`，该目录由 Git 忽略。
+
 ## GPU 集群验证
 
 在具备 `bash`、`kubectl` 和目标集群访问权限的 Linux 或 WSL 中运行以下命令。集群须已提供两个可调度 GPU 额度，以及能由这些作业共同访问的持久卷。
@@ -46,18 +61,115 @@ docker build -f containers/training-worker.Dockerfile -t traincloud/training-wor
 docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 ```
 
-- **本地集群**使用 `deploy/overlays/local`，部署 API 和 PostgreSQL。先创建 `traincloud` 命名空间及其中的 `traincloud-database` Secret。Secret 包含 PostgreSQL `password` 和与其匹配的 `database-url`，后者指向 `traincloud-postgres:5432/traincloud`。为节点准备镜像后执行 `kubectl apply -k deploy/overlays/local`。
+- **本地集群**使用 `deploy/overlays/local`，部署 API、任务控制器、工作台和 PostgreSQL。先创建 `traincloud` 命名空间及其中的 `traincloud-database` Secret。Secret 包含 PostgreSQL `password` 和与其匹配的 `database-url`，后者指向 `traincloud-postgres:5432/traincloud`。为节点准备镜像后执行 `kubectl apply -k deploy/overlays/local`。
 - **其他 Kubernetes 集群**可基于 `deploy/overlays/cloud-example` 配置控制平面、网页、数据与 GPU 工作镜像，提供连接已有 PostgreSQL 的 `traincloud-database` Secret，以及 `traincloud-artifacts` PVC。多节点上，该卷需能被服务和工作 Pod 共同读写，例如使用支持 `ReadWriteMany` 的存储类。节点需要 NVIDIA GPU 运行时和设备插件。通过 ConfigMap 设置目标集群实际的 `GPU_RESOURCE`、可选的 `RUNTIME_CLASS`、`GPU_NODE_SELECTOR`、`GPU_TOLERATIONS` 和 `WORKER_IMAGE_PULL_SECRETS`。云集群无需复制 WSL 的 NVIDIA DaemonSet。
 - **实验跟踪**可使用 `deploy/overlays/local-tracking`，在本地部署独立的 MLflow 服务和持久卷。云部署可以在 ConfigMap 中指定已有的 `MLFLOW_TRACKING_URI`，并要求其为新实验提供代理产物存储，例如共享文件系统或 S3。
 - 通过 `kubectl -n traincloud port-forward svc/traincloud-web 8080:8080` 在本机打开 `http://127.0.0.1:8080`。API 文档可单独用 `kubectl -n traincloud port-forward svc/traincloud-api 8000:8000` 后访问 `/docs`。这些入口以受信团队的私有访问为使用范围。
 
-本地参考配置允许受信团队上传 Python 奖励插件。插件会在训练容器内实际运行，并与训练作业共享所挂载的产物卷。云集群的示例默认禁用上传 Python 代码。只有在用户和作业代码可信时，由部署管理员同时为 API 和训练作业启用 `ALLOW_PYTHON_REWARDS`。
+本机覆盖层使用控制面 `lineage-20261212-r2`、Web `lineage-20261212`、训练执行器 `hf-20261205-r4` 和数据执行器 `handoff-20261205`。构建本机部署镜像时，将上面命令中的 `:dev` 换成对应标签，并导入 WSL K3s 的镜像存储。已部署的本机项目可以在 Windows 项目根目录执行下列命令。
+
+```powershell
+./deploy/local/start-project.ps1
+```
+
+脚本启动已有 K3s，等待 API、控制器、Web 和 MLflow 就绪，并保持 WSL 后台进程及可自动重连的端口转发。工作台入口为 `http://127.0.0.1:18089/`，API 文档为 `http://127.0.0.1:18088/docs`。重启 Windows 或执行 `wsl --shutdown` 后重新运行该脚本。它只启动已部署的项目，不负责首次安装或构建镜像。
+
+前后端交接接口可通过 `python tests/verify_handoff_api.py http://127.0.0.1:18089` 实机复测；脚本会使用登录账号新建一组资产和队列，执行微型 GPU 预训练、完整恢复、提升、下载重导入和评估。
+
+本地参考配置允许管理员上传和运行 Python 奖励插件。插件在训练容器内执行，并与训练作业共享所挂载的产物卷。普通用户可选择内置奖励。云集群的示例默认禁用上传 Python 代码。只有在管理员和作业代码可信时，由部署管理员同时为 API 和训练作业启用 `ALLOW_PYTHON_REWARDS`。
 
 ### 迁移到另一套 Linux Kubernetes 集群
 
 1. 将四个 OCI 镜像推送到目标节点可访问的镜像仓库。给各镜像使用固定版本标签或摘要。私有仓库需要为 API、控制器和 Web 的 Pod 配置 `imagePullSecrets`，并通过 `WORKER_IMAGE_PULL_SECRETS` 给动态创建的作业传递拉取凭证。
 2. 从 `deploy/overlays/cloud-example` 创建目标环境覆盖层，填入镜像、GPU 资源名称和节点调度参数。为目标命名空间提供数据库 Secret 和共享 PVC。存储需允许容器用户和组 `10001` 读写，满足跨节点需求时选择支持 `ReadWriteMany` 的卷。
 3. 用目标 kubeconfig 对覆盖层执行 `kubectl apply --dry-run=server -k <overlay>`，再执行实际部署。等控制面和工作台 Ready，并核对控制器 Pod 内的 `WORKER_IMAGE` 与 `TRAINING_IMAGE` 后，运行七阶段集成检查。在拥有两个可调度 GPU 额度的验收范围内追加 `--lifecycle`。记录节点、PVC、作业及镜像拉取事件，作为迁移结果。
+
+## 账户与登录 API
+
+普通用户默认进入工作台首页，查看资产数量、任务状态、近七天提交量和近期任务。管理员默认进入集群管理，可切换节点与硬件、工作负载、网关与服务、存储、虚拟机、事件和账号管理。
+
+| 接口 | 数据范围 |
+| --- | --- |
+| `GET /api/overview` | 当前账号的资产、版本、实验队列、任务计数及近期记录；管理员查看全平台汇总。 |
+| `GET /api/admin/cluster` | 管理员只读集群快照，包含节点、Pod、工作负载、网络、PVC、虚拟机及异常事件；普通用户返回 403。 |
+
+集群采集使用 `traincloud-api` ServiceAccount 的只读 RBAC，CPU/内存用量来自 Metrics API。每个数据源返回独立状态，未安装、无权限或采集失败不会伪装成零用量。本机启动脚本同时运行 `traincloud-hardware-collector`，每 15 秒从 WSL 的 CPU 信息和 `nvidia-smi` 更新 `traincloud-hardware` ConfigMap；超过 60 秒的样本标为过期。物理显存/利用率是整卡数据，GPU 调度额度来自 Kubernetes 资源分配，两者分别呈现。其他集群可不配置 `HARDWARE_CONFIGMAP`，或提供相同快照结构的采集适配器。
+
+虚拟机页读取已安装的 KubeVirt API；当前 WSL K3s 未安装 KubeVirt，页面显示未接入及 WSL2 节点信息。集群页面目前提供查看和筛选，不提供资源删除或虚拟机启停操作。
+
+部署后，在终端创建首个管理员。命令以隐藏输入读取密码并要求确认。
+
+```bash
+kubectl -n traincloud exec -it deployment/traincloud-api -- \
+  python -m traincloud.accounts create-admin admin
+```
+
+| 接口 | 用途 |
+| --- | --- |
+| `POST /api/auth/login` | 提交 `username` 和 `password`，由服务端设置会话 Cookie，返回 `id`、`username` 和 `role` |
+| `GET /api/auth/me` | 获取当前账号和角色，供前端进入普通用户工作台或管理页 |
+| `POST /api/auth/logout` | 撤销当前会话 |
+| `GET /api/admin/users` | 管理员查看账号列表 |
+| `POST /api/admin/users` | 管理员用 `username` 和 `password` 创建普通用户 |
+
+同源客户端由浏览器保存 `HttpOnly` 会话 Cookie。登录及其他写请求须携带 `X-TrainCloud-Request: 1`。新密码须为 15 至 128 个字符，会话有效期为 8 小时。通用部署默认启用 `Secure` Cookie，通过 HTTPS 访问。本地覆盖层允许在 `localhost` 的 HTTP 端口转发中使用会话。
+
+普通用户的实验、任务、指标、导出和上传产物复用按账号归属校验。管理员可以查看和管理全部实验，包括升级前的历史实验。`/healthz` 继续供集群探针使用。
+
+## 资产和实验队列 API
+
+工作台可先展示资产和任务。实验是一条按添加顺序执行的队列。用户也可以提交独立任务，直接使用自己的任何已登记版本。各实验队列以及独立任务共享 Kubernetes 资源池。
+
+| 操作 | API |
+| --- | --- |
+| 查询、命名资产及查看版本 | `GET /api/assets`，`GET` 或 `PATCH /api/assets/{id}` |
+| 查看版本来源、生产任务的输入及下游任务 | `GET /api/asset-versions/{id}` |
+| 查看一个模型系列的全部分支 | `GET /api/model-lineage?version_id={版本 ID}`，省略版本时默认显示最近更新的系列 |
+| 按种类和格式直接分页查询版本 | `GET /api/asset-versions?kind=model&format=checkpoint&limit=100&offset=0` |
+| 将检查点登记为命名模型 | `POST /api/asset-versions/{id}/promote`，传 `name` 新建模型资产，或传 `target_asset_id` 向自己的模型资产追加版本 |
+| 下载模型版本、检查点权重包或评估报告 | `GET /api/asset-versions/{id}/download` |
+| 上传数据或模型 | `POST /api/datasets` 或 `POST /api/models`。传 `collection_id` 可在现有资产下追加版本，响应含 `asset_version_id` |
+| 查看、提交独立任务 | `GET` 或 `POST /api/tasks`，`GET /api/tasks/{id}` |
+| 创建实验队列并追加任务 | `POST /api/experiments`，`POST /api/experiments/{id}/tasks` |
+| 查看队列与排序后的任务 | `GET /api/experiments`，`GET /api/experiments/{id}` |
+| 取消、重试和查看任务结果 | `/api/tasks/{id}/cancel`、`retry`、`metrics`、`observations`、`export` |
+| 查询训练曲线与指标说明 | `/api/tasks/{id}/metrics/series`；支持选指标、步数区间、历史 attempt 和降采样，详见 [训练监测接口](docs/training-metrics-api.md) |
+
+例如，用已登记的数据集和检查点权重提交一个指令微调任务。每个输入值都是版本 ID。`output_asset_id` 可选，用于把结果追加到一项已有资产。
+
+```json
+{
+  "stage": "sft",
+  "inputs": {
+    "dataset": "替换为已处理的数据集版本 ID",
+    "model": "替换为检查点版本 ID"
+  },
+  "config": {"steps": 20, "save_steps": 5}
+}
+```
+
+- 需要使用同一队列中较早任务的产出时，可将输入写成 `{"task_id": "上游任务 ID"}`。任务准备就绪后，控制器将它锁定为实际产出的版本。较早任务失败或取消后，后续独立任务可以继续，依赖其产出的任务会受阻。
+- 使用 `resume_checkpoint_id` 完整续跑时，提交原训练阶段。服务端沿用原配置及已锁定的输入，检查点须位于原训练计划结束前。要改用新数据或新配置，可以用上例的 `inputs.model` 从该检查点的权重开始。
+- 新任务发布的检查点会保留独立快照。存储用量随保留版本增加，可通过 `save_steps` 控制保存频率。升级时登记已有归属记录的上传及仍在卷上的历史产出和完整检查点，历史工作流仍可通过 `/api/pipelines` 使用。
+
+通过本机工作台或 API 端口转发，可运行 `python tests/verify_asset_queue.py http://127.0.0.1:8080` 验证队列、运行中的检查点分叉、跨实验复用和评估。
+
+版本列表及详情直接提供 `source_stage`、`source_total_steps` 和 `can_full_resume`；模型提升保留 `metadata.promoted_from_version_id`，引用同一检查点快照。下载的模型包只包含权重、配置与 Tokenizer，完整训练状态恢复仍使用平台内的检查点 ID。实验列表支持 `mode=queue` 筛选，包含 `task_count` 和 `succeeded_count`。具体字段、状态码、权限边界及前端替换兼容逻辑的入口见 [前后端交接文档](docs/frontend-backend-handoff.md#后端落实与前端接入契约2026-12-05)。
+
+## 模型分支图
+
+进入「模型与检查点」，从左侧选择系列。图从左向右展示模型配置、检查点和训练产物。点击检查点可查看保存内容、回到训练起点、发起训练或将快照提升为命名模型。切换到「资产列表」可重命名资产、追加版本和查看数据来源。
+
+| 图中标记 | 含义 |
+| --- | --- |
+| 蓝色实线 | 从模型配置随机初始化 |
+| 紫色实线 | 只加载父版本的权重，优化器和步数从头开始 |
+| 绿色虚线 | 断点续训，恢复原训练状态与进度 |
+| 橙色点线 | 为同一快照登记命名模型 |
+
+空心圆表示检查点，方块表示模型。用鼠标拖动画布、缩放或搜索版本。选中节点后，左右方向键沿来源和后续版本移动，上下方向键切换相邻分支，Home 返回根节点，End 跳到当前分支末尾。分叉点和当前所选版本在长链折叠时保持可见。
+
+在 Node.js 24 下运行 `npm --prefix web test` 验证布局。要在已部署的集群中生成真实演示系列，在项目 Conda 环境运行 `python tests/verify_model_lineage.py http://127.0.0.1:18089`。脚本使用登录账号创建微型七阶段流水线和两个训练分支，会占用 GPU 并保留生成的资产。详见[模型分支图接口](docs/frontend-backend-handoff.md#模型分支图)。
 
 ## 使用训练工作台
 
@@ -66,7 +178,7 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 3. 在阶段配置中设置训练步数 `steps`、检查点间隔 `save_steps`、`batch_size`、`sequence_length`、学习率和随机种子。GRPO 另可指定 `num_generations`、`max_prompt_length`、`max_completion_length`、`beta` 和奖励权重。训练版本、父模型和产物位置会显示于结果中。
 4. 在任务页查看训练进度、损失、奖励、用量和作业日志。GRPO 会为每次执行保留最多 16 条实际生成样例及分项奖励，可在工作台展开查看。失败或取消后，可从最近一次完整检查点恢复，或创建新尝试。评估阶段完成后可下载模型和报告。
 
-手动演示可以上传 [英文小样本](examples/english-micro.jsonl)，为数据准备保留 `text`、`prompt` 和 `completion`，分别映射到同名字段。选择本地允许的 [长度奖励示例](examples/reward_length.py) 时，将上传后返回的插件 ID 填入 GRPO 配置中的 `rewards`。
+手动演示可以上传 [英文小样本](examples/english-micro.jsonl)，为数据准备保留 `text`、`prompt` 和 `completion`，分别映射到同名字段。管理员选择本地允许的 [长度奖励示例](examples/reward_length.py) 时，将上传后返回的插件 ID 填入 GRPO 配置中的 `rewards`。
 
 ```json
 {
@@ -78,27 +190,23 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 自定义插件可通过 `prompts`、`completions`、`completion_ids`、`trainer_state` 和数据的附加列访问本批次信息。`parameters` 来自阶段配置。每个插件按生成结果的顺序返回等长的有限数值列表。在禁用 Python 上传的部署中，使用 `{"rewards": [{"type": "unique_characters"}]}` 即可尝试内置奖励。
 
-使用项目 Conda 环境运行 `python -m unittest discover -s tests -v` 验证作业配置。也可在项目的 Python 开发容器中执行同一命令。
+使用项目 Conda 环境运行 `python -m unittest discover -s tests -v` 验证作业配置。测试登录及权限时，在该环境安装 `httpx==0.28.1`，设置 `TRAINCLOUD_TEST_DATABASE_URL` 指向可创建临时 schema 的 PostgreSQL 测试库，再执行同一命令。
 
-控制平面与控制器部署后，可以用下面的集成检查上传小数据集、启动 Kubernetes Job，并核对 API 返回的数据版本和划分统计。
-
-```bash
-kubectl -n traincloud exec -i deployment/traincloud-api -- python - < tests/verify_data_pipeline.py
-```
-
-GPU 七阶段集成检查覆盖分词缓存复用、训练日志与生成样例、模型导出、重新导入和再次评估。脚本使用小型英文合成数据。若集群禁用 Python 奖励上传，传入 `--builtin-reward`。启用 MLflow 的部署可追加 `--require-tracking`，核验每个阶段是否获得归档 ID。
+控制平面与控制器部署后，可通过本地端口转发和一个已创建的账号验证数据准备。验收客户端会在终端提示输入账号和密码。
 
 ```bash
-kubectl -n traincloud exec -i deployment/traincloud-api -- python - < tests/verify_k8s_training.py
+kubectl -n traincloud port-forward svc/traincloud-api 8000:8000
+# 在另一终端执行
+python tests/verify_data_pipeline.py http://127.0.0.1:8000
 ```
 
-在配置了两个 GPU 调度额度的专用验收资源池中，可以追加 `--lifecycle`，检查双 GRPO 作业同时推进、第三个作业等待和接续、取消以及检查点恢复。
+GPU 七阶段集成检查覆盖分词缓存复用、训练日志与生成样例、模型导出、重新导入和再次评估。脚本使用小型英文合成数据。普通账号使用 `--builtin-reward`，验证 Python 奖励插件时使用启用该功能的部署和管理员账号。启用 MLflow 的部署可追加 `--require-tracking`，核验每个阶段是否获得归档 ID。
 
 ```bash
-kubectl -n traincloud exec -i deployment/traincloud-api -- python - --lifecycle < tests/verify_k8s_training.py
+python tests/verify_k8s_training.py http://127.0.0.1:8000 --builtin-reward
 ```
 
-从另一台部署机复测时，可以指定已有 Kubernetes context 和命名空间。脚本会保存流水线结果、节点、PVC、作业及调度事件，供部署验收复核。
+在配置了两个 GPU 调度额度的专用验收资源池中，可以追加 `--lifecycle`，检查双 GRPO 作业、第三个作业等待和接续、取消以及检查点恢复。脚本可以指定已有 Kubernetes context 和命名空间，自动创建临时本机端口转发，并保存流水线结果、节点、PVC、作业及调度事件。
 
 ```bash
 KUBE_CONTEXT=my-gpu-cluster SMOKE_NAMESPACE=traincloud \

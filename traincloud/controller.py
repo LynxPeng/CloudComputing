@@ -12,8 +12,9 @@ from kubernetes.client.exceptions import ApiException
 from psycopg.types.json import Jsonb
 
 from traincloud.artifacts import run_directory, write_json
+from traincloud import catalog
 from traincloud.database import Database
-from traincloud.jobs import CPU_STAGES, GPU_STAGES, JobSettings, training_job
+from traincloud.jobs import CPU_STAGES, GPU_STAGES, POOL_GATE, REJECTED, JobSettings, training_job
 
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,14 @@ class Controller:
 
     def reconcile(self, run_id):
         with self.db.connect() as connection:
+            candidate = connection.execute(
+                "SELECT p.id, p.mode FROM run AS r LEFT JOIN pipeline AS p ON p.id = r.pipeline_id WHERE r.id = %s",
+                (run_id,),
+            ).fetchone()
+            if candidate is None:
+                return
+            if candidate["mode"] == "queue" and self.db.lock_queue(connection, candidate["id"], skip_locked=True) is None:
+                return
             run = connection.execute(
                 """SELECT * FROM run WHERE id = %s
                    AND status IN ('waiting', 'submitted', 'pending', 'running', 'canceling')
@@ -52,19 +61,30 @@ class Controller:
             ).fetchone()
             if run is None:
                 return
+            if run["publish_checkpoints"] and run["status"] != "waiting":
+                catalog.register_checkpoints(connection, self.root, run)
             if run["status"] == "canceling":
                 self.cancel(connection, run)
                 return
             predecessors = connection.execute(
-                "SELECT id, stage, status, result FROM run WHERE pipeline_id = %s AND position < %s ORDER BY position",
+                "SELECT id, stage, status, attempt, result FROM run WHERE pipeline_id = %s AND position < %s ORDER BY position",
                 (run["pipeline_id"], run["position"]),
             ).fetchall()
-            if any(prior["status"] in {"failed", "canceled", "blocked"} for prior in predecessors):
+            if candidate["mode"] == "workflow" and any(prior["status"] in {"failed", "canceled", "blocked"}
+                                                        for prior in predecessors):
                 self.update(connection, run_id, "blocked", message="An upstream run did not succeed")
                 return
-            if any(prior["status"] != "succeeded" for prior in predecessors):
-                self.update(connection, run_id, "waiting", message="Waiting for upstream outputs")
+            if any(prior["status"] in {"waiting", "submitted", "pending", "running", "canceling"} for prior in predecessors):
+                self.update(connection, run_id, "waiting", message="Waiting for earlier tasks in the queue")
                 return
+            if candidate["mode"] == "queue":
+                readiness = catalog.resolve_task_inputs(connection, run_id)
+                if readiness in {"waiting", "blocked"}:
+                    self.update(connection, run_id, readiness, message="Waiting for the selected task output"
+                                if readiness == "waiting" else "The selected task did not publish its output")
+                if readiness != "ready":
+                    # Persist resolved versions before creating a Job in a separate reconciliation.
+                    return
 
             namespace = self.settings.namespace
             job_spec = training_job(run_id, run["attempt"], run["stage"], self.settings)
@@ -78,11 +98,18 @@ class Controller:
                 if run["job_uid"] is not None:
                     self.update(connection, run_id, "failed", message="The Kubernetes Job is missing")
                     return
+                if candidate["mode"] == "workflow":
+                    # Preserve the workflow worker's existing run-based request and result contract.
+                    catalog.record_workflow_inputs(connection, run, predecessors)
+                    inputs = {}
+                else:
+                    inputs = catalog.worker_inputs(connection, run_id)
                 write_json(directory / "request.json", {
                     "stage": run["stage"], "config": run["config"],
-                    "resume_checkpoint": run["resume_checkpoint"],
+                    "inputs": inputs, "publish_checkpoints": run["publish_checkpoints"],
+                    "resume_checkpoint": run["resume_checkpoint"] or inputs.get("resume", {}).get("path"),
                     "upstream": [{"id": str(row["id"]), "stage": row["stage"], "result": row["result"]}
-                                 for row in predecessors],
+                                 for row in predecessors if candidate["mode"] == "workflow"],
                 })
                 job = self.batch.create_namespaced_job(namespace, job_spec, _request_timeout=10)
                 self.update(connection, run_id, "submitted", uid=job.metadata.uid)
@@ -106,6 +133,7 @@ class Controller:
                 except (OSError, ValueError) as error:
                     self.update(connection, run_id, "failed", uid, f"Invalid result manifest: {error}")
                     return
+                catalog.register_result(connection, run, result)
                 self.update(connection, run_id, "succeeded", uid, result=result)
             elif "Failed" in conditions:
                 failed = conditions["Failed"]
@@ -114,6 +142,15 @@ class Controller:
                 pods = self.core.list_namespaced_pod(
                     namespace, label_selector=f"job-name={name}", _request_timeout=10,
                 ).items
+                if self.settings.elastic_pool:
+                    for pod in pods:
+                        reason = (pod.metadata.annotations or {}).get(REJECTED)
+                        if reason and any(g.name == POOL_GATE for g in pod.spec.scheduling_gates or []):
+                            self.batch.delete_namespaced_job(name, namespace, body=client.V1DeleteOptions(
+                                preconditions=client.V1Preconditions(uid=uid), propagation_policy="Foreground",
+                            ), _request_timeout=10)
+                            self.update(connection, run_id, "failed", uid, reason)
+                            return
                 active = next((pod for pod in pods if pod.status.phase == "Running"), None)
                 waiting_reason = next((condition.message for pod in pods for condition in pod.status.conditions or []
                                        if condition.type == "PodScheduled" and condition.status == "False"), None)
@@ -171,8 +208,14 @@ def main():
         namespace=os.environ["POD_NAMESPACE"],
         worker_image=os.environ["WORKER_IMAGE"],
         training_image=os.getenv("TRAINING_IMAGE"),
+        elastic_pool=os.getenv("ELASTIC_POOL", ""),
+        nfs_server=os.getenv("ARTIFACT_NFS_SERVER", ""),
+        nfs_path=os.getenv("ARTIFACT_NFS_PATH", ""),
         allow_python_rewards=os.getenv("ALLOW_PYTHON_REWARDS") == "true",
         tracking_uri=os.getenv("MLFLOW_TRACKING_URI"),
+        import_environment={name: os.environ['HUB_IMPORT_' + name] for name in
+                            ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'HF_MAX_MODEL_BYTES', 'HF_MAX_DATASET_BYTES')
+                            if 'HUB_IMPORT_' + name in os.environ},
         gpu_limits={name: int(os.environ[name]) for name in
                     ("MAX_MODEL_PARAMETERS", "MAX_TRAIN_BATCH_SIZE", "MAX_SEQUENCE_LENGTH") if name in os.environ},
         artifacts_claim=os.environ["ARTIFACTS_CLAIM"],
@@ -187,6 +230,7 @@ def main():
         raise ValueError("ENABLED_STAGES contains an unknown stage")
     controller = Controller(database, client.BatchV1Api(), client.CoreV1Api(), settings,
                             Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), enabled_stages)
+    catalog.backfill(database, controller.root)
     reconcile_until_stopped(controller)
 
 

@@ -36,7 +36,7 @@ data:
   TRAINING_IMAGE: traincloud/training-worker:dev
   ARTIFACTS_CLAIM: traincloud-artifacts
   GPU_RESOURCE: nvidia.com/gpu
-  ENABLED_STAGES: prepare-data,prepare-model,pretrain,continue-pretrain,sft,grpo,evaluate
+  ENABLED_STAGES: prepare-data,prepare-model,pretrain,continue-pretrain,sft,grpo,evaluate,import-model,import-dataset
 ---
 apiVersion: apps/v1
 kind: Deployment

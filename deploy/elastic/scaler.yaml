@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: traincloud-scaler, namespace: traincloud}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: traincloud-scaler}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list, patch, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: traincloud-scaler}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: traincloud-scaler}
+subjects: [{kind: ServiceAccount, name: traincloud-scaler, namespace: traincloud}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: traincloud-bootstrap, namespace: kube-system}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: traincloud-bootstrap, namespace: kube-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: traincloud-bootstrap}
+subjects: [{kind: ServiceAccount, name: traincloud-scaler, namespace: traincloud}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: traincloud-scaler, namespace: traincloud}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [patch]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [traincloud-pool-status]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: traincloud-scaler, namespace: traincloud}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: traincloud-scaler}
+subjects: [{kind: ServiceAccount, name: traincloud-scaler, namespace: traincloud}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: traincloud-pool-reader, namespace: traincloud}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [traincloud-pool-status]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: traincloud-pool-reader, namespace: traincloud}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: traincloud-pool-reader}
+subjects: [{kind: ServiceAccount, name: traincloud-api, namespace: traincloud}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: traincloud-pool-status, namespace: traincloud}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: traincloud-scaler, namespace: traincloud}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: traincloud-scaler}}
+  template:
+    metadata:
+      labels: {app: traincloud-scaler}
+    spec:
+      serviceAccountName: traincloud-scaler
+      nodeSelector: {kubernetes.io/hostname: traincloud-master}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: scaler
+          image: traincloud/control-plane:cpu-demo-v1
+          command: [python, -m, traincloud.pool_service]
+          workingDir: /src
+          env:
+            - {name: PYTHONPATH, value: /sdk}
+          resources:
+            requests: {cpu: 40m, memory: 80Mi}
+            limits: {memory: 280Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: source, mountPath: /src, readOnly: true}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: sdk, mountPath: /sdk, readOnly: true}
+            - {name: state, mountPath: /state}
+        - name: cache
+          image: traincloud/control-plane:cpu-demo-v1
+          command: [python, -m, http.server, "18180", --bind, "$(HOST_IP)", --directory, /images]
+          env:
+            - name: HOST_IP
+              valueFrom: {fieldRef: {fieldPath: status.hostIP}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: cache, mountPath: /images, readOnly: true}
+      volumes:
+        - {name: source, hostPath: {path: /opt/traincloud/pool/src, type: Directory}}
+        - {name: config, hostPath: {path: /opt/traincloud/pool/config, type: Directory}}
+        - {name: cache, hostPath: {path: /opt/traincloud/pool/images, type: Directory}}
+        - {name: sdk, hostPath: {path: /opt/traincloud/pool/sdk, type: Directory}}
+        - {name: state, hostPath: {path: /opt/traincloud/pool/state, type: Directory}}

@@ -1,0 +1,95 @@
+"""Verify frontend handoff APIs against a deployed platform and real GPU output."""
+import io
+import json
+import sys
+import tarfile
+import time
+from urllib.error import HTTPError
+from urllib.request import Request
+
+from verify_session import session_opener
+
+
+def verify(base):
+    session = session_opener(base)
+
+    def call(path, payload=None, binary=False):
+        headers = {'Content-Type': 'application/json'}
+        if isinstance(payload, bytes):
+            headers['Content-Type'] = 'application/octet-stream'
+        elif payload is not None:
+            payload = json.dumps(payload).encode()
+        with session.open(Request(base + '/api' + path, payload, headers), timeout=60) as response:
+            return response.read() if binary else json.load(response)
+
+    def task(stage, inputs=None, config=None, queue=None, **extra):
+        route = f'/experiments/{queue}/tasks' if queue else '/tasks'
+        result = call(route, {'stage': stage, 'inputs': inputs or {}, 'config': config or {}, **extra})
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline:
+            row = call('/tasks/' + result['id'])
+            if row['status'] == 'succeeded':
+                print(json.dumps({'stage': stage, 'task': row['id'], 'status': row['status']}), flush=True)
+                return row
+            if row['status'] in {'failed', 'blocked', 'canceled'}:
+                raise AssertionError(row)
+            time.sleep(2)
+        raise TimeoutError(row)
+
+    def output(row, format):
+        return next(v['id'] for v in row['outputs'] if v['format'] == format)
+
+    rows = [{'text': f'Example {i} studies language models.', 'prompt': f'Number {i}?', 'completion': str(i)}
+            for i in range(24)]
+    raw = call('/datasets?name=Handoff+HTTP+verification', '\n'.join(map(json.dumps, rows)).encode())['asset_version_id']
+    queue = call('/experiments', {'name': 'Handoff API verification 2026-12-05'})['id']
+    prepared = task('prepare-data', {'source': raw}, {
+        'fields': {'text': 'text', 'prompt': 'prompt', 'completion': 'completion'},
+        'validation_fraction': .125, 'test_fraction': .125}, queue)
+    dataset = output(prepared, 'prepared_dataset')
+    initialized = task('prepare-model', {'dataset': dataset}, {
+        'gpt2': {'n_layer': 1, 'n_embd': 32, 'n_head': 2, 'n_positions': 64},
+        'vocab_size': 300, 'sequence_length': 64}, queue)
+    trained = task('pretrain', {'dataset': dataset, 'model': output(initialized, 'model_config')},
+                   {'steps': 6, 'save_steps': 3, 'sequence_length': 64}, queue)
+    checkpoint = next(v for v in trained['outputs'] if v['format'] == 'checkpoint' and v['step'] == 3)
+    vid = checkpoint['id']
+    versions = call('/asset-versions?kind=model&format=checkpoint&limit=100')
+    assert vid in {v['id'] for v in versions}
+    assert all(v['asset_kind'] == 'model' and v['asset_name'] for v in versions)
+    detail = call('/asset-versions/' + vid)
+    assert detail['source_stage'] == 'pretrain' and detail['source_total_steps'] == 6 and detail['can_full_resume']
+    collection = call('/assets/' + detail['asset_id'])
+    assert any(v['id'] == vid and v['can_full_resume'] for v in collection['versions'])
+    end = next(v for v in trained['outputs'] if v['format'] == 'checkpoint' and v['step'] == 6)
+    assert not call('/asset-versions/' + end['id'])['can_full_resume']
+    resumed = task('pretrain', resume_checkpoint_id=vid)
+    assert resumed['result']['first_step'] == 4, resumed['result']
+    promoted = call('/asset-versions/' + vid + '/promote', {'name': 'Handoff chosen model'})
+    assert promoted['format'] == 'model' and promoted['metadata']['promoted_from_version_id'] == vid
+    assert not promoted['can_full_resume']
+    appended = call('/asset-versions/' + vid + '/promote', {'target_asset_id': promoted['asset_id']})
+    assert appended['version'] == 2
+    archive_bytes = call('/asset-versions/' + promoted['id'] + '/download', binary=True)
+    with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode='r:gz') as archive:
+        names = archive.getnames()
+        assert 'model/config.json' in names and 'model/model.safetensors' in names
+        assert all(name.startswith('model/') and 'optimizer' not in name for name in names)
+    imported = call('/models', archive_bytes)['asset_version_id']
+    evaluated = task('evaluate', {'dataset': dataset, 'model': imported}, queue=queue)
+    report = output(evaluated, 'report')
+    downloaded_report = json.loads(call('/asset-versions/' + report + '/download', binary=True))
+    assert downloaded_report['metrics'] == evaluated['result']['metrics']
+    consumer = next(c for c in call('/asset-versions/' + dataset)['consumers'] if c['id'] == evaluated['id'])
+    assert consumer['status'] == 'succeeded' and consumer['experiment_name'] == 'Handoff API verification 2026-12-05'
+    summary = next(e for e in call('/experiments?mode=queue') if e['id'] == queue)
+    assert summary['mode'] == 'queue' and summary['task_count'] == summary['succeeded_count'] == 4
+    assert all(e['mode'] == 'workflow' for e in call('/experiments?mode=workflow'))
+    assert all('latest_format' in a for a in call('/assets'))
+    print(json.dumps({'result': 'PASS', 'experiment': queue, 'checkpoint': vid,
+                      'resume_first_step': resumed['result']['first_step'], 'promoted': promoted['id'],
+                      'report': report, 'metrics': downloaded_report['metrics'], 'checks': 6}), flush=True)
+
+
+if __name__ == '__main__':
+    verify(sys.argv[1].rstrip('/'))

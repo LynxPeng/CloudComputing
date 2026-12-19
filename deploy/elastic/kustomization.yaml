@@ -1,0 +1,40 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Run the scaler first. Worker pods remain gated until the scaler reserves capacity.
+resources:
+  - ../overlays/cpu-demo
+replicas:
+  - name: traincloud-controller
+    count: 1
+images:
+  - name: traincloud/control-plane
+    newTag: elastic-v1
+  - name: traincloud/web
+    newTag: elastic-v1
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: traincloud-web
+        namespace: traincloud
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/hostname: traincloud-master
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: traincloud-execution
+        namespace: traincloud
+      data:
+        ELASTIC_POOL: tc-bj-9ak1
+        WORKER_IMAGE: traincloud/training-worker:cpu-demo-v1
+        TRAINING_IMAGE: traincloud/training-worker:cpu-demo-v1
+        MAX_MODEL_PARAMETERS: "15000000"
+        MAX_TRAIN_BATCH_SIZE: "4"
+        MAX_SEQUENCE_LENGTH: "256"
+        ARTIFACT_NFS_SERVER: 172.27.99.13
+        ARTIFACT_NFS_PATH: /var/lib/rancher/k3s/storage/pvc-5dd70b2e-257c-4c30-b77d-badc03c04526_traincloud_traincloud-artifacts

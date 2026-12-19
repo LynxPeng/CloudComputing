@@ -4,10 +4,11 @@ import json
 import math
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
-from traincloud.artifacts import run_directory, write_json
+from traincloud.artifacts import artifact_path, run_directory, snapshot_checkpoint, write_json
 from traincloud.prepare_model import dataset_for, dimension
 from traincloud.training_samples import causal_samples, instruction_samples, load_rows
 
@@ -18,14 +19,12 @@ def budget(name, configured):
         raise ValueError(f"Requested {configured} exceeds the deployment limit {name}={limit}")
 
 
-def artifact_path(root, relative):
-    path = (root / relative).resolve()
-    if not path.is_relative_to(root.resolve()):
-        raise ValueError("Artifact refers to a path outside the shared volume")
-    return path
-
-
-def select_model(root, config, upstream, *, allow_initialize=False):
+def select_model(root, config, upstream, *, allow_initialize=False, asset=None):
+    if asset is not None:
+        initialize = asset["format"] == "model_config"
+        if initialize and not allow_initialize:
+            raise ValueError("This stage requires a trained model")
+        return artifact_path(root, asset["path"]), initialize, asset["id"]
     if "model_asset_id" in config:
         if "model_run_id" in config:
             raise ValueError("Choose either an imported model or a model run")
@@ -49,16 +48,19 @@ def select_model(root, config, upstream, *, allow_initialize=False):
     raise ValueError("Choose a model run or supply an upstream model stage")
 
 
-def complete_checkpoint(directory):
+def is_complete_checkpoint(path):
     required = {"trainer_state.json", "optimizer.pt", "scheduler.pt", "rng_state.pth", "commit.json"}
-    available = [path for path in directory.glob("checkpoint-*")
-                 if path.is_dir() and path.name.removeprefix("checkpoint-").isdigit()
-                 and all((path / name).is_file() for name in required)
-                 and ((path / "model.safetensors").is_file() or (path / "model.safetensors.index.json").is_file())]
+    return (path.is_dir() and path.name.removeprefix("checkpoint-").isdigit()
+            and all((path / name).is_file() for name in required)
+            and ((path / "model.safetensors").is_file() or (path / "model.safetensors.index.json").is_file()))
+
+
+def complete_checkpoint(directory):
+    available = [path for path in directory.glob("checkpoint-*") if is_complete_checkpoint(path)]
     return max(available, key=lambda path: int(path.name.removeprefix("checkpoint-")), default=None)
 
 
-def training_recorder(output, checkpoints):
+def training_recorder(output, checkpoints, publish=False):
     import torch
     from transformers import TrainerCallback
 
@@ -66,21 +68,105 @@ def training_recorder(output, checkpoints):
         def on_train_begin(self, args, state, control, **kwargs):
             self.started = time.monotonic()
             self.peak_allocated = 0
+            self.first_step = None
+            self.sample = {}
+            self.sample_step = None
+            self.last_log_time = self.started
+            self.last_log_step = state.global_step
+            self.last_tokens = getattr(state, 'num_input_tokens_seen', 0)
+            if args.device.type == 'cuda':
+                torch.cuda.reset_peak_memory_stats(args.device)
+
+        def on_step_begin(self, args, state, control, **kwargs):
+            self.step_started = time.monotonic()
+
+        def on_pre_optimizer_step(self, args, state, control, model=None, optimizer=None, **kwargs):
+            # HF calls this after clipping and before optimizer.step/zero_grad.
+            step = state.global_step + 1
+            if not getattr(state, 'is_world_process_zero', True) or step % args.logging_steps:
+                return
+            self.sample_step = step
+            self.sample = {}
+            with torch.no_grad():
+                weights, grads = [], []
+                for parameter in model.parameters():
+                    if not parameter.requires_grad:
+                        continue
+                    weights.append(parameter.detach())
+                    if parameter.grad is not None:
+                        grads.append(parameter.grad.detach())
+
+                def statistics(tensors):
+                    # Reduce each tensor on device; never copy complete gradients to CPU.
+                    count = sum(t.numel() for t in tensors)
+                    squares, maxima, zeros, nonfinite = [], [], [], []
+                    for tensor in tensors:
+                        value = tensor.float()
+                        squares.append(value.square().sum())
+                        maxima.append(value.abs().max())
+                        zeros.append((value == 0).sum())
+                        nonfinite.append((~torch.isfinite(value)).sum())
+                    norm = torch.stack(squares).sum().sqrt().item()
+                    return norm, norm / math.sqrt(count), torch.stack(maxima).max().item(), torch.stack(zeros).sum().item() / count, torch.stack(nonfinite).sum().item() / count
+
+                if weights:
+                    norm, rms, *_ = statistics(weights)
+                    self.sample.update(parameter_norm=norm, parameter_rms=rms)
+                if grads:
+                    norm, rms, maximum, zero, invalid = statistics(grads)
+                    self.sample.update(grad_norm_post_clip=norm, grad_rms=rms,
+                                       grad_abs_max=maximum, grad_zero_fraction=zero,
+                                       grad_nonfinite_fraction=invalid)
+                if optimizer is not None:
+                    for i, group in enumerate(optimizer.param_groups):
+                        self.sample[f'learning_rate/group_{i}'] = float(group['lr'])
+                    self.sample['learning_rate_used'] = float(optimizer.param_groups[0]['lr'])
+
+        def on_step_end(self, args, state, control, **kwargs):
+            if self.first_step is None:
+                self.first_step = state.global_step
+            if self.sample_step == state.global_step:
+                self.sample['step_seconds'] = time.monotonic() - self.step_started
 
         def on_log(self, args, state, control, logs=None, **kwargs):
-            values = {key: value for key, value in (logs or {}).items()
-                      if isinstance(value, (int, float)) and math.isfinite(value)}
+            if not getattr(state, 'is_world_process_zero', True):
+                return
+            values = {key: value for key, value in (logs or {}).items() if type(value) in (int, float)}
+            now = time.monotonic()
+            if 'loss' in values:
+                if self.sample_step == state.global_step:
+                    values.update(self.sample)
+                interval = now - self.last_log_time
+                if interval > 0:
+                    values['steps_per_second'] = (state.global_step - self.last_log_step) / interval
+                    tokens = values.get('num_tokens', getattr(state, 'num_input_tokens_seen', 0))
+                    if tokens > self.last_tokens:
+                        values['tokens_per_second'] = (tokens - self.last_tokens) / interval
+                    self.last_tokens = tokens
+                self.last_log_time, self.last_log_step = now, state.global_step
+                self.sample = {}
             record = {"event": "metric", "step": state.global_step, **values,
-                      "elapsed_seconds": round(time.monotonic() - self.started, 4)}
+                      "timestamp": datetime.now(timezone.utc).isoformat(),
+                      "elapsed_seconds": round(now - self.started, 4)}
             if args.device.type == "cuda":
                 self.peak_allocated = max(self.peak_allocated, torch.cuda.max_memory_allocated(args.device))
                 record["gpu_peak_allocated_bytes"] = self.peak_allocated
+                record['gpu_allocated_bytes'] = torch.cuda.memory_allocated(args.device)
+                record['gpu_reserved_bytes'] = torch.cuda.memory_reserved(args.device)
+            invalid = [key for key, value in record.items() if isinstance(value, float) and not math.isfinite(value)]
+            for key in invalid:
+                record[key] = None
+            if invalid:
+                record['invalid_metrics'] = invalid
             with (output / "metrics.jsonl").open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps(record) + "\n")
-            print(json.dumps(record), flush=True)
+                stream.write(json.dumps(record, allow_nan=False) + "\n")
+            print(json.dumps(record, allow_nan=False), flush=True)
 
         def on_save(self, args, state, control, **kwargs):
-            write_json(checkpoints / f"checkpoint-{state.global_step}" / "commit.json", {"step": state.global_step})
+            path = checkpoints / f"checkpoint-{state.global_step}"
+            write_json(path / "commit.json", {"step": state.global_step})
+            if publish and is_complete_checkpoint(path):
+                snapshot_checkpoint(path, output / "published-checkpoints")
 
     return Recorder()
 
@@ -91,11 +177,15 @@ def run_training(root, output, request):
                               TrainingArguments, set_seed)
 
     config, upstream, stage = request["config"], request["upstream"], request["stage"]
+    from traincloud.training_config import validate_training, trainer_options
+    validate_training(stage, config)
     use_cpu = os.getenv("TRAIN_DEVICE") == "cpu"
     if not use_cpu and not torch.cuda.is_available():
         raise RuntimeError("A CUDA device must be available for GPU training")
     set_seed(dimension(config, "seed", 42, 0, 2**31 - 1))
-    source, random_init, parent = select_model(root, config, upstream, allow_initialize=stage == "pretrain")
+    inputs = request.get("inputs", {})
+    source, random_init, parent = select_model(root, config, upstream, allow_initialize=stage == "pretrain",
+                                               asset=inputs.get("model"))
     tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=True, trust_remote_code=False)
     if tokenizer.eos_token_id is None:
         raise ValueError("The tokenizer must define an EOS token")
@@ -113,7 +203,7 @@ def run_training(root, output, request):
     budget("MAX_SEQUENCE_LENGTH", context)
     batch_size = dimension(config, "batch_size", 1, 1, 32)
     budget("MAX_TRAIN_BATCH_SIZE", batch_size)
-    dataset = dataset_for(root, config, upstream)
+    dataset = dataset_for(root, config, upstream, inputs.get("dataset"))
     text_field = config.get("text_field", "text")
     cache = None
     if random_init and (preflight_file := source.parent / "preflight.json").is_file():
@@ -142,9 +232,13 @@ def run_training(root, output, request):
             return [{**row, "labels": row["input_ids"]} for row in load_rows(cache / f"{split}.jsonl")]
         rows = load_rows(dataset / f"{split}.jsonl")
         if stage == "sft":
+            if config.get('chat_template'):
+                rows = list(rows)
+                if any('messages' not in row for row in rows):
+                    raise ValueError('An explicit chat_template requires a messages dataset for SFT')
             return instruction_samples(rows, encode, tokenizer.eos_token_id, context,
                                        config.get("prompt_template", "{prompt}\n"),
-                                       render_messages if tokenizer.chat_template else None)
+                                       render_messages if tokenizer.chat_template and 'prompt_template' not in config else None)
         return causal_samples(rows, encode, tokenizer.eos_token_id, context, text_field)
 
     train, validation = samples("train"), samples("validation")
@@ -165,21 +259,17 @@ def run_training(root, output, request):
         raise ValueError("learning_rate must be finite and in (0, 1]")
     save_steps = dimension(config, "save_steps", min(steps, 10), 1, steps)
     checkpoints = output / "checkpoints"
-    args = TrainingArguments(
-        output_dir=str(checkpoints), max_steps=steps, use_cpu=use_cpu,
-        per_device_train_batch_size=batch_size,
-        per_device_eval_batch_size=1,
-        gradient_accumulation_steps=dimension(config, "gradient_accumulation", 1, 1, 128),
-        learning_rate=learning_rate, save_strategy="steps", save_steps=save_steps, save_total_limit=2,
-        logging_steps=1, disable_tqdm=True, report_to=[], save_safetensors=True,
-        eval_strategy="steps" if validation else "no", eval_steps=save_steps,
-        seed=dimension(config, "seed", 42, 0, 2**31 - 1),
-        bf16=config.get("bf16", False), skip_memory_metrics=False,
-        include_tokens_per_second=True, include_num_input_tokens_seen=True,
-    )
+    args = TrainingArguments(output_dir=str(checkpoints), use_cpu=use_cpu,
+                             **trainer_options(stage, config, has_validation=bool(validation)))
+    recorder = training_recorder(output, checkpoints, request.get("publish_checkpoints", False))
     trainer = Trainer(model=model, processing_class=tokenizer, args=args, data_collator=collate,
                       train_dataset=train, eval_dataset=validation or None,
-                      callbacks=[training_recorder(output, checkpoints)])
+                      callbacks=[recorder])
+    effective = record_effective_config(output, trainer, config, sequence_length=context,
+                                       train_samples=len(train), validation_samples=len(validation),
+                                       text_field=text_field if stage != 'sft' else None,
+                                       prompt_template=config.get('prompt_template', '{prompt}\n') if stage == 'sft' else None,
+                                       chat_template=tokenizer.chat_template if stage == 'sft' and 'prompt_template' not in config else None)
     restore = request.get("resume_checkpoint")
     trainer.train(resume_from_checkpoint=str(artifact_path(root, restore)) if restore else None)
     bundle = output / "model"
@@ -191,6 +281,17 @@ def run_training(root, output, request):
         raise RuntimeError("Training finished without a complete checkpoint")
     return {"model": bundle.relative_to(root).as_posix(), "parent_model_run_id": parent,
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
-            "parameters": model.num_parameters(), "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),
+            "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
+            "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),
             "sample_source": "prepared_cache" if cache is not None else "tokenized_on_worker",
             "device": "cpu" if use_cpu else torch.cuda.get_device_name(0)}
+
+
+def record_effective_config(output, trainer, requested, **data):
+    trainer.create_optimizer()
+    effective = {'requested': requested, 'trainer_arguments': trainer.args.to_dict(), 'data': data,
+                 'optimizer': type(trainer.optimizer).__name__,
+                 'optimizer_groups': [{k: v for k, v in group.items() if k != 'params'}
+                                      for group in trainer.optimizer.param_groups]}
+    write_json(output / 'effective-training-config.json', effective)
+    return effective

@@ -8,17 +8,20 @@ import os
 import tarfile
 import time
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from verify_session import session_opener
 
 
 def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
            gpu_resource="nvidia.com/gpu"):
     base = base.rstrip("/")
+    session = session_opener(base)
 
     def call(path, data=None, content_type="application/json"):
         if isinstance(data, dict):
             data = json.dumps(data).encode()
-        with urlopen(Request(base + "/api" + path, data=data, headers={"Content-Type": content_type}), timeout=15) as response:
+        with session.open(Request(base + "/api" + path, data=data, headers={"Content-Type": content_type}), timeout=15) as response:
             return json.load(response)
 
     def upload(rows):
@@ -83,7 +86,7 @@ def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
     assert len(observations["rollouts"]) >= 2 and observations["rollouts"][0]["rewards"], observations
     report = actual[-1]["result"]
     assert report["model_run_id"] == actual[5]["id"] and report["metrics"]["scored_tokens"] > 0, report
-    with urlopen(base + f"/api/runs/{actual[-1]['id']}/export", timeout=20) as archive:
+    with session.open(base + f"/api/runs/{actual[-1]['id']}/export", timeout=20) as archive:
         bundle = archive.read()
     assert bundle.startswith(b"\x1f\x8b")
     with tarfile.open(fileobj=io.BytesIO(bundle), mode="r:gz") as archive:

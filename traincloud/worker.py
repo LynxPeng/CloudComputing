@@ -59,10 +59,18 @@ def execute(root, run_id, attempt, stage):
     if request["stage"] != stage:
         raise ValueError("Request stage does not match the Kubernetes Job")
 
-    if stage == "prepare-data":
-        result = prepare_data(root, directory, request["config"])
+    inputs = request.get("inputs", {})
+    if stage in {'import-model', 'import-dataset'}:
+        from traincloud.huggingface_import import import_model, import_dataset, progress
+        try:
+            result = (import_model if stage=='import-model' else import_dataset)(root, directory, request['config'])
+        except Exception as error:
+            progress(directory, 'failed', error=str(error)[:2000])
+            raise
+    elif stage == "prepare-data":
+        result = prepare_data(root, directory, request["config"], inputs.get("source"))
     elif stage == "prepare-model":
-        result = prepare_model(root, directory, request["config"], request["upstream"])
+        result = prepare_model(root, directory, request["config"], request["upstream"], inputs.get("dataset"))
     elif stage in {"pretrain", "continue-pretrain", "sft"}:
         result = run_training(root, directory, request)
     elif stage == "grpo":

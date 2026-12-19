@@ -2,8 +2,9 @@
 
 import json
 import os
+import shutil
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID
 
 
@@ -14,6 +15,26 @@ def run_directory(root: Path, run_id: UUID, attempt: int | None = None) -> Path:
     if attempt < 1:
         raise ValueError("Attempt must be positive")
     return base / "attempts" / str(attempt)
+
+
+def artifact_path(root: Path, relative: str) -> Path:
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError("Artifact refers to a path outside the shared volume")
+    return path
+
+
+def snapshot_checkpoint(source: Path, directory: Path) -> Path:
+    """Publish a complete copy outside the trainer's rotating checkpoints."""
+    destination = directory / source.name
+    if destination.is_dir():
+        return destination
+    directory.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".pending-", dir=directory) as temporary:
+        staged = Path(temporary) / "checkpoint"
+        shutil.copytree(source, staged)
+        staged.rename(destination)
+    return destination
 
 
 def write_json(path: Path, payload: dict) -> None:

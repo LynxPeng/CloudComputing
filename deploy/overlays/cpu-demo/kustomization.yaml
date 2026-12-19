@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: traincloud
+resources:
+  - ../../base
+replicas:
+  - name: traincloud-controller
+    count: 0
+images:
+  - name: traincloud/control-plane
+    newTag: cpu-demo-v1
+  - name: traincloud/web
+    newTag: cpu-demo-v1
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: traincloud-execution
+      data:
+        ALLOW_PYTHON_REWARDS: "false"
+        AUTH_COOKIE_SECURE: "true"
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: traincloud-web
+      spec:
+        strategy:
+          type: Recreate
+        template:
+          spec:
+            securityContext:
+              fsGroup: 101
+            containers:
+              - name: web
+                ports:
+                  - name: https
+                    containerPort: 8443
+                    hostPort: 443
+                volumeMounts:
+                  - name: https
+                    mountPath: /etc/traincloud/tls
+                    readOnly: true
+                  - name: server
+                    mountPath: /etc/nginx/conf.d
+                    readOnly: true
+            volumes:
+              - name: https
+                secret:
+                  secretName: traincloud-tls
+                  defaultMode: 0440
+              - name: server
+                configMap:
+                  name: traincloud-nginx
+configMapGenerator:
+  - name: traincloud-nginx
+    files:
+      - default.conf

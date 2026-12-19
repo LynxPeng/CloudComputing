@@ -4,14 +4,16 @@ import json
 from pathlib import Path
 from uuid import UUID
 
-from traincloud.artifacts import write_json
+from traincloud.artifacts import artifact_path, write_json
 from traincloud.training_samples import causal_samples, load_rows
 
 
 SPECIAL_TOKENS = ["<pad>", "<bos>", "<eos>", "<unk>"]
 
 
-def dataset_for(root: Path, config: dict, upstream: list[dict]) -> Path:
+def dataset_for(root: Path, config: dict, upstream: list[dict], asset=None) -> Path:
+    if asset is not None:
+        return artifact_path(root, asset["path"])
     if "dataset_run_id" in config:
         dataset_run = UUID(config["dataset_run_id"])
         attempt = int(config.get("dataset_attempt", 1))
@@ -31,11 +33,11 @@ def dataset_for(root: Path, config: dict, upstream: list[dict]) -> Path:
     raise ValueError("Select a prepared dataset or add an upstream prepare-data stage")
 
 
-def prepare_model(root: Path, output: Path, config: dict, upstream: list[dict]) -> dict:
+def prepare_model(root: Path, output: Path, config: dict, upstream: list[dict], dataset_asset=None) -> dict:
     from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
     from transformers import GPT2Config, PreTrainedTokenizerFast
 
-    dataset = dataset_for(root, config, upstream)
+    dataset = dataset_for(root, config, upstream, dataset_asset)
     train_file = dataset / "train.jsonl"
     field = config.get("text_field", "text")
     options = config.get("gpt2", {})

@@ -2,6 +2,24 @@
 
 完整范围与阶段验收见 [实施方案](implementation-plan.md)。本页保留实测结果与后续入口。
 
+## 北京弹性 CPU 计算池（2026-12-19）
+
+- 北京 K3s 实测从零扩至两台按量 4 核 8 GiB 计算节点。首台 c6e 和第二台 c7a 当次含盘报价合计 1.576 元/小时。现配置优先 c7a，缺货时尝试 c8i。五个探测 Job 验证同机并发、容量复用和跨可用区共享文件。超过预算的探测 Pod 收到拒绝原因。
+- 普通用户通过 HTTPS 提交数据准备，20 条样本按 12/4/4 划分。按用户要求提前释放两台测试节点，ECS 查询、K3s 和管理员接口均确认计算节点清零。主节点仍能读取结果和五份探测文件。
+- 本地测试覆盖预算、拒绝原因回传、释放保护与 30 分钟空闲计时，WSL K3s 对应用和伸缩服务清单完成服务端 dry-run。本次未实跑云端模型训练，也未等待实际空闲超时。
+
+## 前端交接接口补齐（2026-12-05）
+
+- 完成扁平版本筛选与分页、版本来源阶段及恢复资格、队列类型过滤及任务统计、下游任务状态及实验名、检查点提升为命名模型、按版本下载模型或报告。提升复用原快照并保留血缘，管理员跨账号访问维持只读资产边界。
+- 使用项目 `.conda` 环境、独立 PostgreSQL 17.7 测试容器与临时文件目录执行全部 23 项测试，通过；新增 6 项接口集成测试。先验证缺少接口和字段导致失败，再实现并回归。模型包内容及通过现有上传接口重新导入均已验证，未进行本轮 GPU 训练。`git diff --check` 与 Python 编译检查通过。第三方 Starlette/AnyIO 存在弃用提示。
+- 随后按用户要求部署到 WSL Ubuntu 的 K3s 主环境 `traincloud`。API、控制器、Web、PostgreSQL 和 MLflow 均 Ready；控制面、Web、数据执行器和 GPU 执行器使用 `handoff-20261205` 镜像。前端源码通过 TypeScript 检查和 Vite 构建，已在浏览器打开登录页。
+- `tests/verify_handoff_api.py` 经工作台同源 HTTP 入口验证全部 6 项接口。实验 `498ebbfc-c6c3-41a2-acdd-65b38ed238f2` 运行数据准备、模型准备、6 步 GPU 预训练及重导入模型评估。模型含 24,416 个参数，训练结果记录设备为 RTX 5070；第 3 步检查点成功完整恢复，首个更新为第 4 步。命名模型提升及追加版本成功，下载重导入后的评估产生 23 个评分 Token、困惑度 `289.18995046008416`。本轮未重复双任务并发或七阶段全流程验收。
+- 验收输出位于 `.smoke-results/handoff-deployment-20261205/http-verification.log`，普通用户与管理员登录及权限边界结果位于同目录的 `access-verification.json`。工作台与 API 文档入口分别为 `http://127.0.0.1:18089/` 和 `http://127.0.0.1:18088/docs`。启动脚本为 `deploy/local/start-project.ps1`，重复执行不会重复创建端口转发服务。部署初期曾出现 Pod sandbox 重建及暂时 DNS 不可用，服务恢复后实机测试通过，测试期间重启计数保持不变。
+
+首版源码和部署配置已推送到 GitHub 私有仓库的 `main` 分支。首个提交为 `6787ae4`。[GitHub 提交](https://github.com/LynxPeng/CloudComputing/commit/6787ae4d8a84af881188cf4f10d5c19986a8613a)
+
+下文引用的 `.smoke-results/` 为执行机本地证据目录。新工作区可按 [README 的部署和验收步骤](../README.md) 在目标集群重新生成日志、Job 与调度事件记录。
+
 - [x] M0 在 WSL K3s 验证 GPU 容器、Kubernetes Job、双任务并发和第三任务接续。
 - [x] M1 验证 API、状态存储、任务控制器、MLflow 归档及统一产物协议。
 - [x] M2 验证数据准备、分词器构建、模型配置、预检查报告和预训练样本缓存复用。
@@ -49,3 +67,54 @@
 - 首次网络卷测试观察到作业完成状态先于末尾指标可见。复测脚本等待第三个作业的 3 步指标可读后才判定通过。工作台在作业结束后最多额外轮询 90 秒，补读末尾日志和已登记的生成样例。
 
 首版实机验收按用户确认使用本机 GPU。WSL K3s 与双节点 kind 集群都运行在同一台物理主机。迁入其他 Linux 主机或云集群时，可按部署说明配置目标镜像、GPU、数据库和共享卷，再使用 `deploy/smoke/verify-platform.sh` 复测。
+
+## 登录与角色权限验收
+
+- PostgreSQL 测试覆盖旧版实验表升级、登录、会话过期和撤销、管理员创建账号，以及用户间的实验与产物隔离。项目测试共 15 项通过。
+- 在本机双节点 Kubernetes 的隔离命名空间验证了真实 HTTP 登录。管理员可以创建普通账号、查看历史实验。匿名访问返回 `401`，普通账号访问管理接口返回 `403`，按 ID 访问其他账号的实验返回 `404`。退出后原会话失效。
+- 普通账号登录后，流水线 `094b054e-d011-4e40-85fd-10bf436bac9e` 完成七阶段。导出模型经同一账号重新导入后，复现 177 个评分 Token 和困惑度 `268.6306441858517`。验收脚本以退出码 0 结束，记录见 `.smoke-results/auth-20261204/confirmed/training.log`。
+
+## 资产版本与实验队列验收
+
+- 项目测试共 17 项通过，覆盖独立任务、多个实验队列引用同一数据集、发布新版本后已提交任务继续引用原版本、跨账号拒绝和检查点快照保留。
+- 本机双节点 Kubernetes 的隔离环境完成了资产分叉验收。原预训练仍在运行时，第 300 步检查点 `26632517-a1df-53d3-abfb-81304107668e` 被另两条队列引用。完整恢复从第 301 步开始，权重分支的 SFT 从第 1 步开始。原队列后续任务按序接续，两条分支复用同一数据集版本，独立评估任务产出了对比报告。记录见 `.smoke-results/asset-queue-20261204/confirmed-asset-queue.log`。
+- 实验 `65fca287-209f-4511-86c7-634a9e35ac7b` 验证了失败策略。失败任务、引用其输出的任务、独立后续任务的最终状态分别为 `failed`、`blocked`、`succeeded`。记录见 `.smoke-results/asset-queue-20261204/failure-policy.log`。
+- 使用原 `/api/pipelines` 接口完成七阶段回归流水线 `a2bb6d6e-bbeb-4673-8f40-b3fbb33ada85`。导出模型重新导入后复现 177 个评分 Token 和同样的困惑度。记录见 `.smoke-results/asset-queue-20261204/legacy/training.log`。
+
+## 工作台首页与集群界面验收（2026-12-05）
+
+- 用户登录默认进入工作台首页，展示账户范围内的资产、任务状态、近七天任务提交量、近期任务和资产。数据库汇总独立于列表分页，测试以超过 100 个任务验证无截断，并覆盖跨账号隔离。任务页面默认全部任务，实验队列可切换。
+- 管理员默认进入集群管理，已在本机读取节点、CPU/内存用量、Deployment/StatefulSet/DaemonSet、Pod、Service、Ingress/Gateway、PVC、异常事件及可选 KubeVirt 资源。普通用户访问 `/api/admin/cluster` 实测返回 403。
+- WSL 硬件采集服务每 15 秒更新一次真实 CPU/GPU 快照。实机显示 Core Ultra 7 270K Plus、RTX 5070、约 11.94 GiB 物理显存及动态利用率和温度。Kubernetes 显示 1 个就绪节点、24 核、约 15.36 GiB 内存、2 个共享 GPU 调度额度。整卡显存包含其他宿主程序使用量，不等于训练任务的进程显存。
+- 当前没有 KubeVirt，虚拟机页显示未接入及 WSL2 节点信息；网络页展示当前实际 Service，未创建不存在的网关或虚拟机记录。采集状态区分未安装、权限不足、失败和过期。
+- 登录页只保留品牌、用户名、密码、显示密码、登录和结果反馈。资产、任务、流水线表单、指标、日志、结果及账号管理中的冗余说明已清理；内部任务标识和产物路径默认折叠。
+- 后端 27 项测试通过，包含真实 PostgreSQL 的汇总与权限测试、资源单位转换、终态 Pod 不占 GPU 额度、缺失指标及过期硬件快照测试；前端 TypeScript/Vite 构建通过。浏览器实测用户登录和首页、资产和任务界面、管理员集群概览及负载/网络/存储/虚拟机/账号页，并检查 1440px 与 390px 布局。
+- 本机 K3s 已部署控制面 `dashboard-20261205` 和 Web `dashboard-20261205-r2`；工作镜像保留 `handoff-20261205`。实时 HTTP 检查结果保存在 `.smoke-results/ui-refresh-20261205/cluster.json`。项目入口保持 `http://127.0.0.1:18089/`，启动脚本同时维护本机硬件采集与端口转发。
+
+## 训练监测后端验收（2026-12-05）
+
+- 共享记录器扩展到训练与验证损失、梯度裁剪前后范数、梯度 RMS/最大绝对值/零值和非有限比例、参数范数、实际学习率及各参数组学习率、步耗时、吞吐和训练进程显存。采样间隔通过 `logging_steps` 配置，验证日志不混入上一条梯度数据。NaN/Inf 以 null 和诊断字段记录。
+- 原始指标接口兼容末尾 500 条的旧调用，新增 attempt、增量游标和可配置条数。曲线接口返回指标说明、单位、统计及点数组；支持按步数区间选取和渐进 min/max 降采样，候选点内存受 `max_points` 约束。
+- 项目 31 项测试全部通过，包括真实 PostgreSQL 的权限/分页/attempt 查询、半行并发读取、NaN 处理、峰值保留和真实 PyTorch 梯度数值测试。
+- 本机 RTX 5070 使用 24,416 参数微型模型完成预训练 `b2713b8a-2683-413f-b13e-bf8cafc96125`、完整恢复 `32afaf83-948d-40e8-bc78-ba65f711cfbb`、继续预训练 `789a90c2-85c7-452a-83f2-61aef06332d9`、SFT `0be27cfc-5c76-485b-9341-308c43f5901d` 和 GRPO `c17e28bd-c235-48b2-9a54-8d499579593e`。恢复首次步数为 4；继续预训练按每两步采样；检查梯度范数、学习率、参数范数及显存曲线均存在，非零梯度和有限数值断言通过。SFT 与 GRPO 均在任务结束前读到了指标。
+- 实机脚本以 PASS 退出，完整证据见 `.smoke-results/training-metrics-20261205/verified.json`。控制面部署 `metrics-20261205-r2`，训练镜像为 `metrics-20261205`；前端使用现有版本，新增曲线的接入契约见 [训练监测接口](training-metrics-api.md)。
+- 首次实机检查发现控制器残留显式 `TRAINING_IMAGE` 覆盖 ConfigMap，旧镜像任务被验收脚本拒绝。已移除该覆盖并核实新 Job 的镜像后重跑。第二轮的 Web 滚动更新曾使入口短暂返回 503，改用独立 API 端口并通过 `--resume` 复用已完成任务，最终验证通过。
+
+## Hugging Face 导入与详细训练参数（2026-12-05）
+
+- 后端增加模型/数据集 Hub 导入、进度查询、按阶段训练配置 Schema 和实际配置查询接口。导入使用原生 CPU Job；产物注册为可复用资产版本，并记录 commit SHA、文件哈希、字段映射和数据截断信息。训练仍使用 GPU Job，参数通过严格 Schema 校验后显式传入 Trainer/GRPOConfig。
+- 项目环境和真实 PostgreSQL 下 39 项测试全部通过。覆盖导入权限隔离、未知字段/错误类型/不适用参数拒绝、数据版本固定及字段映射、导入 Job 不占 GPU，以及代理配置不传播到训练 Job。Python 编译和 `git diff --check` 通过。
+- 本机双节点 kind 集群从 Hub 导入 `hf-internal-testing/tiny-random-gpt2`，实际参数 111,968，固定 revision `71034c5d8bde858ff824298bdedc65515b97d2b9`；数据为 `Salesforce/wikitext` 的 `wikitext-2-raw-v1`，固定 revision `b08601e04326c79dfdd32d625aee71d232d685c3`。每个 split 读取前 32 行并过滤空行，最终 train/validation/test 为 20/22/14 行。
+- 模型导入任务 `6887a149-5c0a-42b3-9851-c4357dfae7f7`、数据导入 `0c6e4a50-e8c2-487f-ac99-fc66b4cf4348` 成功。RTX 5070 训练任务 `a23e2d5a-60cf-424f-a69d-4bdd1704ee8f` 完成 8 次优化器更新，gradient_accumulation=2、sequence_length=32。实际 AdamW betas=0.8/0.95、eps=1e-7、weight_decay=0.03；warmup_steps=2、cosine 调度和每一步实际学习率全部匹配断言，裁剪后范数不超过 0.5，验证出现在 2/4/6/8 步。PyTorch 峰值 allocated 为 22,737,920 字节，不代表整卡显存。
+- 恢复任务 `ae54d97a-95f3-47e7-9225-46a4e89c8a5f` 从第 4 步检查点恢复，首次更新为第 5 步并完成第 8 步。评估任务 `23700985-814b-499d-926e-19d102ad5c96` 加载训练后的模型，评分 2,126 个 Token，困惑度 940.3803403322505，并导出模型包。该随机微型模型用于接口和执行验收，未进行效果优化。
+- WSL K3s 使用新版执行器完成预训练、恢复、继续预训练、SFT、GRPO 的 GPU 回归，五个任务都在运行期间读取到指标。额外高级参数实测：SFT `cded7d24-4036-4f8e-978d-ca4066935901` 使用 BF16、融合 AdamW、自定义 prompt_template、data_seed；GRPO `1c07d439-75cc-42b6-9cb6-4c28b6f4e868` 使用 BF16、num_iterations=2、自定义 epsilon/epsilon_high、batch 奖励缩放、top_k/top_p/temperature/repetition_penalty 和 warmup_ratio。两者实际参数与请求匹配，均有非零梯度且裁剪后不超过 0.3。
+- 框架源码核对发现 TRL 0.24.0 的 GRPO RepeatSampler 使用 seed、不使用 data_seed，已将 GRPO 的 data_seed 改为提交时拒绝。显式 chat_template 与纯文本数据不匹配时同样报错。GRPO/SFT 最终高级参数验证使用 `hf-20261205-r4`；Hub 全链路验证使用 r3，r4 对该链路参数映射未作变更。
+- 当前 WSL K3s 与本机 kind 控制面、训练镜像均更新为 `hf-20261205-r4`。本次没有修改或部署前端；前端接入和参数兼容要求见 [交接文档](frontend-backend-handoff.md)。完整接口见 [Hugging Face 训练接口](huggingface-training-api.md)。
+- 网络条件：WSL K3s 的 Hub 直连超时，Windows 代理只监听 localhost。导入任务如实失败并保存错误，没有改用宿主机下载冒充 Job 导入成功。尝试启动本地反向代理桥接被自动审批拒绝（`blocked by policy`，未提供更具体原因），未启动相关进程，也未保留桥接代码。改用已有本机 kind 集群的正常网络出口完成 Hub 全链路验证；WSL 的 Hub 导入仍需配置 Pod 可达的网络出口，可通过 `HUB_IMPORT_*` 部署参数提供。
+- 验收脚本为 `tests/verify_huggingface_training.py`、`tests/verify_training_options.py`、`tests/verify_training_metrics.py`。证据保存在 `.smoke-results/huggingface-training-20261205/verified.json`、`advanced-options.json` 和 `.smoke-results/training-metrics-20261205/verified.json`。前次指标验收文件已备份到本次证据目录的 `previous-metrics-*`，r2 Hub 验收保留为 `verified-r2.json`。
+
+## 2026-12-12 工作台与后端联调
+
+本机 WSL K3s 更新 Web 镜像至 `unified-20261212-r2`，控制面及训练执行器继续使用 `hf-20261205-r4`。浏览器通过工作台提交继续预训练任务 `5e9868d6-5ea2-41c0-9391-261c204759fc`，RTX 5070 完成 3 步，执行参数中 weight_decay 为 0.042，登记第 1、2、3 步检查点和最终模型。核对了配置详情、训练和验证损失、裁剪前后梯度曲线。
+
+模型导入 `eadb9b0b-cdf0-48ff-bd34-b182e2556f39` 与数据集导入 `ace46d79-6fd3-44f1-b223-fa94e86264b3` 均通过页面提交，API 返回 202，容器访问 Hub 时报告 Network is unreachable。已验证导入失败详情和非法仓库名的 422 提示。当前 WSL K3s 尚需 Pod 可达的 Hub 出口。

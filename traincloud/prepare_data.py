@@ -8,6 +8,8 @@ import random
 from pathlib import Path
 from uuid import UUID
 
+from traincloud.artifacts import artifact_path
+
 
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 PARQUET_MEDIA_TYPE = "application/vnd.apache.parquet"
@@ -38,8 +40,8 @@ def parquet_rows(raw, columns):
             yield number, row
 
 
-def prepare_data(root: Path, output: Path, config: dict) -> dict:
-    asset_id = UUID(config["asset_id"])
+def prepare_data(root: Path, output: Path, config: dict, asset=None) -> dict:
+    asset_id = UUID(asset["id"] if asset else config["asset_id"])
     fields = config.get("fields", {"text": "text"})
     if not isinstance(fields, dict) or not fields or not all(
         isinstance(key, str) and key and isinstance(value, str) and value for key, value in fields.items()
@@ -50,9 +52,12 @@ def prepare_data(root: Path, output: Path, config: dict) -> dict:
     if not (math.isfinite(validation + test) and 0 <= validation and 0 <= test and validation + test < 1):
         raise ValueError("Split fractions must be nonnegative and sum to less than one")
 
-    source = root / "uploads" / f"{asset_id}.jsonl"
-    if not source.is_file():
-        source = source.with_suffix(".parquet")
+    if asset:
+        source = artifact_path(root, asset["path"])
+    else:
+        source = root / "uploads" / f"{asset_id}.jsonl"
+        if not source.is_file():
+            source = source.with_suffix(".parquet")
     if source.stat().st_size > MAX_UPLOAD_BYTES:
         raise ValueError("Uploaded dataset exceeds the supported size")
     raw = source.read_bytes()

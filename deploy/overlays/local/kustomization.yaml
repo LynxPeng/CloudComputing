@@ -1,6 +1,15 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: traincloud
+images:
+  - name: traincloud/control-plane
+    newTag: lineage-20261212-r2
+  - name: traincloud/data-worker
+    newTag: handoff-20261205
+  - name: traincloud/training-worker
+    newTag: hf-20261205-r4
+  - name: traincloud/web
+    newTag: lineage-20261212
 resources:
   - ../../base
   - namespace.yaml
@@ -11,6 +20,15 @@ patches:
       kind: ConfigMap
       name: traincloud-execution
     patch: |-
+      - op: add
+        path: /data/HARDWARE_CONFIGMAP
+        value: traincloud-hardware
+      - op: replace
+        path: /data/WORKER_IMAGE
+        value: traincloud/data-worker:handoff-20261205
+      - op: replace
+        path: /data/TRAINING_IMAGE
+        value: traincloud/training-worker:hf-20261205-r4
       - op: replace
         path: /data/GPU_RESOURCE
         value: nvidia.com/gpu.shared
@@ -20,6 +38,9 @@ patches:
       - op: add
         path: /data/ALLOW_PYTHON_REWARDS
         value: "true"
+      - op: add
+        path: /data/AUTH_COOKIE_SECURE
+        value: "false"
       - op: add
         path: /data/MAX_MODEL_PARAMETERS
         value: "30000000"

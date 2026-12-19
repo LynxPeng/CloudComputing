@@ -1,0 +1,237 @@
+# TrainCloud 前后端交接文档
+
+本文档供前端开发者接入已实现的后端能力。当前交接重点是 Hugging Face 资产导入与详细训练配置；下方保留训练监测、资产优先接口、工作台首页及集群管理的交接记录。
+
+## 2026-12-12 前后端联调
+
+本机工作台为 [TrainCloud](http://127.0.0.1:18089/)，开发服务器默认代理到 18088。Web 镜像为 `unified-20261212-r2`，API、控制器和训练镜像为 `hf-20261205-r4`。
+
+- 模型和数据集列表已提供「从 Hugging Face 导入」。独立导入调用专用接口，加入队列或指定输出资产时调用通用任务接口。导入任务可向同队列后续任务提供模型或数据集。七阶段模板只列原七个训练阶段。
+- 两种训练表单共用 `TrainingFields` 和阶段 Schema。清空可选字段会从请求中移除该键。GRPO 的奖励类型变化时重建对应参数，保留权重。任务的「运行配置」可对比请求值与执行器采用的参数。
+- 在浏览器提交继续预训练后，已核对 3 步真实 GPU 更新、权重衰减、检查点与曲线。模型和数据集导入均返回 202，WSL K3s 随后报告网络不可达。页面已验证可查看失败详情并重新运行。成功导入链路的历史验收环境是本机 kind，详见实施进度。
+
+## 后端落实与前端接入契约（2026-12-05）
+
+### Hugging Face 资产与训练参数：本次交接
+
+完整请求、响应、参数与错误语义见 [Hugging Face 训练接口](huggingface-training-api.md)。
+
+| 用户操作 | 接口与页面行为 |
+| --- | --- |
+| 导入模型 | `POST /api/imports/huggingface/model`，填写 repo_id、revision；创建任务后轮询状态 |
+| 导入数据 | `POST /api/imports/huggingface/dataset`，填写 repo_id、revision、subset、splits、fields、max_rows_per_split；字段映射方向为平台字段到源列 |
+| 查看导入 | `GET /api/imports/{task_id}`，展示 progress.phase、下载信息/行数与 error；以任务 succeeded 为最终完成条件 |
+| 选择训练输入 | 取导入任务 outputs 中 format=model/prepared_dataset 的版本 ID，传给现有 `/api/tasks` 的 inputs.model/inputs.dataset；不可把 Hub 名称当作版本 ID |
+| 配置超参数 | `GET /api/training/config-schema/{stage}` 获取允许字段、默认值、枚举和范围；按阶段生成/筛选表单，提交前移除其它阶段和 UI 专用字段 |
+| 查看实际参数 | `GET /api/tasks/{task_id}/training-config`，effective 初始化前为 null；初始化后可显示实际 Trainer、优化器和数据配置；动态学习率读取指标曲线 |
+| 错误反馈 | 422 的 detail 显示到相应字段；模型/数据/设备相关执行错误读取任务日志，导入另有 progress.error |
+
+任务阶段类型需增加 `import-model` 和 `import-dataset`，分别显示「模型导入」「数据集导入」。它们是辅助任务，不要把原七阶段训练流程改成九阶段。任务列表、队列、状态筛选与详情须能识别辅助任务；这些任务不显示训练超参数或 loss 面板。
+
+资产详情可展示版本 metadata.source 中的 Hub 仓库、固定 commit、数据字段映射、最终行数及截断标记。导入后的同一版本可用于多个实验，不需要重复下载。
+
+详细训练参数现已采用严格白名单。旧表单若提交了未实现参数、错误类型、互斥配置或阶段无关字段，会得到 422。不要以重试、删除用户设置或改为默认值来掩盖错误。SFT 的 prompt_template 与 chat_template 二选一；GRPO 的奖励依旧由用户选择和配置。没有提供 LoRA/QLoRA、量化、epochs 或私有 Hub Token 字段。
+
+### 训练监测图表：前次交接
+
+**目标**：用户训练时能够同时查看损失、梯度、参数范数、学习率、性能与显存曲线；GRPO 任务额外显示实际产生的奖励和策略指标。入口沿用任务详情的「训练指标与资源」，任务概览可以保留核心指标摘要。
+
+#### 已完成与待接入
+
+| 内容 | 状态与接手工作 |
+| --- | --- |
+| 预训练、继续预训练、SFT、GRPO 采集 | 已完成，共用记录器；新启动任务使用新版训练镜像 |
+| 原始指标增量读取 | 已完成，兼容原 `/metrics`；前端可以读取游标和历史 attempt |
+| 曲线接口与指标元数据 | 已完成，支持动态发现、区间筛选与降采样 |
+| 前端数据请求 | 已接入任务指标与曲线查询，临时请求失败保留最后一次结果 |
+| 图表组件 | 已按组显示多张图表，历史尝试不回退到当前尝试的原始记录 |
+| TypeScript 类型 | 已接入曲线与异常指标类型 |
+| 训练表单 | 已接入 logging_steps 和分阶段参数配置 |
+
+后端入口为 `traincloud/api.py`，曲线整理为 `traincloud/metric_series.py`，采集为 `traincloud/training.py`，GRPO 复用同一记录器。详细字段定义见 [训练监测接口](training-metrics-api.md)。
+
+#### 推荐图表分组
+
+以下是前端接入建议；同组量纲相近的曲线可以叠加，不同量纲分图显示。核心训练指标默认可见，其余按分组展开或选择。
+
+| 图表 | 指标键 | 呈现要点 |
+| --- | --- | --- |
+| 训练与验证损失 | `loss`, `eval_loss` | 验证点比训练点稀疏，按实际 step 绘制 |
+| 梯度范数 | `grad_norm`, `grad_norm_post_clip` | 图例明确「裁剪前」「裁剪后」 |
+| 梯度统计 | `grad_rms`, `grad_abs_max` | 与范数分图，保留数值差异 |
+| 梯度比例 | `grad_zero_fraction`, `grad_nonfinite_fraction` | 后端值为 0–1，展示时可转换成百分比 |
+| 参数统计 | `parameter_norm`, `parameter_rms` | 更新前可训练参数统计，不能标为参数更新量 |
+| 学习率 | `learning_rate_used`, `learning_rate`, `learning_rate/group_*` | 默认本步实际使用值，参数组可选；小数使用科学计数法 |
+| 训练性能 | `step_seconds`, `steps_per_second`, `tokens_per_second` | 耗时与吞吐分图，单位分别为秒、步/秒、Token/秒 |
+| 显存 | `gpu_allocated_bytes`, `gpu_reserved_bytes`, `gpu_peak_allocated_bytes` | 转换为 MiB/GiB；这是训练进程数据，不是整卡用量 |
+| GRPO 奖励 | `reward`, `reward_std`, `rewards/*` | 根据接口实际存在的指标生成选择项 |
+| GRPO 策略与生成 | `kl`, `entropy`, `clip_ratio/*`, `completions/*` | 不要求所有配置都输出这些指标 |
+
+接口 `group` 包括 `loss`、`gradient`、`parameter`、`optimizer`、`performance`、`resource`、`grpo`、`other`。未登记的框架指标可能归入 `other`，标签回退为原始键名。前端保留未知指标的可选入口，不把未知指标当成接口错误。当前吞吐量的 `unit` 仍为 `scalar`、`learning_rate/group_*` 的 `group` 可能为 `other`，前端可按上述键名补充单位和分组。
+
+#### 首次加载与实时更新
+
+推荐以曲线接口作为图表数据源，原始接口用于异常诊断或需要逐条数据的功能。
+
+1. 先获取任务详情，确定当前或用户选择的 `attempt`。
+2. 首次请求 `/api/tasks/{id}/metrics/series?attempt=1&max_points=1000`，不传 `keys`，发现该任务已有指标。
+3. 以响应中的 `series` 构造图表；横轴使用 `points[].step`，不使用数组下标。`latest/min/max/count` 直接读取响应，不从降采样点重新计算。
+4. 运行期间建议每 2.5–5 秒刷新可见图表。指定 `keys` 可以减少返回量；运行初期可继续全量发现，避免漏掉较晚出现的验证指标。
+5. 任务进入终态后进行最后一次刷新；失败/取消任务保留已有曲线。切任务或 attempt 时取消旧请求并清空对应视图，避免迟到响应覆盖新任务。
+6. 短暂请求失败保留已有图表，并提供简短重试状态。401 使用现有登录处理；404 显示任务或尝试不可用；422 表示查询参数不合法。
+
+暂停后台页面轮询，避免多个请求重叠。若用户调整步数区间，使用包含边界的 `start_step` / `end_step` 重新请求；`end_step` 不得小于 `start_step`。默认曲线覆盖整个 attempt，而非末尾 500 条。
+
+曲线请求示例：
+
+```http
+GET /api/tasks/{id}/metrics/series?attempt=1&keys=loss,eval_loss,grad_norm,grad_norm_post_clip&max_points=1000
+```
+
+响应类型可按下列契约定义：
+
+```ts
+type MetricPoint = {
+  step: number;
+  value: number;
+  timestamp: string | null;
+  elapsed_seconds: number | null;
+};
+
+type MetricSeries = {
+  label: string;
+  group: string;
+  description: string;
+  unit: string;
+  count: number;
+  sampled: boolean;
+  latest: number;
+  min: number;
+  max: number;
+  points: MetricPoint[];
+};
+
+type MetricSeriesResponse = {
+  attempt: number;
+  x_axis: 'step';
+  sampling: 'minmax';
+  series: Record<string, MetricSeries>;
+};
+```
+
+`keys` 为逗号分隔的完整指标名，构造 URL 时使用 `URLSearchParams`。`max_points` 默认 1000，允许 4–10000，限制每条曲线的点数。`sampled=true` 表示做过保留极值的降采样，不能假设点间步数相等。不存在、尚未产生或区间内没有有效值的指标不会出现在 `series` 中；完全无数据时为 `{}`。
+
+#### 原始数据增量与异常处理
+
+```http
+GET /api/tasks/{id}/metrics?attempt=1&after=0&limit=500
+```
+
+返回 `{attempt, metrics, next_cursor}`。下一页把 `after` 设置为上次的 `next_cursor`。游标代表完整日志行位置，不是 step；同一步可能存在训练、验证和总结多条记录，不按 step 去重。`limit` 默认 500，允许 1–10000。省略 `after` 是兼容模式，只返回末尾记录，不能用它构建完整历史图。
+
+缓存按 `(task_id, attempt)` 分开。重试产生新 attempt 时重置游标；从检查点创建的新任务可能从第 4 步等非零步数开始，不人为平移横轴。文件末尾尚未写完的半行会在后续查询中返回。
+
+原始指标为 number 或 null；额外字段 `timestamp` 是字符串、`invalid_metrics` 是字符串数组，原有 `Metric` 的数字字段类型需要允许 null。非有限值被记录为 null 并在 `invalid_metrics` 中点名。曲线接口只包含有效数值，不附带异常标记；如需异常标线或断点，从原始接口读取异常 step。缺失值不能补成 0，不能把 0 当作缺失值。GRPO 的 loss 为 0 本身不能判定训练无效，需结合奖励差异和梯度。
+
+后端不做平滑。前端提供平滑选项时，默认保留原始曲线和原始 tooltip 值。旧任务可能没有新增统计或时间戳，按实际可用指标展示，不要求补算历史梯度。
+
+#### 联调入口与验收任务
+
+- 工作台同源入口：`http://127.0.0.1:18089`；独立 API：`http://127.0.0.1:18088`，文档在 `/docs`。浏览器沿用现有同源 `/api` 客户端及会话，不另写认证逻辑。
+- 控制面部署版本：`metrics-20261205-r2`；训练镜像：`metrics-20261205`。接口支持 `/api/runs/{id}/...` 兼容路径，新增前端使用 `/api/tasks`。
+- 下列任务由验收普通账号 `demo-20261205` 创建；该账号或管理员可查看。凭据沿用本机已有配置，不写入交接文档。
+
+| 场景 | 任务 ID | 已验证数据 |
+| --- | --- | --- |
+| 预训练 | `b2713b8a-2683-413f-b13e-bf8cafc96125` | 第 1–6 步，含验证 loss、梯度、参数与显存曲线 |
+| 完整恢复 | `32afaf83-948d-40e8-bc78-ba65f711cfbb` | 第 4–6 步，沿用全局步数 |
+| 每两步采样 | `789a90c2-85c7-452a-83f2-61aef06332d9` | 第 2、4 步有训练日志 |
+| SFT | `0be27cfc-5c76-485b-9341-308c43f5901d` | 第 1–4 步，运行期间已读到指标 |
+| GRPO | `c17e28bd-c235-48b2-9a54-8d499579593e` | 第 1–4 步，包含奖励和有效梯度，运行期间已读到指标 |
+
+这些任务已经结束，验证持续更新时需新建任务。后端已通过 31 项测试，实机脚本为 `tests/verify_training_metrics.py`，证据在 `.smoke-results/training-metrics-20261205/verified.json`。复测命令及 `--resume` 用法见 [训练监测接口](training-metrics-api.md#实机验证)。
+
+前端交付验收清单：
+
+- [ ] 损失、梯度范数、学习率等核心曲线可以同时查看，单位与图例正确。
+- [ ] 其余新增指标可从分组中选择，GRPO 指标按实际数据动态出现。
+- [ ] 训练期间无需手动刷新即可更新，结束后仍可查看完整曲线。
+- [ ] 超过 500 条记录的任务能查看早期数据，区间查询和降采样不丢失首尾及峰值。
+- [ ] 同一步多条日志、稀疏验证点、恢复后非零起始步数均正确显示。
+- [ ] 切任务、切 attempt、短暂断网和会话过期不会混入旧响应或抹掉已有图表。
+- [ ] 空数据、null、零值和缺失指标区别处理；历史任务可正常打开。
+- [ ] 页面只显示指标与操作所需文案，接口、Cookie、游标等实现说明留在开发文档。
+
+### 工作台首页与集群管理更新
+
+- 新增 `/api/overview` 和管理员专属 `/api/admin/cluster`，前端已接入真实汇总和集群监控。普通用户默认首页，管理员默认集群页。
+- 任务发起器已改用分页扁平版本列表，读取 `source_stage`、`source_total_steps`、`can_full_resume`；实验选择器使用 `mode=queue`。不再对前 40 个资产逐个请求版本。
+- 登录页删去角色说明、账号开通流程及 Cookie 等实现文案；任务和产物的内部标识按需展开。任务页面默认列出任务。
+- 此轮验收时控制面镜像为 `dashboard-20261205`，Web 为 `dashboard-20261205-r2`；当前训练监测后端版本见上节。新增接口与硬件数据的验证见实施进度。
+
+### 上一轮资产接口补齐记录
+
+下列 6 项已在后端源码中实现，原反馈保留在下方供对照。FastAPI TestClient、真实 PostgreSQL 和临时产物目录的 23 项项目测试通过。随后已部署到本机 WSL K3s 的 `traincloud` 命名空间，四类镜像统一使用 `handoff-20261205`，通过真实 HTTP 和 RTX 5070 训练产物验证全部 6 项接口。当前工作台地址为 `http://127.0.0.1:18089/`。前端兼容逻辑未修改，当前前端源码已重新构建部署。详细证据见实施进度。
+
+| 反馈 | 已实现接口或字段 | 前端接入方式 |
+| --- | --- | --- |
+| 1. 扁平版本查询 | `GET /api/asset-versions?kind=dataset&format=prepared_dataset&limit=100&offset=0` | 直接按输入槽位查询格式，不再逐个请求资产详情。返回 JSON 数组，包含 `asset_name`、`asset_kind`。资产列表新增 `latest_format`。 |
+| 2. 恢复所需信息 | 版本列表、版本详情及资产详情的版本对象包含 `source_stage`、`source_total_steps`、`can_full_resume` | 使用 `source_stage` 提交完整恢复。无训练来源时总步数为 `null`；非检查点、缺少原始模型/数据输入或已到训练计划末尾时不可恢复。后端提交复用相同资格判断。 |
+| 3. 队列筛选与统计 | `GET /api/experiments?mode=queue`，列表包含 `mode`、`task_count`、`succeeded_count` | 追加任务选择器筛选 `queue`。省略 `mode` 返回队列和历史工作流。支持 `limit`、`offset`，默认 100 条。旧 `/api/pipelines` 列表也获得统计字段。 |
+| 4. 下游血缘上下文 | 版本详情的 `consumers[]` 新增 `status`、`experiment_name` | 独立任务的 `experiment_id` 和 `experiment_name` 均为 `null`。 |
+| 5. 提升检查点 | `POST /api/asset-versions/{id}/promote`，返回 201 和新版本对象 | `{ "name": "gpt2-sft-v1" }` 创建命名模型资产；`{ "target_asset_id": "UUID" }` 向自己的已有模型资产追加版本；两字段互斥，`{}` 使用默认名称。 |
+| 6. 按版本下载 | `GET /api/asset-versions/{id}/download` | 报告返回 JSON 附件；模型/检查点返回 `model-{id}.tar.gz`，包内为 `model/` 下的权重、配置和 Tokenizer，可经 `POST /api/models` 重新导入。 |
+
+版本查询的 `limit` 默认 50、最大 100，`offset` 默认 0。列表按创建时间倒序稳定分页，空页返回 `[]`。`kind` 和 `format` 同时提供时取交集；未知枚举、越界分页参数返回 422。
+
+提升操作只接受 `checkpoint`。新版本 `format=model`，引用原快照路径，不复制大文件，保留来源任务、attempt、step 和输入血缘；`metadata.promoted_from_version_id` 指向原检查点。提升不更改原检查点，新模型版本不可作为完整恢复点，完整恢复仍引用原检查点 ID。已有目标资产的名称不会被提升操作修改。
+
+下载模型包不包含优化器、调度器、随机状态等训练内部文件，平台内完整恢复使用 `resume_checkpoint_id`。下载按请求在临时目录生成压缩包，发送结束后清理。不存在或不可见的版本返回 404，不支持的下载格式返回 422，产物文件缺失或模型包缺少必要文件返回 409。
+
+读权限保持管理员可查看、普通用户限本人。提升源检查点、目标资产、资产重命名和实验追加均要求属于当前账号，管理员不能借此修改他人资产。`can_full_resume` 表示检查点结构及训练计划资格，不替代登录权限、Python 奖励权限和执行时文件可用性检查。
+
+测试位于 `tests/test_asset_handoff.py`，覆盖筛选与分页、恢复资格与实际提交一致、队列统计、下游信息、无复制提升、跨账号写保护、下载内容及重新导入、错误参数和缺失产物。运行方式见 README 的 PostgreSQL 测试说明。测试期间有第三方 Starlette/AnyIO 弃用提示，不影响通过结果。
+
+---
+
+## 历史反馈归档 P1：高频接口缺口（后端已补齐）
+
+### 1. 缺少扁平化的版本查询接口 `GET /api/asset-versions`
+- **现状**：[traincloud/asset_api.py](file:///D:/Projects/CloudComputing/traincloud/asset_api.py#L39-L50) 中的 `GET /api/assets` 仅返回 `latest_version_id` 和 `version_count`，不返回版本列表或 `format`（如 `raw_dataset` vs `prepared_dataset`、`model` vs `checkpoint` vs `model_config`）。
+- **前端影响**：在「发起任务」页（`TaskLauncher.tsx`）填充各输入槽位下拉框时，前端被迫先查 `GET /api/assets?limit=100`，再对每个资产并发调用 `GET /api/assets/{id}`（N+1 请求，且目前前端为避免请求风暴截断了前 40 个资产）。
+- **建议改动**：
+  - 新增 `GET /api/asset-versions?kind=dataset|model|report&format=prepared_dataset|checkpoint|...&limit=100&offset=0`，直接返回带 `asset_name`、`asset_kind` 的版本列表；
+  - 可选同步在 `GET /api/assets` 中补充 `latest_format` 字段，便于列表页直接显示最新版本的类型徽章。
+
+### 2. 检查点版本缺少来源阶段与总步数信息（影响「恢复完整训练状态」校验）
+- **现状**：[traincloud/asset_api.py](file:///D:/Projects/CloudComputing/traincloud/asset_api.py#L89-L109) 的 `GET /api/asset-versions/{id}` 与 `GET /api/assets/{id}` 中的版本对象仅返回 `source_run_id` 和 `step`，不包含原任务的 `stage` 与计划总步数 `steps`。而 `POST /api/tasks`（`resume_checkpoint_id`）要求前端必须传入与原任务完全一致的 `stage`，且后端会拒绝 `step >= total_steps` 的检查点（[asset_api.py#L228-L232](file:///D:/Projects/CloudComputing/traincloud/asset_api.py#L228-L232)）。
+- **前端临时方案**：用户选择「恢复完整训练状态」时，前端额外发起一次 `GET /api/tasks/{source_run_id}` 读取 `stage` 和 `config.steps`。
+- **建议改动**：在 `asset_version` 查询结果（或 `GET /api/asset-versions/{id}`）中关联 `run` 表，直接附带 `source_stage`、`source_total_steps` 及 `can_full_resume: bool`。
+
+### 3. `GET /api/experiments` 列表缺少 `mode` 与任务统计
+- **现状**：[traincloud/database.py](file:///D:/Projects/CloudComputing/traincloud/database.py#L82-L87) 的 `list_pipelines` 仅返回 `id, name, created_at`，未返回 `mode`（`'queue'` vs `'workflow'`）以及任务总数/完成数。
+- **前端影响**：
+  - 在「发起任务 → 追加到已有实验队列」下拉框中，前端无法过滤掉只读的历史 `workflow` 流水线，用户如果选中 `workflow` 并提交会收到 `404 Writable experiment queue not found`（[asset_api.py#L171-L172](file:///D:/Projects/CloudComputing/traincloud/asset_api.py#L171-L172)）。
+  - 实验侧边栏无法直接区分队列/流水线类型与整体状态。
+- **建议改动**：在 `list_pipelines` 中补充 `mode` 字段（以及可选的 `task_count`、`succeeded_count`），或支持 `GET /api/experiments?mode=queue` 过滤。
+
+---
+
+## 历史反馈归档 P2：血缘与资产管理（后端已补齐）
+
+### 4. `GET /api/asset-versions/{id}` 的 `consumers` 缺少任务状态与实验名称
+- **现状**：[traincloud/asset_api.py](file:///D:/Projects/CloudComputing/traincloud/asset_api.py#L102-L108) 中 `consumers` 仅返回 `id, stage, experiment_id, slot`。
+- **建议改动**：补充 `r.status` 与 `LEFT JOIN pipeline` 获取的 `experiment_name`，使前端血缘图中的下游节点能直接展示运行状态徽章和所属实验名。
+
+### 5. 缺少「将满意检查点登记为独立命名模型版本」接口
+- **现状**：目前 `PATCH /api/assets/{id}` 只能重命名整个资产集合（该任务产出的所有检查点都在同一集合下），无法像设计方案中提到的那样将单个满意的 `checkpoint` 版本提升/登记为一个独立的命名模型版本（例如 `gpt2-sft-v1`）。
+- **建议改动**：新增 `POST /api/asset-versions/{version_id}/promote`（参数 `{ name?: string, target_asset_id?: UUID }`），在不复制大文件的前提下引用同一快照路径登记为新的 `model` 版本（或提供独立资产创建接口）。
+
+### 6. 缺少按资产版本直接下载模型/评估报告的接口
+- **现状**：[traincloud/api.py](file:///D:/Projects/CloudComputing/traincloud/api.py#L297-L308) 的 `/api/tasks/{id}/export` 仅支持已完成的 `evaluate` 任务导出的 `model.tar.gz`，资产详情页中的 `model` / `checkpoint` / `report` 版本无法直接下载。
+- **建议改动**：评估需求后可增加 `GET /api/asset-versions/{id}/download`（对 `report` 返回 JSON，对 `model`/`checkpoint` 打包或流式返回可加载压缩包）。
+
+---
+
+## 说明事项（权限边界确认）
+- 在 [traincloud/asset_api.py](file:///D:/Projects/CloudComputing/traincloud/asset_api.py#L171-L175) 中，`submit_task` 对 `experiment_id` 和 `output_asset_id` 校验的是 `account.id`（而非 `account.owner_scope`），这意味着管理员可以**查看**历史/其他用户的实验与资产，但不能向非自己归属的队列追加任务或向非自己归属的资产追加版本。这是合理的写保护边界，建议保留并在前端如遇 `404` 时明确提示归属限制。

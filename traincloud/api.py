@@ -8,28 +8,25 @@ import tarfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
-from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from traincloud.database import Database
+from traincloud.dashboard_api import router as dashboard_router
+from traincloud.hub_api import router as hub_router
+from traincloud.accounts import AccountStore
+from traincloud.asset_api import authorize_upload_collection, router as asset_router
+from traincloud.auth_api import Admin, SignedIn, router as auth_router
 from traincloud.artifacts import run_directory
 from traincloud.prepare_data import MAX_UPLOAD_BYTES, PARQUET_MEDIA_TYPE
 from traincloud.model_import import MAX_MODEL_BYTES, unpack_model
-
-
-Stage = Literal["prepare-data", "prepare-model", "pretrain", "continue-pretrain", "sft", "grpo", "evaluate"]
-STAGE_ORDER = {stage: position for position, stage in enumerate(Stage.__args__)}
-
-
-class StageRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    stage: Stage
-    config: dict[str, Any] = Field(default_factory=dict)
+from traincloud.workflow import STAGE_ORDER, StageRequest, uses_python_reward
 
 
 class PipelineRequest(BaseModel):
@@ -39,16 +36,11 @@ class PipelineRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_workflow(self):
+        if any(step.stage.startswith('import-') for step in self.stages):
+            raise ValueError('Hub imports are independent tasks or queue tasks, not training pipeline stages')
         positions = [STAGE_ORDER[step.stage] for step in self.stages]
         if positions != sorted(set(positions)):
             raise ValueError("Stages must be unique and follow the training order")
-        for step in self.stages:
-            try:
-                encoded = json.dumps(step.config, allow_nan=False)
-            except (OverflowError, ValueError) as exc:
-                raise ValueError("Stage config must contain finite JSON values") from exc
-            if len(encoded.encode("utf-8")) > 65536:
-                raise ValueError("Stage config exceeds 64 KiB")
         return self
 
 
@@ -57,10 +49,22 @@ async def lifespan(app: FastAPI):
     db = Database(os.environ["DATABASE_URL"])
     db.initialize()
     app.state.database = db
+    app.state.accounts = AccountStore(db)
     yield
 
 
 app = FastAPI(title="TrainCloud", version="0.1.0", lifespan=lifespan)
+app.include_router(auth_router)
+app.include_router(asset_router)
+app.include_router(dashboard_router)
+app.include_router(hub_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path in {"/api/auth/login", "/api/admin/users"}:
+        return JSONResponse({"detail": "Invalid account request"}, status_code=422)
+    return await request_validation_exception_handler(request, error)
 
 
 class RewardPlugin(BaseModel):
@@ -69,7 +73,7 @@ class RewardPlugin(BaseModel):
 
 
 @app.post("/api/rewards", status_code=status.HTTP_201_CREATED)
-def upload_reward(plugin: RewardPlugin):
+def upload_reward(plugin: RewardPlugin, account: Admin):
     if os.getenv("ALLOW_PYTHON_REWARDS") != "true":
         raise HTTPException(status_code=403, detail="Uploaded Python rewards are disabled on this deployment")
     try:
@@ -98,7 +102,9 @@ def upload_reward(plugin: RewardPlugin):
 
 
 @app.post("/api/datasets", status_code=status.HTTP_201_CREATED)
-async def upload_dataset(request: Request):
+async def upload_dataset(request: Request, account: SignedIn, name: str | None = Query(None, min_length=1, max_length=128),
+                         collection_id: UUID | None = None):
+    await run_in_threadpool(authorize_upload_collection, request.app.state.database, collection_id, account.id, "dataset")
     uploads = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
     asset_id = uuid4()
@@ -124,11 +130,16 @@ async def upload_dataset(request: Request):
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-    return {"asset_id": asset_id, "bytes": size, "sha256": checksum.hexdigest(), "source_format": source_format}
+    metadata = {"bytes": size, "sha256": checksum.hexdigest(), "source_format": source_format}
+    await run_in_threadpool(request.app.state.database.register_asset, "dataset", asset_id, account.id,
+                            f"uploads/{asset_id}.{source_format}", name, metadata, collection_id)
+    return {"asset_id": asset_id, "asset_version_id": asset_id, "collection_id": collection_id or asset_id, **metadata}
 
 
 @app.post("/api/models", status_code=status.HTTP_201_CREATED)
-async def upload_model(request: Request):
+async def upload_model(request: Request, account: SignedIn, name: str | None = Query(None, min_length=1, max_length=128),
+                       collection_id: UUID | None = None):
+    await run_in_threadpool(authorize_upload_collection, request.app.state.database, collection_id, account.id, "model")
     models = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "models"
     models.mkdir(parents=True, exist_ok=True)
     asset_id = uuid4()
@@ -151,7 +162,10 @@ async def upload_model(request: Request):
         except (ValueError, tarfile.TarError, OSError, EOFError) as error:
             raise HTTPException(status_code=422, detail=f"Invalid model archive: {error}") from error
         pending.rename(models / str(asset_id))
-    return {"model_asset_id": asset_id, "sha256": checksum.hexdigest(), "bytes": count}
+    metadata = {"sha256": checksum.hexdigest(), "bytes": count}
+    await run_in_threadpool(request.app.state.database.register_asset, "model", asset_id, account.id,
+                            f"models/{asset_id}", name, metadata, collection_id)
+    return {"model_asset_id": asset_id, "asset_version_id": asset_id, "collection_id": collection_id or asset_id, **metadata}
 
 
 @app.get("/healthz")
@@ -162,28 +176,51 @@ def health(request: Request):
 
 
 @app.post("/api/pipelines", status_code=status.HTTP_202_ACCEPTED)
-def submit_pipeline(payload: PipelineRequest, request: Request):
+def submit_pipeline(payload: PipelineRequest, request: Request, account: SignedIn):
     db = request.app.state.database
-    pipeline_id = db.submit(payload.name, [(item.stage, item.config) for item in payload.stages])
+    if account.owner_scope is not None:
+        for step in payload.stages:
+            authorize_stage_inputs(db, step, account.id)
+    pipeline_id = db.submit(payload.name, [(item.stage, item.config) for item in payload.stages], account.id)
     return {"id": pipeline_id}
 
 
+def authorize_stage_inputs(db: Database, step: StageRequest, owner_id: UUID):
+    config = step.config
+    for key, kind in (("asset_id", "dataset"), ("model_asset_id", "model")):
+        if key in config and not db.owns_asset(kind, config_uuid(config, key), owner_id):
+            raise HTTPException(404, f"Referenced {kind} was not found")
+    for key in ("dataset_run_id", "model_run_id", "baseline_model_run_id"):
+        if key in config and db.run(config_uuid(config, key), owner_id) is None:
+            raise HTTPException(404, "Referenced run was not found")
+    if uses_python_reward(step):
+        raise HTTPException(403, "Python reward execution requires administrator access")
+
+
+def config_uuid(config: dict, key: str) -> UUID:
+    try:
+        return UUID(str(config[key]))
+    except ValueError as error:
+        raise HTTPException(422, f"{key} must be a UUID") from error
+
+
 @app.get("/api/pipelines")
-def pipelines(request: Request):
-    return request.app.state.database.list_pipelines()
+def pipelines(request: Request, account: SignedIn):
+    return request.app.state.database.list_pipelines(account.owner_scope)
 
 
 @app.get("/api/pipelines/{pipeline_id}")
-def pipeline(pipeline_id: UUID, request: Request):
-    result = request.app.state.database.pipeline(pipeline_id)
+def pipeline(pipeline_id: UUID, request: Request, account: SignedIn):
+    result = request.app.state.database.pipeline(pipeline_id, account.owner_scope)
     if result is None:
         raise HTTPException(status_code=404, detail="Pipeline not found")
     return result
 
 
+@app.post("/api/tasks/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
 @app.post("/api/runs/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
-def cancel(run_id: UUID, request: Request):
-    result = request.app.state.database.request_cancel(run_id)
+def cancel(run_id: UUID, request: Request, account: SignedIn):
+    result = request.app.state.database.request_cancel(run_id, account.owner_scope)
     if result is None:
         raise HTTPException(status_code=404, detail="Run not found")
     if result not in {"canceling", "canceled"}:
@@ -191,10 +228,12 @@ def cancel(run_id: UUID, request: Request):
     return {"status": result}
 
 
+@app.post("/api/tasks/{run_id}/retry", status_code=status.HTTP_202_ACCEPTED)
 @app.post("/api/runs/{run_id}/retry", status_code=status.HTTP_202_ACCEPTED)
-def retry(run_id: UUID, request: Request, resume: bool = True):
+def retry(run_id: UUID, request: Request, account: SignedIn, resume: bool = True):
     try:
-        attempt = request.app.state.database.retry(run_id, Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), resume)
+        attempt = request.app.state.database.retry(run_id, account.owner_scope,
+                                                     Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), resume)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     if attempt is None:
@@ -202,27 +241,50 @@ def retry(run_id: UUID, request: Request, resume: bool = True):
     return {"attempt": attempt, "resume": resume}
 
 
+@app.get("/api/tasks/{run_id}/metrics")
 @app.get("/api/runs/{run_id}/metrics")
-def metrics(run_id: UUID, request: Request):
-    from collections import deque
-
-    run = request.app.state.database.run(run_id)
-    if run is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+def metrics(run_id: UUID, request: Request, account: SignedIn,
+            attempt: int | None = Query(default=None, ge=1),
+            after: int | None = Query(default=None, ge=0),
+            limit: int = Query(default=500, ge=1, le=10000)):
+    from traincloud.metric_series import read_records
+    run = request.app.state.database.run(run_id, account.owner_scope)
+    if run is None or (attempt is not None and attempt > run['attempt']):
+        raise HTTPException(status_code=404, detail="Run attempt not found")
+    selected_attempt = attempt or run['attempt']
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
-    path = run_directory(root, run_id, run["attempt"]) / "metrics.jsonl"
-    records = []
-    if path.is_file():
-        with path.open(encoding="utf-8") as stream:
-            for line in deque(stream, maxlen=500):
-                if line.endswith("\n"):
-                    records.append(json.loads(line))
-    return {"attempt": run["attempt"], "metrics": records}
+    path = run_directory(root, run_id, selected_attempt) / 'metrics.jsonl'
+    records, cursor = read_records(path, after, limit)
+    return {'attempt': selected_attempt, 'metrics': records, 'next_cursor': cursor}
 
 
+@app.get('/api/tasks/{run_id}/metrics/series')
+@app.get('/api/runs/{run_id}/metrics/series')
+def metric_curves(run_id: UUID, request: Request, account: SignedIn,
+                  attempt: int | None = Query(default=None, ge=1),
+                  keys: str | None = Query(default=None, max_length=4096),
+                  max_points: int = Query(default=1000, ge=4, le=10000),
+                  start_step: int | None = Query(default=None, ge=0),
+                  end_step: int | None = Query(default=None, ge=0)):
+    from traincloud.metric_series import curve_series, iter_records
+    run = request.app.state.database.run(run_id, account.owner_scope)
+    if run is None or (attempt is not None and attempt > run['attempt']):
+        raise HTTPException(status_code=404, detail='Run attempt not found')
+    if start_step is not None and end_step is not None and end_step < start_step:
+        raise HTTPException(status_code=422, detail='end_step must be >= start_step')
+    selected_attempt = attempt or run['attempt']
+    root = Path(os.getenv('ARTIFACT_ROOT', '/artifacts'))
+    path = run_directory(root, run_id, selected_attempt) / 'metrics.jsonl'
+    selected_keys = {key.strip() for key in keys.split(',') if key.strip()} if keys is not None else None
+    records = (row for _, row in iter_records(path) if row is not None)
+    return {'attempt': selected_attempt, 'x_axis': 'step', 'sampling': 'minmax',
+            'series': curve_series(records, selected_keys, max_points, start_step, end_step)}
+
+
+@app.get("/api/tasks/{run_id}/observations")
 @app.get("/api/runs/{run_id}/observations")
-def observations(run_id: UUID, request: Request, attempt: int | None = Query(default=None, ge=1)):
-    run = request.app.state.database.run(run_id)
+def observations(run_id: UUID, request: Request, account: SignedIn, attempt: int | None = Query(default=None, ge=1)):
+    run = request.app.state.database.run(run_id, account.owner_scope)
     if run is None or (attempt is not None and attempt > run["attempt"]):
         raise HTTPException(status_code=404, detail="Run attempt not found")
     selected_attempt = attempt or run["attempt"]
@@ -253,11 +315,12 @@ def observations(run_id: UUID, request: Request, attempt: int | None = Query(def
     return {"attempt": selected_attempt, "log": log, "log_truncated": truncated, "rollouts": samples}
 
 
+@app.get("/api/tasks/{run_id}/export")
 @app.get("/api/runs/{run_id}/export")
-def download_model(run_id: UUID, request: Request):
+def download_model(run_id: UUID, request: Request, account: SignedIn):
     from traincloud.training import artifact_path
 
-    run = request.app.state.database.run(run_id)
+    run = request.app.state.database.run(run_id, account.owner_scope)
     if not run or run["status"] != "succeeded" or "export" not in (run["result"] or {}):
         raise HTTPException(status_code=404, detail="Model export is not available")
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))

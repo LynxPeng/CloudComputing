@@ -3,17 +3,20 @@
 import json
 import sys
 import time
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from verify_session import session_opener
 
 
 def main():
     arguments = [value for value in sys.argv[1:] if value != "--model"]
     verify_model = "--model" in sys.argv[1:]
     base_url = (arguments[0] if arguments else "http://127.0.0.1:8000").rstrip("/")
+    session = session_opener(base_url)
 
     def call(path, data=None, content_type="application/json"):
         request = Request(base_url + path, data=data, headers={"Content-Type": content_type})
-        with urlopen(request, timeout=10) as response:
+        with session.open(request, timeout=10) as response:
             return json.load(response)
 
     assert call("/healthz") == {"status": "ok"}
