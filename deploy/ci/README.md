@@ -1,0 +1,36 @@
+# 从本地提交到北京发布
+
+## 日常使用
+
+在项目根目录运行 PowerShell。先查看改动，新文件按名称加入版本库。脚本检测到未跟踪文件会中止，防止漏发模块或意外上传凭据。
+
+```powershell
+git status --short
+./deploy/ci/publish.ps1 -Message "调整任务表单" -WhatIf
+./deploy/ci/publish.ps1 -Message "调整任务表单"
+```
+
+脚本提交所有已跟踪改动和已暂存文件，推送当前分支。也可正常使用 git commit 和 git push。[工作流](../../.github/workflows/traincloud.yml) 在 main、codex/** 推送和拉取请求上跑测试。只有 main 推送或从 main 手动运行会发布。功能分支可先建 PR，合并后自动部署。保存文件不会触发提交。
+
+- 后端使用 Linux、Python 3.11、CPU PyTorch 和临时 PostgreSQL，运行单元测试、数据库集成测试及 Kustomize 渲染。
+- 前端使用 Node 24 与锁文件，测试、类型检查、构建，并打包同一提交的 Python 模块、SQL 和网页。GitHub 保存构建包 5 天。
+- 两项检查通过才向北京发布。部署作业串行，发布前再次比对 main 的最新提交。测试不连接训练集群，发布不创建训练任务。
+- [运行记录](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml) 的 deploy 步骤显示上线的 SHA。也可在主机运行以下命令。
+
+```sh
+kubectl -n traincloud get deploy -o custom-columns='SERVICE:.metadata.name,REVISION:.spec.template.metadata.annotations.traincloud\.io/revision,READY:.status.readyReplicas'
+kubectl -n traincloud get pods
+```
+
+## 部署范围
+
+北京继续使用预装 CPU 镜像。接收程序将应用 Python 包和 SQL 放入按 Git SHA 命名的不可变 ConfigMap，网页放入主节点 /opt/traincloud/releases 下的对应版本目录。它依次更新 API、伸缩服务、控制器和网页的 Pod 模板。新任务挂载控制器对应版本，已启动任务保留原版本。单副本网页切换时可能短暂不可用。
+
+发布完成后检查 API 和数据库连通性、HTTPS 首页及 JS 文件内容。更新或检查报错会尝试恢复上个 Pod 模板。历史代码与静态文件留存供回滚使用，清理前须排除所有 Deployment、Job 及回滚版本仍引用的资源。数据库内容和迁移不会随应用回退，数据库变更应向后兼容并先备份。手动回退可将修复或 git revert 提交推送至 main，重新走完整流程。旧运行无法覆盖已更新的 main。
+
+## 主节点维护
+
+- GitHub 的 beijing 环境只允许 main 分支。密钥 BEIJING_DEPLOY_KEY 只用于 tc-release 账号，环境变量 BEIJING_HOST、BEIJING_KNOWN_HOSTS 记录公网地址和经 Workbench 核实的 SSH 主机公钥。更换主节点时重核主机身份并更新两项变量。
+- 主机由 root 持有 /usr/local/sbin/traincloud-receive（本目录 receive.py 的安装副本）、/opt/traincloud/releases 及发布账号的 authorized_keys。专用公钥限于 restrict 和固定命令，sudo 仅允许 /usr/bin/python3 -I /usr/local/sbin/traincloud-receive。SSH 只从标准输入传输 ZIP，接收端校验结构和运行时清单。不要给该账号通用 sudo 或交互密钥。
+- 依赖文件发生变化会阻止应用发布。先交由管理员构建和验证新的 CPU 基础镜像、离线工作镜像与 SDK，更新集群及缓存哈希后，用已验证源码的 sha256sum requirements*.txt 刷新 /opt/traincloud/releases/RUNTIME，再重跑最新 main 工作流。
+- K3s 清单、云网络、权限、基础镜像和接收程序本身由管理员单独更新。重新应用 deploy/elastic 后应重跑 main 工作流以恢复版本挂载。应用发布保留现有 Secret、数据库卷、产物卷及计算池记录。

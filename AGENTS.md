@@ -14,6 +14,7 @@
 ## 源码与部署入口
 
 - 源码位于 [LynxPeng/CloudComputing](https://github.com/LynxPeng/CloudComputing)，GitHub 私有仓库，默认分支为 `main`。
+- [GitHub Actions](.github/workflows/traincloud.yml) 对 main 和 codex 分支推送、PR 做测试。main 通过后自动发布应用到北京主节点。提交到 main 会实际更新云服务。离线依赖、基础设施和受限接收程序的维护边界见 [发布说明](deploy/ci/README.md)。
 - [README.md](README.md) 提供克隆、构建镜像、部署和复测步骤。`deploy/overlays/local` 用于 WSL K3s，`deploy/overlays/cloud-example` 用于配置其他 Linux Kubernetes 集群。
 - Git 跟踪源码、部署模板、测试、示例和文档。真实凭据由目标环境提供，`.conda/` 和 `.smoke-results/` 保留在各自的工作区。
 

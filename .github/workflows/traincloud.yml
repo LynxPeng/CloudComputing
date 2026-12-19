@@ -102,7 +102,7 @@ jobs:
           umask 077
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
-          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$key"
           printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
           unset DEPLOY_KEY GH_TOKEN
           ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \

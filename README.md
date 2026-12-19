@@ -6,6 +6,10 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 
 北京 CPU 演示可用 [弹性计算池](deploy/elastic/README.md)。管理员在集群管理中查看节点、费用估算和回收记录。计算节点可缩至零，提交任务会触发按量付费。默认本地部署保留原 GPU 调度。
 
+## 提交与部署
+
+运行 `./deploy/ci/publish.ps1 -Message "描述本次改动"` 提交和推送。首次添加的文件请先用 `git add -- 文件名` 指定。推送到 main 会自动测试并部署到北京，其他分支的 PR 仅运行检查。见 [发布与回滚](deploy/ci/README.md) 和 [GitHub Actions](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml)。
+
 ## 获取源码
 
 使用有仓库读取权限的 GitHub 账号，在 Linux 或 WSL 中克隆源码。默认分支为 `main`。[GitHub 私有仓库](https://github.com/LynxPeng/CloudComputing)
