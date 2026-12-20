@@ -36,7 +36,7 @@
 
 ## 注册与个人资料联调
 
-用独立的测试邮箱在普通用户页完成注册。先检查 `GET /api/auth/registration-challenge` 返回 `parameters` 和 `signature`，再由浏览器的 ALTCHA 组件完成验证。把组件返回的 Base64 `payload` 作为 `captcha_token`，有效期 120 秒，重复使用返回 400。`POST /api/auth/register` 要求邮箱、密码（15 至 128 个字符）和证明，用户名可选。测试重发必须重新完成人机验证。在 30 分钟内打开邮件链接，页面自动向 `POST /api/auth/activate` 提交 `{"token":"…"}`。返回 201 后使用邮箱和注册时的密码登录。不要在共享示例保存证明或邮件令牌。
+用独立的测试邮箱在普通用户页完成注册。先检查 `GET /api/auth/registration-challenge` 返回 `parameters` 和 `signature`，再由浏览器的 ALTCHA 组件完成验证。把组件返回的 Base64 `payload` 作为 `captcha_token`，有效期 120 秒，重复使用返回 400。`POST /api/auth/register` 要求邮箱、密码（9 至 128 个字符）和证明，用户名可选。初次提交需通过人机验证。保留 204 响应设置的 `traincloud_resend` Cookie，60 秒后向 `POST /api/auth/resend` 仅提交原 `email`。新邮件发送成功时旧链接立即失效，截止时间仍以首次注册返回的 `X-Registration-Expires` 为准。遇到 429 按 `Retry-After` 等待。在 30 分钟内打开邮件链接，页面自动向 `POST /api/auth/activate` 提交 `{"token":"…"}`。返回 201 后使用邮箱和注册时的密码登录。不要在共享示例保存证明或邮件令牌。
 
 登录后用 `PATCH /api/auth/me` 改名，再用 `GET /api/auth/me` 核对账号 ID 未变。邮箱换绑和密码更新会使原会话失效。409 表示邮箱或用户名已占用，410 表示链接无效或超时，503 表示服务配置或外部调用不可用。配置和旧账号绑定见 [账户与登录 API](../README.md#账户与登录-api)。
 

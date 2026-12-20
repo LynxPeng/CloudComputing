@@ -5,6 +5,7 @@ import re
 import smtplib
 import ssl
 import time
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from urllib.parse import urlsplit
 
@@ -84,7 +85,8 @@ def verify_captcha(token: str, db: Database) -> bool:
     return used is not None
 
 
-def send_link(email: str, token: str, *, change: bool, admin: bool = False) -> None:
+def send_link(email: str, token: str, *, change: bool, admin: bool = False,
+              deadline: datetime | None = None) -> None:
     origin = public_origin()
     action = "确认更换登录邮箱" if change else "激活账号"
     fragment = "confirm-email" if change else "activate"
@@ -96,7 +98,12 @@ def send_link(email: str, token: str, *, change: bool, admin: bool = False) -> N
         message["To"] = email
         message["Subject"] = f"TrainCloud · {action}"
         instruction = "打开链接确认新的登录邮箱" if change else "点击链接激活账号"
-        message.set_content(f"请在 30 分钟内{instruction}。若非本人操作，请勿点击。\n\n{link}\n\n链接仅可使用一次。")
+        if deadline:
+            end = deadline.astimezone(timezone(timedelta(hours=8)))
+            notice = f"旧链接已失效。请在北京时间 {end:%Y-%m-%d %H:%M:%S} 前点击新链接激活账号"
+        else:
+            notice = f"请在 30 分钟内{instruction}"
+        message.set_content(f"{notice}。若非本人操作，请勿点击。\n\n{link}\n\n链接仅可使用一次。")
         host = os.environ["SMTP_HOST"]
         port = int(os.getenv("SMTP_PORT", "587"))
         client = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP

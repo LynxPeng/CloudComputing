@@ -567,7 +567,22 @@
         },
         "responses": {
           "204": {
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "X-Registration-Expires": {
+                "description": "本次注册的固定截止时间，重发不延期",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "Set-Cookie": {
+                "description": "traincloud_resend，HttpOnly，路径限定 /api/auth/resend",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "description": "人机验证失败",
@@ -638,7 +653,7 @@
             }
           }
         },
-        "description": "注册时提交邮箱、15 至 128 个字符的密码和 ALTCHA 证明 captcha_token。用户名可选，留空时自动生成。确认密码仅在前端校验。激活链接 30 分钟内有效。",
+        "description": "注册时提交邮箱、9 至 128 个字符的密码和 ALTCHA 证明 captcha_token。用户名可选，留空时自动生成。确认密码仅在前端校验。激活链接 30 分钟内有效。注册成功会设置仅重发接口可用的 HttpOnly Cookie，同一浏览器 60 秒后可申请重发。",
         "tags": [
           "登录与会话"
         ],
@@ -655,6 +670,114 @@
               "default": "1"
             },
             "example": "1"
+          }
+        ]
+      }
+    },
+    "/api/auth/resend": {
+      "post": {
+        "summary": "Resend",
+        "operationId": "resend_api_auth_resend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "缺少写请求头或权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "申请已过期、已激活或重发凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "邮箱格式或请求参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "操作过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "重试等待秒数"
+              }
+            }
+          },
+          "503": {
+            "description": "邮箱或人机验证服务不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          }
+        },
+        "description": "使用首次注册成功时浏览器保存的重发 Cookie 和同一邮箱重新发送。成功后旧链接立即失效，失败则保留原链接。首次注册后 30 分钟截止，同一收件地址最少间隔 60 秒，每小时最多 5 封，429 时按 Retry-After 等待。",
+        "tags": [
+          "登录与会话"
+        ],
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1"
+          },
+          {
+            "name": "traincloud_resend",
+            "in": "cookie",
+            "required": true,
+            "description": "首次注册成功时自动保存，不能用于激活或登录。",
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            }
           }
         ]
       }
@@ -4052,7 +4175,7 @@
           "password": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 15,
+            "minLength": 9,
             "format": "password",
             "title": "Password",
             "writeOnly": true
@@ -4123,7 +4246,7 @@
           "password": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 15,
+            "minLength": 9,
             "format": "password",
             "title": "Password",
             "writeOnly": true
@@ -4176,7 +4299,7 @@
           "password": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 15,
+            "minLength": 9,
             "format": "password",
             "title": "Password",
             "writeOnly": true
@@ -4323,6 +4446,22 @@
           "data"
         ],
         "title": "ChallengeParameters"
+      },
+      "ResendRegistration": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ResendRegistration"
       }
     },
     "securitySchemes": {

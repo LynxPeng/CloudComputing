@@ -122,7 +122,7 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 ### 开通与迁移
 
-普通用户从 `/` 点击「注册账号」，填写邮箱、设置并确认密码（15 至 128 个字符），完成人机验证。用户名留空时生成 `user_` 加 16 位随机十六进制字符。邮箱及用户名去除首尾空格、转成小写后分别唯一，用户名为 3–64 位英文字母、数字或 `._-`，首位为字母或数字。请在 30 分钟内点击邮件链接，网页会自动激活账号，随后用注册时设置的密码登录。若非本人注册，请勿点击链接。待激活申请不能登录，过期后可以重新注册。右上角账号菜单中的「个人资料」支持修改用户名、换绑邮箱及改密。
+普通用户从 `/` 点击「注册账号」，填写邮箱、设置并确认密码（9 至 128 个字符），完成人机验证。用户名留空时生成 `user_` 加 16 位随机十六进制字符。邮箱及用户名去除首尾空格、转成小写后分别唯一，用户名为 3–64 位英文字母、数字或 `._-`，首位为字母或数字。请在 30 分钟内点击邮件链接，网页会自动激活账号，随后用注册时设置的密码登录。若非本人注册，请勿点击链接。待激活申请不能登录，过期后可以重新注册。右上角账号菜单中的「个人资料」支持修改用户名、换绑邮箱及改密。
 
 管理员和普通用户均使用邮箱与密码登录。管理员可直接开通已核实邮箱归属的普通用户，公开注册始终只能生成普通用户。部署后在终端创建首个管理员，按提示输入并确认密码。
 
@@ -152,7 +152,7 @@ kubectl -n traincloud exec deployment/traincloud-api -- \
 
 ALTCHA 的浏览器组件随 Web 打包，仅进入注册页时加载。FastAPI 使用 [Python 官方库](https://github.com/altcha-org/altcha-lib-py) 在本地签发、校验挑战。挑战有效期为 120 秒，已使用的随机标识由 PostgreSQL 去重。换密钥会使尚未提交的挑战失效。浏览器需使用 HTTPS 或回环地址。
 
-Web 网关按来源 IP 将注册请求的平均速率限制为每分钟 5 次，允许短时突发，超过上限返回 429。网关后方若还有代理或 NAT，部署时检查来源 IP 是否被合并。直接访问 API 不经过该网关。注册与换绑对同一收件地址合计每小时最多 5 封，至少间隔 60 秒。等待激活的申请仍保留邮箱和用户名 30 分钟。
+Web 网关按来源 IP 将注册请求的平均速率限制为每分钟 5 次，允许短时突发，超过上限返回 429。网关后方若还有代理或 NAT，部署时检查来源 IP 是否被合并。直接访问 API 不经过该网关。注册与换绑对同一收件地址合计每小时最多 5 封，至少间隔 60 秒。同一浏览器可在成功页倒计时结束后重发。重发成功后旧链接立即失效，发信失败时原链接继续有效。待激活申请的有效期始终从首次注册起算 30 分钟。
 
 课程演示可配置专用的网易 163 邮箱。SMTP 主机填 `smtp.163.com`，端口填 `465`，用户名和发件人均填完整邮箱地址，密码项填 SMTP 授权码。参见 [授权码说明](https://consumer.huawei.com/cn/support/content/zh-cn15872099/) 和 [SMTP 参数](https://support.huaweicloud.com/usermanual-astroflow/astroflow_05_0025.html)。实际发送额度和投递结果以服务商为准。
 
@@ -171,8 +171,9 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | 接口 | 用途 |
 | --- | --- |
 | `GET /api/auth/registration-challenge` | 获取不可缓存的 ALTCHA v2 注册挑战（`parameters`、`signature`） |
-| `POST /api/auth/register` | 提交 `email`、ALTCHA 返回的 Base64 验证结果 `captcha_token` 和可选 `username`，成功发信返回 204 |
-| `POST /api/auth/activate` | 提交 `token` 和首次设置的 `password`，成功返回 201 和普通用户资料 |
+| `POST /api/auth/register` | 提交 `email`、`password`、ALTCHA 返回的 Base64 验证结果 `captcha_token` 和可选 `username`，成功发信返回 204 |
+| `POST /api/auth/resend` | 同一浏览器提交原 `email`，自动携带专用 HttpOnly Cookie，成功返回 204 |
+| `POST /api/auth/activate` | 提交一次性 `token`，成功返回 201 和普通用户资料 |
 | `POST /api/auth/login` | 提交 `email` 和 `password`，设置会话 Cookie，返回 `id`、`email`、`username` 和 `role` |
 | `GET /api/auth/me`、`PATCH /api/auth/me` | 查询本人资料或修改 `username` |
 | `POST /api/auth/password` | 提交 `current_password` 和新 `password`，撤销全部会话及未确认的邮箱更换 |
@@ -181,7 +182,7 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | `GET /api/admin/users` | 管理员查看账号列表 |
 | `POST /api/admin/users` | 管理员用 `email`、`username` 和 `password` 创建普通用户 |
 
-同源客户端由浏览器保存 `HttpOnly` 会话 Cookie。登录及其他写请求须携带 `X-TrainCloud-Request: 1`。新密码须为 15 至 128 个字符，会话有效期为 8 小时。通用部署默认启用 `Secure` Cookie，通过 HTTPS 访问。本地覆盖层允许在 `localhost` 的 HTTP 端口转发中使用会话。
+同源客户端由浏览器保存 `HttpOnly` 会话 Cookie。登录及其他写请求须携带 `X-TrainCloud-Request: 1`。新密码须为 9 至 128 个字符，会话有效期为 8 小时。通用部署默认启用 `Secure` Cookie，通过 HTTPS 访问。本地覆盖层允许在 `localhost` 的 HTTP 端口转发中使用会话。
 
 网页通过 `X-TrainCloud-Portal` 请求头声明入口，普通用户为 `user`，管理员为 `admin`。凭据正确但入口不匹配时登录返回 403，不创建会话。使用另一入口的会话发起带该头的请求时返回 401。已有 API 客户端可以省略该头，权限始终取决于服务端会话和账号角色。
 

@@ -3,7 +3,7 @@
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from typing import Annotated, Literal
 
@@ -18,6 +18,7 @@ from traincloud.accounts import (
 
 
 COOKIE = "traincloud_session"
+RESEND_COOKIE = "traincloud_resend"
 PORTAL_HEADER = "X-TrainCloud-Portal"
 # Limit simultaneous verification and SMTP work independently of login.
 REGISTRATION_SLOTS = BoundedSemaphore(4)
@@ -35,7 +36,7 @@ class Credentials(AccountRequest):
 
 class CreateUser(Credentials):
     username: str = Field(min_length=3, max_length=64)
-    password: SecretStr = Field(min_length=15, max_length=128)
+    password: SecretStr = Field(min_length=9, max_length=128)
 
 
 @dataclass(frozen=True)
@@ -46,8 +47,12 @@ class UserRow(Account):
 class Registration(AccountRequest):
     email: str = Field(max_length=254, json_schema_extra={"format": "email"})
     username: str | None = Field(default=None, max_length=64)
-    password: SecretStr = Field(min_length=15, max_length=128)
+    password: SecretStr = Field(min_length=9, max_length=128)
     captcha_token: SecretStr = Field(min_length=1, max_length=2048)
+
+
+class ResendRegistration(AccountRequest):
+    email: str = Field(max_length=254, json_schema_extra={"format": "email"})
 
 
 class EmailLink(AccountRequest):
@@ -65,7 +70,7 @@ class EmailChange(AccountRequest):
 
 class PasswordChange(AccountRequest):
     current_password: SecretStr
-    password: SecretStr = Field(min_length=15, max_length=128)
+    password: SecretStr = Field(min_length=9, max_length=128)
 
 
 class ChallengeParameters(BaseModel):
@@ -96,7 +101,7 @@ def account_errors():
         raise HTTPException(503, "Email or captcha service unavailable") from error
     except LoginThrottled as error:
         raise HTTPException(429, "Too many attempts. Try again shortly.",
-                            headers={"Retry-After": str(LOGIN_WINDOW_SECONDS)}) from error
+                            headers={"Retry-After": str(error.retry_after)}) from error
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
@@ -185,15 +190,38 @@ def registration_challenge(response: Response) -> RegistrationChallenge:
         return RegistrationChallenge.model_validate(registration.registration_challenge())
 
 
-@router.post("/api/auth/register", status_code=204, dependencies=[Depends(require_request_header)])
-def register(data: Registration, request: Request):
+@router.post("/api/auth/register", status_code=204, dependencies=[Depends(require_request_header)],
+             responses={204: {"headers": {
+                 "X-Registration-Expires": {"description": "本次注册的固定截止时间，重发不延期",
+                                            "schema": {"type": "string", "format": "date-time"}},
+                 "Set-Cookie": {"description": "traincloud_resend，HttpOnly，路径限定 /api/auth/resend",
+                                "schema": {"type": "string"}},
+             }}})
+def register(data: Registration, request: Request, response: Response):
     with account_errors():
         if not REGISTRATION_SLOTS.acquire(blocking=False):
             raise LoginThrottled
         try:
             if not registration.verify_captcha(data.captcha_token.get_secret_value(), request.app.state.database):
                 raise HTTPException(400, "Captcha verification failed")
-            request.app.state.accounts.request_link(data.email, data.password.get_secret_value(), username=data.username)
+            key, expires = request.app.state.accounts.request_link(
+                data.email, data.password.get_secret_value(), username=data.username,
+            )
+            response.set_cookie(RESEND_COOKIE, key, expires=expires.astimezone(timezone.utc), path="/api/auth/resend", httponly=True,
+                                secure=os.getenv("AUTH_COOKIE_SECURE", "true") != "false", samesite="strict")
+            response.headers["X-Registration-Expires"] = expires.isoformat()
+            response.headers["Cache-Control"] = "no-store"
+        finally:
+            REGISTRATION_SLOTS.release()
+
+
+@router.post("/api/auth/resend", status_code=204, dependencies=[Depends(require_request_header)])
+def resend(data: ResendRegistration, request: Request):
+    with account_errors():
+        if not REGISTRATION_SLOTS.acquire(blocking=False):
+            raise LoginThrottled
+        try:
+            request.app.state.accounts.resend(data.email, request.cookies.get(RESEND_COOKIE, ""))
         finally:
             REGISTRATION_SLOTS.release()
 

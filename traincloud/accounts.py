@@ -29,7 +29,8 @@ VERIFY_SLOTS = BoundedSemaphore(2)
 
 
 class LoginThrottled(Exception):
-    pass
+    def __init__(self, retry_after: int = LOGIN_WINDOW_SECONDS):
+        self.retry_after = retry_after
 
 
 class PortalMismatch(Exception):
@@ -68,8 +69,8 @@ def token_digest(token: str) -> str:
 
 
 def hash_password(password: str) -> str:
-    if not 15 <= len(password) <= 128:
-        raise ValueError("Password must contain 15 to 128 characters")
+    if not 9 <= len(password) <= 128:
+        raise ValueError("Password must contain 9 to 128 characters")
     if not VERIFY_SLOTS.acquire(blocking=False):
         raise LoginThrottled
     try:
@@ -94,6 +95,24 @@ def reserve_identities(connection, email=None, username=None, owner=None):
         (email, username, owner, email, username),
     ).fetchone():
         raise IdentityTaken("Email or username is already in use")
+
+
+def reserve_mail(connection, email: str) -> UUID:
+    """Caller holds the identity lock or the pending registration row lock."""
+    recipient = token_digest(email)
+    connection.execute("DELETE FROM auth_mail_send WHERE sent_at <= clock_timestamp() - interval '1 hour'")
+    limit = connection.execute(
+        """SELECT ceil(extract(epoch FROM greatest(
+               max(sent_at) + interval '1 minute',
+               CASE WHEN count(*) >= 5 THEN min(sent_at) + interval '1 hour' END
+           ) - clock_timestamp()))::int AS wait_seconds
+           FROM auth_mail_send WHERE recipient_hash = %s""", (recipient,),
+    ).fetchone()["wait_seconds"]
+    if limit and limit > 0:
+        raise LoginThrottled(limit)
+    send_id = uuid4()
+    connection.execute("INSERT INTO auth_mail_send (id, recipient_hash) VALUES (%s, %s)", (send_id, recipient))
+    return send_id
 
 
 class AccountStore:
@@ -140,18 +159,10 @@ class AccountStore:
             password_hash = hash_password(password)
         token = secrets.token_urlsafe(32)
         digest = token_digest(token)
-        send_id = uuid4()
-        recipient = token_digest(email)
+        resend_key = None if account else secrets.token_urlsafe(32)
         with self.db.connect() as connection:
             reserve_identities(connection, email, username)
-            connection.execute("DELETE FROM auth_mail_send WHERE sent_at <= now() - interval '1 hour'")
-            if connection.execute(
-                """SELECT 1 FROM auth_mail_send WHERE recipient_hash = %s
-                   HAVING count(*) >= 5 OR max(sent_at) > now() - interval '1 minute'""", (recipient,),
-            ).fetchone():
-                raise LoginThrottled
-            connection.execute("INSERT INTO auth_mail_send (id, recipient_hash) VALUES (%s, %s)",
-                               (send_id, recipient))
+            send_id = reserve_mail(connection, email)
             if account:
                 if not connection.execute(
                     "SELECT 1 FROM app_account WHERE id = %s AND email = %s AND password_hash = %s FOR UPDATE",
@@ -159,11 +170,12 @@ class AccountStore:
                 ).fetchone():
                     raise ValueError("Incorrect current password")
                 connection.execute("DELETE FROM auth_email_link WHERE account_id = %s", (account_id,))
-            connection.execute(
-                """INSERT INTO auth_email_link (token_hash, email, username, account_id, password_hash)
-                   VALUES (%s, %s, %s, %s, %s)""",
-                (digest, email, username, account_id, None if account else password_hash),
-            )
+            pending = connection.execute(
+                """INSERT INTO auth_email_link (token_hash, email, username, account_id, password_hash, resend_hash)
+                   VALUES (%s, %s, %s, %s, %s, %s) RETURNING expires_at""",
+                (digest, email, username, account_id, None if account else password_hash,
+                 token_digest(resend_key) if resend_key else None),
+            ).fetchone()
         try:
             registration.send_link(email, token, change=account is not None,
                                    admin=bool(account and account.role == "admin"))
@@ -172,6 +184,28 @@ class AccountStore:
                 connection.execute("DELETE FROM auth_email_link WHERE token_hash = %s", (digest,))
                 connection.execute("DELETE FROM auth_mail_send WHERE id = %s", (send_id,))
             raise
+        return resend_key, pending["expires_at"]
+
+    def resend(self, email: str, resend_key: str):
+        if not TOKEN.fullmatch(resend_key):
+            raise InvalidLink
+        email = normalize_email(email)
+        with self.db.connect() as connection:
+            # Serialize sends and activation for this registration only. Failed SMTP
+            # rolls back both the quota reservation and the uncommitted token change.
+            row = connection.execute(
+                """SELECT token_hash, expires_at FROM auth_email_link
+                   WHERE email = %s AND resend_hash = %s AND account_id IS NULL
+                   AND password_hash IS NOT NULL AND expires_at > clock_timestamp() FOR UPDATE""",
+                (email, token_digest(resend_key)),
+            ).fetchone()
+            if not row:
+                raise InvalidLink
+            reserve_mail(connection, email)
+            token = secrets.token_urlsafe(32)
+            connection.execute("UPDATE auth_email_link SET token_hash = %s WHERE token_hash = %s",
+                               (token_digest(token), row["token_hash"]))
+            registration.send_link(email, token, change=False, deadline=row["expires_at"])
 
     def activate(self, token: str) -> Account:
         with self.db.connect() as connection:

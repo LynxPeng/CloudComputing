@@ -70,7 +70,7 @@ class RegistrationTests(unittest.TestCase):
         spec = Path(__file__).resolve().parents[1] / "reference" / "TrainCloud.openapi.json"
         published = json.loads(spec.read_text(encoding="utf-8"))
         generated = app.openapi()
-        for name in ("Registration", "RegistrationChallenge", "ChallengeParameters", "Credentials", "Account", "UserRow",
+        for name in ("Registration", "RegistrationChallenge", "ChallengeParameters", "ResendRegistration", "Credentials", "Account", "UserRow",
                      "CreateUser", "ProfileUpdate", "PasswordChange", "EmailChange", "EmailLink"):
             self.assertEqual(published["components"]["schemas"][name], generated["components"]["schemas"][name])
         for path, operations in generated["paths"].items():

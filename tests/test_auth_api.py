@@ -95,7 +95,10 @@ class AuthApiTests(unittest.TestCase):
             result = register()
             self.assertEqual(result.status_code, 204)
             self.assertFalse(result.content)
-            self.assertNotIn("set-cookie", result.headers)
+            self.assertNotIn("traincloud_session", result.cookies)
+            self.assertIn("traincloud_resend", result.cookies)
+            self.assertIn("HttpOnly", result.headers["set-cookie"])
+            self.assertIn("SameSite=strict", result.headers["set-cookie"])
             plain.assert_not_called()
             self.assertEqual(smtp.call_args.args, (config["SMTP_HOST"], 465))
             context = smtp.call_args.kwargs["context"]
@@ -171,6 +174,102 @@ class AuthApiTests(unittest.TestCase):
             self.assertEqual(self.signup(captcha_token=proof).status_code, 204)
             self.assertEqual(self.signup("another@example.org", captcha_token=proof).status_code, 400)
             send.assert_called_once()
+
+    def resend(self, email="new@example.org"):
+        return self.client.post("/api/auth/resend", json={"email": email})
+
+    def allow_resend(self):
+        with app.state.database.connect() as connection:
+            connection.execute("UPDATE auth_mail_send SET sent_at = sent_at - interval '61 seconds'")
+
+    def test_resend_rotates_link_only_after_delivery_and_keeps_deadline(self):
+        from traincloud.registration import ServiceUnavailable
+
+        with patch("traincloud.registration.verify_captcha", return_value=True), \
+                patch("traincloud.registration.send_link") as send:
+            self.assertEqual(self.resend().status_code, 410)
+            self.assertEqual(self.signup(username="chosen").status_code, 204)
+            original = send.call_args.args[1]
+            with app.state.database.connect() as connection:
+                before = connection.execute("SELECT * FROM auth_email_link").fetchone()
+            self.assertNotIn(self.client.cookies["traincloud_resend"], str(before))
+            self.assertEqual(self.resend("other@example.org").status_code, 410)
+            self.assertEqual(self.client.post("/api/auth/resend", headers={"X-TrainCloud-Request": "0"},
+                                              json={"email": "new@example.org"}).status_code, 403)
+            denied = self.resend()
+            self.assertEqual(denied.status_code, 429)
+            self.assertTrue(0 < int(denied.headers["Retry-After"]) <= 60)
+            send.assert_called_once()
+            self.allow_resend()
+            send.side_effect = ServiceUnavailable
+            self.assertEqual(self.resend().status_code, 503)
+            with app.state.database.connect() as connection:
+                self.assertEqual(connection.execute("SELECT * FROM auth_email_link").fetchone(), before)
+                self.assertEqual(connection.execute("SELECT count(*) AS n FROM auth_mail_send").fetchone()["n"], 1)
+            send.side_effect = None
+            self.assertEqual(self.resend("New@EXAMPLE.org").status_code, 204)
+            latest = send.call_args.args[1]
+            self.assertNotEqual(original, latest)
+            self.assertEqual(self.resend().status_code, 429)
+            with app.state.database.connect() as connection:
+                after = connection.execute("SELECT * FROM auth_email_link").fetchone()
+                for field in ("username", "email", "password_hash", "expires_at"):
+                    self.assertEqual(before[field], after[field])
+            self.assertEqual(self.client.post("/api/auth/activate", json={"token": original}).status_code, 410)
+            result = self.client.post("/api/auth/activate", json={"token": latest})
+            self.assertEqual(result.status_code, 201)
+            self.assertEqual(self.login("new").json()["username"], "chosen")
+            self.assertEqual(self.resend().status_code, 410)
+
+    def test_resend_single_winner_expiry_and_hourly_limit(self):
+        from traincloud.accounts import LoginThrottled
+
+        with patch("traincloud.registration.verify_captcha", return_value=True), \
+                patch("traincloud.registration.send_link") as send:
+            self.assertEqual(self.signup().status_code, 204)
+            secret = self.client.cookies["traincloud_resend"]
+            self.allow_resend()
+            def attempt():
+                try:
+                    app.state.accounts.resend("new@example.org", secret)
+                    return True
+                except LoginThrottled:
+                    return False
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                self.assertCountEqual(list(pool.map(lambda _: attempt(), range(2))), [True, False])
+            self.assertEqual(send.call_count, 2)
+            for _ in range(3):
+                self.allow_resend()
+                self.assertEqual(self.resend().status_code, 204)
+            self.allow_resend()
+            limited = self.resend()
+            self.assertEqual(limited.status_code, 429)
+            self.assertGreater(int(limited.headers["Retry-After"]), 60)
+            with app.state.database.connect() as connection:
+                connection.execute("UPDATE auth_email_link SET expires_at = now()")
+            self.assertEqual(self.resend().status_code, 410)
+            self.assertEqual(send.call_count, 5)
+
+    def test_new_password_length_bounds(self):
+        short, minimum = "a" * 8, "a" * 9
+        with patch("traincloud.registration.verify_captcha", return_value=True), \
+                patch("traincloud.registration.send_link") as send:
+            self.assertEqual(self.signup(password=short).status_code, 422)
+            send.assert_not_called()
+            self.assertEqual(self.signup(password=minimum).status_code, 204)
+            token = send.call_args.args[1]
+            self.assertEqual(self.client.post("/api/auth/activate", json={"token": token}).status_code, 201)
+        self.bootstrap()
+        self.login("admin")
+        user = {"username": "member", "email": "member@example.org"}
+        for value, code in [(short, 422), (minimum, 201)]:
+            self.assertEqual(self.client.post("/api/admin/users", json={**user, "password": value}).status_code, code)
+        self.client.post("/api/auth/logout")
+        login = {"email": "new@example.org", "password": minimum}
+        self.assertEqual(self.client.post("/api/auth/login", json=login).status_code, 200)
+        for value, code in [(short, 422), ("x" * 129, 422), ("y" * 9, 204)]:
+            change = {"current_password": minimum, "password": value}
+            self.assertEqual(self.client.post("/api/auth/password", json=change).status_code, code)
 
     def test_registration_mail_budget(self):
         with patch("traincloud.registration.verify_captcha", return_value=True), \

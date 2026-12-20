@@ -32,9 +32,9 @@ export function NewPasswordFields({ label = '新密码' }: { label?: string }) {
     <>
       <Form.Item name="password" label={label} validateFirst rules={[
         { required: true, message: '请输入' + label },
-        { min: 15, max: 128, message: '密码长度须为 15 至 128 个字符' },
+        { min: 9, max: 128, message: '密码长度须为 9 至 128 个字符' },
       ]}>
-        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="15 至 128 个字符" maxLength={128} />
+        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="9 至 128 个字符" maxLength={128} />
       </Form.Item>
       <Form.Item name="confirm" label="确认密码" dependencies={['password']} validateFirst rules={[
         { required: true, message: '请再次输入' + label },

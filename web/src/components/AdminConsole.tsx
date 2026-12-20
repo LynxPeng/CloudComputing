@@ -248,7 +248,7 @@ export function AdminConsole({
               <Form.Item
                 label={
                   <div className="label-between" style={{ width: '100%' }}>
-                    <span>初始密码（15–128 位）</span>
+                    <span>初始密码（9–128 位）</span>
                     <Button
                       type="link"
                       size="small"
@@ -263,10 +263,10 @@ export function AdminConsole({
                 name="password"
                 rules={[
                   { required: true, message: '请输入初始密码' },
-                  { min: 15, max: 128, message: '密码长度须为 15 至 128 个字符' },
+                  { min: 9, max: 128, message: '密码长度须为 9 至 128 个字符' },
                 ]}
               >
-                <Input.Password placeholder="至少 15 个字符" disabled={creating} />
+                <Input.Password placeholder="至少 9 个字符" disabled={creating} />
               </Form.Item>
 
               <Button type="primary" htmlType="submit" icon={<UserAddOutlined />} loading={creating} block>
