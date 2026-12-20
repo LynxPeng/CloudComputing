@@ -13,6 +13,30 @@ const RegistrationCaptcha = lazy(() =>
 type Mode = 'login' | 'register' | 'activate' | 'confirm-email' | 'sent';
 type Values = { email: string; username?: string; password: string };
 
+function RegistrationButton({ verified, busy }: { verified: boolean; busy: boolean }) {
+  const form = Form.useFormInstance();
+  const values = Form.useWatch([], form);
+  const [validated, setValidated] = useState<unknown>(null);
+
+  useEffect(() => {
+    if (!values || !verified) return;
+    let current = true;
+    // Reuse the field rules without showing errors on untouched inputs.
+    form.validateFields({ validateOnly: true }).then(
+      () => { if (current) setValidated(values); },
+      () => { if (current) setValidated(null); },
+    );
+    return () => { current = false; };
+  }, [form, values, verified]);
+
+  return (
+    <Button type="primary" htmlType="submit" autoInsertSpace={false} loading={busy}
+      disabled={busy || !verified || !values || validated !== values} block>
+      {busy ? '正在注册…' : '注册'}
+    </Button>
+  );
+}
+
 export function LoginPage({
   portal, notice, onSignedIn, link,
 }: {
@@ -71,7 +95,7 @@ export function LoginPage({
   }
 
   async function submit(values: Values) {
-    if (submitting.current) return;
+    if (submitting.current || (mode === 'register' && !captcha)) return;
     submitting.current = true;
     setBusy(true);
     setError('');
@@ -156,9 +180,11 @@ export function LoginPage({
               </>
             )}
             {mode === 'confirm-email' && <p className="auth-instruction">确认后所有设备会退出登录。若非本人操作，请直接关闭本页。</p>}
-            <Button type="primary" htmlType="submit" autoInsertSpace={false} loading={busy} disabled={busy || (mode === 'register' && !captcha)} block>
-              {{ login: '登录', register: busy ? '正在注册…' : '注册', 'confirm-email': '确认更换' }[mode]}
-            </Button>
+            {mode === 'register' ? <RegistrationButton verified={!!captcha} busy={busy} /> : (
+              <Button type="primary" htmlType="submit" autoInsertSpace={false} loading={busy} disabled={busy} block>
+                {mode === 'login' ? '登录' : '确认更换'}
+              </Button>
+            )}
           </Form>
         )}
         {mode !== 'sent' && (mode !== 'activate' || error) && (portal === 'user' || mode !== 'login') && (
