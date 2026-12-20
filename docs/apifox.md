@@ -99,7 +99,11 @@ python tests/functional/run.py --cloud
 
 ### GitHub Actions
 
-[工作流](../.github/workflows/traincloud.yml) 中的 `apifox` 作业独立运行，PR、`main` 和 `codex/**` 推送均执行[仓库集合](../tests/functional/collection.py)。它还会比对当前 FastAPI 与 OpenAPI 规范，检查请求和断言有没有漏跑。仓库配置 GitHub Actions Secret `APIFOX_ACCESS_TOKEN` 后，`main` 推送或从 `main` 手动运行还会执行团队场景。请使用仅有测试所需权限的 CI 账号。没有密钥时日志会注明跳过云端步骤，PR 不使用该密钥。
+[工作流](../.github/workflows/traincloud.yml) 中的 `apifox` 作业在 PR、`main` 和 `codex/**` 推送时执行[仓库集合](../tests/functional/collection.py)，比对 FastAPI 与 OpenAPI 规范，检查请求和断言有没有漏跑。
+
+推送或手动运行 `main` 时，独立的 `apifox-team` 作业在隔离的本机服务上执行全部 8 个团队场景。登录和后续请求默认使用独立 API 会话，仅在验证入口限制时指定 `X-TrainCloud-Portal`。在 Actions 日志中搜索 `Scenario` 查看每个场景的请求数和断言数。两个 Apifox 作业都通过才允许发布。
+
+在 GitHub 仓库 Settings → Environments → `apifox-ci` 中仅允许 `main` 分支，并将访问令牌保存为环境密钥 `APIFOX_ACCESS_TOKEN`。PR 不使用此密钥。密钥缺失或登录失败时，团队场景作业会失败。轮换时优先使用仅有测试所需权限的 CI 账号。
 
 测试使用预置训练任务和模型文件验证接口与持久化。另一个 `backend` 作业用 CPU 真实执行[七阶段微型训练](../tests/verify_training_worker.py)，检查恢复权重、GRPO 更新、评估和导出重载。外部邮件投递、Hub 实际下载、Kubernetes 调度、GPU 并发及 MLflow 归档需在对应环境做[集群验收](../README.md#自动回归与集群验收)。
 

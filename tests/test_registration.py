@@ -70,6 +70,9 @@ class RegistrationTests(unittest.TestCase):
         spec = Path(__file__).resolve().parents[1] / "reference" / "TrainCloud.openapi.json"
         published = json.loads(spec.read_text(encoding="utf-8"))
         generated = app.openapi()
+        default_security = published["security"]
+        self.assertTrue(default_security)
+        self.assertNotIn({}, default_security, "Global authentication must not allow anonymous access")
         for name in ("Registration", "RegistrationChallenge", "ChallengeParameters", "ResendRegistration", "Credentials", "Account", "UserRow",
                      "CreateUser", "ProfileUpdate", "PasswordChange", "EmailChange", "EmailLink"):
             self.assertEqual(published["components"]["schemas"][name], generated["components"]["schemas"][name])
@@ -86,4 +89,6 @@ class RegistrationTests(unittest.TestCase):
                     self.assertTrue(any(p["name"] == "X-TrainCloud-Request" and p["required"]
                                         for p in actual["parameters"]))
                 private = path in ("/api/auth/me", "/api/auth/password", "/api/auth/email", "/api/admin/users")
-                self.assertEqual(bool(actual.get("security")), private)
+                # An operation inherits global authentication unless it explicitly overrides it.
+                security = actual.get("security", default_security)
+                self.assertEqual(security, default_security if private else [], f"{method.upper()} {path}")

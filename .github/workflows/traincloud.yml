@@ -83,7 +83,7 @@ jobs:
   apifox:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
+    services: &apifox-services
       postgres:
         image: postgres:16-alpine
         env:
@@ -94,36 +94,52 @@ jobs:
           --health-cmd "pg_isready -U postgres -d traincloud_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &apifox-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - &apifox-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
           cache: pip
           cache-dependency-path: 'requirements*.txt'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &apifox-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: tests/functional/package-lock.json
-      - name: Install Apifox CLI and backend dependencies
+      - &apifox-install
+        name: Install Apifox CLI and backend dependencies
         run: |
           python -m pip install -r requirements-control.txt httpx==0.28.1 "$(grep '^pydantic==' requirements-training.txt)"
-          npm --prefix tests/functional ci
+          # HTTP scenarios do not use native database adapters.
+          npm --prefix tests/functional ci --ignore-scripts
       - name: Run Apifox backend regression against isolated FastAPI
         env:
           TRAINCLOUD_TEST_DATABASE_URL: postgresql://postgres:ci-test-only@127.0.0.1:5432/traincloud_test
         run: python tests/functional/run.py
-      - name: Run team scenarios when an Apifox CI account is configured
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+  apifox-team:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment: apifox-ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services: *apifox-services
+    steps:
+      - *apifox-checkout
+      - *apifox-python
+      - *apifox-node
+      - *apifox-install
+      - name: Run all eight team scenarios against isolated FastAPI
         env:
           APIFOX_ACCESS_TOKEN: ${{ secrets.APIFOX_ACCESS_TOKEN }}
           TRAINCLOUD_TEST_DATABASE_URL: postgresql://postgres:ci-test-only@127.0.0.1:5432/traincloud_test
         run: |
           if [[ -z "$APIFOX_ACCESS_TOKEN" ]]; then
-            echo "::notice::Apifox cloud scenarios skipped. Repository collection ran without credentials."
-            exit 0
+            echo "::error::Missing APIFOX_ACCESS_TOKEN in the apifox-ci environment"
+            exit 1
           fi
           export HOME="$(mktemp -d)"
           trap 'rm -rf -- "$HOME/.apifox"' EXIT
@@ -133,7 +149,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [backend, frontend, apifox]
+    needs: [backend, frontend, apifox, apifox-team]
     runs-on: ubuntu-24.04
     environment: beijing
     concurrency:

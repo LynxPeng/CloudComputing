@@ -16,8 +16,9 @@ git status --short
 
 - 后端使用 Linux、Python 3.11、CPU PyTorch 和临时 PostgreSQL，运行单元测试、数据库集成测试、Kustomize 渲染和七阶段微型训练验收。
 - 前端使用 Node 24 与锁文件，测试、类型检查、构建，并打包同一提交的 Python 模块、SQL 和网页。GitHub 保存构建包 5 天。
-- `apifox` 作业使用独立 PostgreSQL 运行 [后端接口回归](../../docs/apifox.md#自动回归)，无需构建网页。仓库集合无需凭据。配置 GitHub Actions Secret `APIFOX_ACCESS_TOKEN` 后，main 推送或从 main 手动运行还会读取并执行 Apifox 团队场景。PR 不读取该密钥。
-- 三项检查通过才向北京发布。部署作业串行，发布前再次比对 main 的最新提交。测试不连接训练集群，发布不创建训练任务。
+- `apifox` 作业使用独立 PostgreSQL 运行[仓库内的后端接口回归](../../docs/apifox.md#自动回归)，无需构建网页或提供凭据。
+- `apifox-team` 仅在推送或手动运行 main 时执行。它从 GitHub 的 `apifox-ci` 环境读取 `APIFOX_ACCESS_TOKEN`，在另一套隔离的 API 和数据库上运行 8 个团队场景。该环境只允许 main 分支使用。令牌缺失、过期或场景执行不完整都会阻止发布。
+- 四项检查通过才向北京发布。部署作业串行，发布前再次比对 main 的最新提交。测试不连接训练集群，发布不创建训练任务。
 - [运行记录](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml) 的 deploy 步骤显示上线的 SHA。也可在主机运行以下命令。
 
 ```sh
