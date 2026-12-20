@@ -16,6 +16,14 @@
 
 ## 联调入口
 
+普通用户从 `/` 登录，管理员从 `/admin` 登录。管理端的账号管理和工作台分别为 `/admin/users` 和 `/admin/workspace`。模型、数据集、任务和报告分别使用 `/models`、`/datasets`、`/tasks`、`/reports`，管理端在这些路径前加 `/admin`。刷新与重新登录保留所在分区和页面。
+
+登录请求仅提交 `email` 和 `password`，管理员创建用户时还须填写 `username`。用户从登录页进入注册，按需加载本地 ALTCHA 组件，通过 `GET /api/auth/registration-challenge` 获取两分钟有效的挑战，验证后的 `payload` 填入 `captcha_token`，发信后在 30 分钟内通过 `/#activate=…` 设置密码并激活。页面读取令牌后移除地址片段，提交表单时才消耗令牌。重新提交注册需重新验证。409 提示占用，410 提示重新申请，429 提示操作过于频繁，503 提示稍后重试。
+
+右上角「个人资料」对应 `/profile` 或 `/admin/profile`。更新用户名后同步账号菜单。更换邮箱时验证当前密码，确认新邮箱或改密后重新登录。接口、邮件服务和历史账号处理见 [账户与登录 API](../README.md#账户与登录-api)。
+
+网页 API 请求携带 `X-TrainCloud-Portal: user` 或 `X-TrainCloud-Portal: admin`。正确凭据用在错误入口时登录返回 403，已有会话保持不变。登录另一账号后，旧入口的请求返回 401，旧标签页重新检查会话。原有脚本和 Apifox 请求可省略该头，服务端仍校验账号权限。
+
 在 Apifox 的 **CloudComputing → main → 接口管理 → TrainCloud** 中按业务目录查找接口。先用「登录与会话」核对账号和角色，再请求 `GET /api/overview` 和 `GET /api/tasks`。环境选择、请求头和 Cookie 设置见 [Apifox 使用与同步指南](apifox.md)。
 
 联调时记录 Git 提交、环境、请求方法与路径、预期状态和脱敏后的实际响应。部分接口尚未定义完整响应结构，遇到空 Schema 时结合后端实现和真实响应核对字段。修改接口时一并更新 [OpenAPI 文件](../reference/TrainCloud.openapi.json)、前端调用与类型，以及本文对应小节。

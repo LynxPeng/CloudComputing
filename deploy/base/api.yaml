@@ -25,6 +25,7 @@ spec:
             - {name: http, containerPort: 8000}
           envFrom:
             - configMapRef: {name: traincloud-execution}
+            - secretRef: {name: traincloud-registration, optional: true}
           env:
             - name: POD_NAMESPACE
               valueFrom:

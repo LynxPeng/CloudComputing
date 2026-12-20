@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "altcha": "3.9.1",
     "antd": "^6.7.2",
     "react": "19.2.0",
     "react-dom": "19.2.0"

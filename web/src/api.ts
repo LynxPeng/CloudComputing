@@ -1,3 +1,5 @@
+import { resolvePage } from './portal';
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -11,6 +13,7 @@ export class ApiError extends Error {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers);
   headers.set('X-TrainCloud-Request', '1');
+  headers.set('X-TrainCloud-Portal', resolvePage(window.location.pathname).portal);
 
   const response = await fetch('/api' + path, {
     credentials: 'same-origin',

@@ -12,7 +12,7 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 
 ## 用 Apifox 查接口和联调
 
-打开 Apifox 的 **CloudComputing** 项目（`9165743`），确认左上角为默认分支 **`main`**。选择「北京演示」或已启动的「WSL 本地部署」环境，填写个人本地变量 `username` 和 `password`，在「接口管理 → TrainCloud → 登录与会话」依次运行 `Login` 和 `Me`。
+打开 Apifox 的 **CloudComputing** 项目（`9165743`），确认左上角为默认分支 **`main`**。选择「北京演示」或已启动的「WSL 本地部署」环境，填写个人本地变量 `email` 和 `password`，在「接口管理 → TrainCloud → 登录与会话」依次运行 `Login` 和 `Me`。
 
 见 [Apifox 使用与同步指南](docs/apifox.md)，包括环境、Cookie、CLI 和同步排查。没有团队权限时，仍可直接查阅 [OpenAPI 文件](reference/TrainCloud.openapi.json) 和 [前后端交接](docs/frontend-backend-handoff.md)。
 
@@ -102,7 +102,14 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 ## 账户与登录 API
 
-普通用户默认进入工作台首页，查看资产数量、任务状态、近七天提交量和近期任务。管理员默认进入集群管理，可切换节点与硬件、工作负载、网关与服务、存储、虚拟机、事件和账号管理。
+| 网页地址 | 登录账号 | 登录后的页面 |
+| --- | --- | --- |
+| `/` | 普通用户 | 个人工作台，查看资产数量、任务状态、近七天提交量和近期任务 |
+| `/admin` | 管理员 | 集群管理，查看节点、工作负载、网络、存储、虚拟机和事件 |
+| `/admin/users` | 管理员 | 账号管理 |
+| `/admin/workspace` | 管理员 | 全平台工作台 |
+
+可直接收藏各页面地址。两个入口共用同源会话，登录另一个账号会替换原会话。账号走错入口时，页面提示使用对应的账号，保留原会话。
 
 | 接口 | 数据范围 |
 | --- | --- |
@@ -113,22 +120,70 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 虚拟机页读取已安装的 KubeVirt API；当前 WSL K3s 未安装 KubeVirt，页面显示未接入及 WSL2 节点信息。集群页面目前提供查看和筛选，不提供资源删除或虚拟机启停操作。
 
-部署后，在终端创建首个管理员。命令以隐藏输入读取密码并要求确认。
+### 开通与迁移
+
+普通用户从 `/` 点击「注册账号」，输入邮箱并完成人机验证。用户名留空时生成 `user_` 加 16 位随机十六进制字符。邮箱及用户名去除首尾空格、转成小写后分别唯一，用户名为 3–64 位英文字母、数字或 `._-`，首位为字母或数字。注册不收取密码。请在 30 分钟内打开邮件链接，设置密码并点击「激活账号」。邮件预览不会消耗链接。待激活申请不能登录，过期后可以重新注册。右上角账号菜单中的「个人资料」支持修改用户名、换绑邮箱及改密。
+
+管理员和普通用户均使用邮箱与密码登录。管理员可直接开通已核实邮箱归属的普通用户，公开注册始终只能生成普通用户。部署后在终端创建首个管理员，按提示输入并确认密码。
 
 ```bash
 kubectl -n traincloud exec -it deployment/traincloud-api -- \
-  python -m traincloud.accounts create-admin admin
+  python -m traincloud.accounts create-admin admin admin@example.org
 ```
+
+**升级旧数据库时先备份。** API 启动时增量建表，原账号保留 ID、角色、密码和资产归属，邮箱初始为 NULL。部署者核实地址后，先为管理员、再为其他旧账号逐个执行以下命令，将示例改成真实用户名与邮箱。请在开放注册前完成绑定。该命令只接受尚未绑定邮箱的账号，未绑定时无法重新登录。验收脚本读取 `SMOKE_EMAIL` 和 `SMOKE_PASSWORD`。
+
+```bash
+kubectl -n traincloud exec deployment/traincloud-api -- \
+  python -m traincloud.accounts bind-email existing-name owner@example.org
+```
+
+### 启用自助注册
+
+在 API 所在命名空间提供可选 Secret `traincloud-registration`。仅 API Deployment 引用它。未配置时注册返回 503，已绑定邮箱的登录不受影响。不要将密钥、邮件链接或实际地址写入仓库或 Apifox 共享变量。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `AUTH_PUBLIC_ORIGIN` | 用户访问的 Web 源地址，如 `https://train.example.org`，不含路径。仅本机回环地址可用 HTTP，如 `http://127.0.0.1:18089`。 |
+| `ALTCHA_HMAC_KEY` | [ALTCHA](https://github.com/altcha-org/altcha) 注册挑战专用签名密钥。用 `openssl rand -hex 32` 在部署端生成并保密，至少 32 个字符，所有 API 副本使用同一个值。无需向第三方申请密钥。 |
+| `SMTP_HOST`、`SMTP_FROM` | SMTP 主机和允许发信的地址。 |
+| `SMTP_PORT` | 默认 587，使用 STARTTLS。465 使用隐式 TLS。 |
+| `SMTP_USER`、`SMTP_PASSWORD` | 服务要求认证时成对配置，使用发信授权码或专用凭据。 |
+
+ALTCHA 的浏览器组件随 Web 打包，仅进入注册页时加载。FastAPI 使用 [Python 官方库](https://github.com/altcha-org/altcha-lib-py) 在本地签发、校验挑战。挑战有效期为 120 秒，已使用的随机标识由 PostgreSQL 去重。换密钥会使尚未提交的挑战失效。浏览器需使用 HTTPS 或回环地址。
+
+Web 网关按来源 IP 将注册请求的平均速率限制为每分钟 5 次，允许短时突发，超过上限返回 429。网关后方若还有代理或 NAT，部署时检查来源 IP 是否被合并。直接访问 API 不经过该网关。注册与换绑对同一收件地址合计每小时最多 5 封，至少间隔 60 秒。等待激活的申请仍保留邮箱和用户名 30 分钟。
+
+课程演示可配置专用的网易 163 邮箱。SMTP 主机填 `smtp.163.com`，端口填 `465`，用户名和发件人均填完整邮箱地址，密码项填 SMTP 授权码。参见 [授权码说明](https://consumer.huawei.com/cn/support/content/zh-cn15872099/) 和 [SMTP 参数](https://support.huaweicloud.com/usermanual-astroflow/astroflow_05_0025.html)。实际发送额度和投递结果以服务商为准。
+
+将以上键值放在仓库外权限受限的环境文件中。首次创建 Secret 后确认目标 API Deployment 已有 `envFrom.secretRef` 引用（见 [API 模板](deploy/base/api.yaml)），再滚动重启。已有部署的应用代码发布不会自动修改集群清单。
+
+```bash
+kubectl -n traincloud create secret generic traincloud-registration --from-env-file=/secure/traincloud-registration.env
+kubectl -n traincloud rollout restart deployment/traincloud-api
+kubectl -n traincloud rollout status deployment/traincloud-api
+```
+
+上线前通过真实浏览器验证注册、收信和激活。邮件链接由配置的 Web 地址生成，一次性令牌通过 URL 片段交给页面，服务器只持久化令牌摘要。注册和换绑链接互不通用。已过期的记录在后续写入账号或申请时清理，激活时独立校验有效期。
+
+### 接口
 
 | 接口 | 用途 |
 | --- | --- |
-| `POST /api/auth/login` | 提交 `username` 和 `password`，由服务端设置会话 Cookie，返回 `id`、`username` 和 `role` |
-| `GET /api/auth/me` | 获取当前账号和角色，供前端进入普通用户工作台或管理页 |
+| `GET /api/auth/registration-challenge` | 获取不可缓存的 ALTCHA v2 注册挑战（`parameters`、`signature`） |
+| `POST /api/auth/register` | 提交 `email`、ALTCHA 返回的 Base64 验证结果 `captcha_token` 和可选 `username`，成功发信返回 204 |
+| `POST /api/auth/activate` | 提交 `token` 和首次设置的 `password`，成功返回 201 和普通用户资料 |
+| `POST /api/auth/login` | 提交 `email` 和 `password`，设置会话 Cookie，返回 `id`、`email`、`username` 和 `role` |
+| `GET /api/auth/me`、`PATCH /api/auth/me` | 查询本人资料或修改 `username` |
+| `POST /api/auth/password` | 提交 `current_password` 和新 `password`，撤销全部会话及未确认的邮箱更换 |
+| `POST /api/auth/email`、`POST /api/auth/confirm-email` | 用 `current_password` 和新 `email` 申请换绑，使用新邮箱收到的 `token` 确认后撤销全部会话 |
 | `POST /api/auth/logout` | 撤销当前会话 |
 | `GET /api/admin/users` | 管理员查看账号列表 |
-| `POST /api/admin/users` | 管理员用 `username` 和 `password` 创建普通用户 |
+| `POST /api/admin/users` | 管理员用 `email`、`username` 和 `password` 创建普通用户 |
 
 同源客户端由浏览器保存 `HttpOnly` 会话 Cookie。登录及其他写请求须携带 `X-TrainCloud-Request: 1`。新密码须为 15 至 128 个字符，会话有效期为 8 小时。通用部署默认启用 `Secure` Cookie，通过 HTTPS 访问。本地覆盖层允许在 `localhost` 的 HTTP 端口转发中使用会话。
+
+网页通过 `X-TrainCloud-Portal` 请求头声明入口，普通用户为 `user`，管理员为 `admin`。凭据正确但入口不匹配时登录返回 403，不创建会话。使用另一入口的会话发起带该头的请求时返回 401。已有 API 客户端可以省略该头，权限始终取决于服务端会话和账号角色。
 
 普通用户的实验、任务、指标、导出和上传产物复用按账号归属校验。管理员可以查看和管理全部实验，包括升级前的历史实验。`/healthz` 继续供集群探针使用。
 
@@ -208,7 +263,7 @@ kubectl -n traincloud exec -it deployment/traincloud-api -- \
 
 使用项目 Conda 环境运行 `python -m unittest discover -s tests -v` 验证作业配置。测试登录及权限时，在该环境安装 `httpx==0.28.1`，设置 `TRAINCLOUD_TEST_DATABASE_URL` 指向可创建临时 schema 的 PostgreSQL 测试库，再执行同一命令。
 
-控制平面与控制器部署后，可通过本地端口转发和一个已创建的账号验证数据准备。验收客户端会在终端提示输入账号和密码。
+控制平面与控制器部署后，可通过本地端口转发和一个已创建的账号验证数据准备。验收客户端会在终端提示输入邮箱和密码。
 
 ```bash
 kubectl -n traincloud port-forward svc/traincloud-api 8000:8000

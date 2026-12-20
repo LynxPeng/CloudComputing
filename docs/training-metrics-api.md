@@ -58,6 +58,6 @@ NaN/Inf 序列化为 `null`，同时在 `invalid_metrics` 中列出指标名，�
 ./.conda/python.exe tests/verify_training_metrics.py http://127.0.0.1:18089
 ```
 
-脚本提示输入已有账户，也可从 `SMOKE_USERNAME` / `SMOKE_PASSWORD` 读取。它创建微型模型和数据，真实执行预训练、完整恢复、继续预训练、SFT 和 GRPO，检查运行期间指标可读、曲线字段、梯度范数关系、学习率和显存数据，结果保存于 `.smoke-results/training-metrics-20261205/verified.json`。
+脚本提示输入已有账户，也可从 `SMOKE_EMAIL` / `SMOKE_PASSWORD` 读取。它创建微型模型和数据，真实执行预训练、完整恢复、继续预训练、SFT 和 GRPO，检查运行期间指标可读、曲线字段、梯度范数关系、学习率和显存数据，结果保存于 `.smoke-results/training-metrics-20261205/verified.json`。
 
 也可以使用独立 API 入口 `http://127.0.0.1:18088`。验证中断后加 `--resume`，脚本读取同目录的任务 ID，复用已提交任务继续验证。

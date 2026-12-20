@@ -21,6 +21,7 @@ import {
   UserAddOutlined,
   UserOutlined,
 } from '@ant-design/icons';
+import { EmailField } from './AccountFields';
 import { api, ApiError, post } from '../api';
 import { formatDateTime, shortId, type Account, type AdminUserRow } from '../types';
 
@@ -44,7 +45,7 @@ export function AdminConsole({
   onUnauthorized: () => void;
 }) {
   const { message } = AntdApp.useApp();
-  const [form] = Form.useForm<{ username: string; password: string }>();
+  const [form] = Form.useForm<{ username: string; email: string; password: string }>();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -52,7 +53,7 @@ export function AdminConsole({
 
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
-  const [createdNotice, setCreatedNotice] = useState<{ username: string; password: string } | null>(null);
+  const [createdNotice, setCreatedNotice] = useState<{ username: string; email: string; password: string } | null>(null);
 
   async function loadUsers() {
     setLoading(true);
@@ -79,21 +80,21 @@ export function AdminConsole({
     const q = search.trim().toLowerCase();
     if (!q) return users;
     return users.filter(
-      u => u.username.toLowerCase().includes(q) || u.id.toLowerCase().includes(q) || u.role.includes(q),
+      u => u.username.toLowerCase().includes(q) || u.email?.includes(q) || u.id.toLowerCase().includes(q) || u.role.includes(q),
     );
   }, [users, search]);
 
   const adminCount = users.filter(u => u.role === 'admin').length;
   const userCount = users.filter(u => u.role === 'user').length;
 
-  async function handleCreateUser(values: { username: string; password: string }) {
+  async function handleCreateUser(values: { username: string; email: string; password: string }) {
     const normalized = values.username.trim().toLowerCase();
     setCreating(true);
     setCreateError('');
     setCreatedNotice(null);
     try {
-      const created = await api<Account>('/admin/users', post({ username: normalized, password: values.password }));
-      setCreatedNotice({ username: created.username, password: values.password });
+      const created = await api<Account>('/admin/users', post({ username: normalized, email: values.email, password: values.password }));
+      setCreatedNotice({ username: created.username, email: values.email, password: values.password });
       form.resetFields();
       message.success(`账号 ${created.username} 已创建`);
       await loadUsers();
@@ -104,7 +105,7 @@ export function AdminConsole({
           return;
         }
         if (cause.status === 409) {
-          setCreateError(`用户名「${normalized}」已被占用，请更换其他用户名。`);
+          setCreateError('邮箱或用户名已被使用或正在等待激活。');
         } else {
           setCreateError(cause.message);
         }
@@ -136,6 +137,9 @@ export function AdminConsole({
           {row.id === currentUser.id && <Tag color="default">当前登录</Tag>}
         </Space>
       ),
+    },
+    {
+      title: '登录邮箱', dataIndex: 'email', render: (email: string | null) => email ?? '待绑定',
     },
     {
       title: '角色',
@@ -205,7 +209,7 @@ export function AdminConsole({
                     icon={<CopyOutlined />}
                     onClick={() =>
                       copyText(
-                        `用户名: ${createdNotice.username}\n密码: ${createdNotice.password}`,
+                        `邮箱: ${createdNotice.email}\n密码: ${createdNotice.password}`,
                         '账号与密码',
                       )
                     }
@@ -223,6 +227,7 @@ export function AdminConsole({
               requiredMark={false}
               onFinish={handleCreateUser}
             >
+              <EmailField label="登录邮箱" />
               <Form.Item
                 label="用户名"
                 name="username"
@@ -279,10 +284,10 @@ export function AdminConsole({
               <Space>
                 <Input.Search
                   allowClear
-                  placeholder="搜索用户名或 ID"
+                  placeholder="搜索用户名、邮箱或 ID"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  aria-label="搜索用户名或 ID"
+                  aria-label="搜索用户名、邮箱或 ID"
                 />
                 <Button icon={<ReloadOutlined />} onClick={() => void loadUsers()} loading={loading}>
                   刷新
@@ -292,7 +297,7 @@ export function AdminConsole({
           >
             {loadError && <Alert type="error" showIcon title={loadError} style={{ marginBottom: 12 }} />}
             <Table<AdminUserRow>
-              scroll={{ x: 600 }}
+              scroll={{ x: 780 }}
               rowKey="id"
               columns={columns}
               dataSource={filteredUsers}

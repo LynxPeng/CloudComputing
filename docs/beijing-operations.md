@@ -21,7 +21,8 @@
 | [HTTP 跳转](http://101.200.144.116:7080/) | 7080 返回 308，保留路径和查询参数，转到同一主机的 HTTPS 7443 |
 | TCP 80 | 平时没有网页监听。Certbot 的 HTTP-01 验证临时占用此端口，需保持公网可达 |
 
-- 同一登录页按角色分流。`admin` 进入集群管理，`demo` 进入用户工作台。初始凭据位于部署者 Windows 账户下的 `%USERPROFILE%\.traincloud\beijing-static-1220\login.txt`。改密后以现有账号为准。不要把密码、会话、私钥、入群令牌或 Secret 内容写入仓库、命令输出或聊天记录。
+- 普通用户从 `/` 登录或注册，管理员从 `/admin` 登录并访问 `/admin/users`。四个旧账号已在备份后直接写入互不重复的测试邮箱作为登录名，未验证收件能力。保留账号 ID、角色、密码及资产归属。建议通过「个人资料」换绑实际邮箱。初始凭据位于部署者 Windows 账户下的 `%USERPROFILE%\.traincloud\beijing-static-1220\login.txt`。改密后以现有账号为准。不要把密码、会话、私钥、入群令牌或 Secret 内容写入仓库、命令输出或聊天记录。
+- 自助注册使用 ALTCHA 和 30 分钟有效的激活链接。主节点已更新控制面镜像、`RUNTIME`、Nginx 注册限流及 API 的 `traincloud-registration` Secret 引用。发信配置与密钥在部署者本地 `%USERPROFILE%\.traincloud\registration\` 加密保存，主入口为邮件链接源地址。重新部署时检查注册、收信、激活、邮箱登录、角色隔离及测试账号清理。应用发布不会同步这些基础设施配置。
 - Nginx 将 `/api/` 转发到 `traincloud-api:8000`，前端使用同源接口。`AUTH_COOKIE_SECURE=true`，登录与 API 调用直接使用 HTTPS。普通用户访问 `/api/admin/cluster` 应收到 403，未登录访问 `/api/auth/me` 返回 401 属于预期行为。
 
 ### 域名
@@ -106,7 +107,7 @@ NFS 导出配置位于 `/etc/exports.d/traincloud.exports`，仅允许 `172.29.4
 | 监听端口、Nginx 配置、K3s 清单、NFS、安全组、证书、接收程序 | 单独维护，GitHub 应用发布不下发这些配置。7080 / 7443 已在线生效，对应配置见 [default.conf](../deploy/overlays/cpu-demo/default.conf) 和 [kustomization.yaml](../deploy/overlays/cpu-demo/kustomization.yaml) |
 | Python 依赖与基础镜像 | 按 [CPU 部署说明](../deploy/overlays/cpu-demo/README.md) 构建、验证并导入相应节点，核实后更新 `RUNTIME`。仅更改 requirements 会被接收程序拒绝 |
 
-主节点使用 `traincloud/control-plane:static-cpu-v1` 与 `traincloud/web:static-cpu-v1`，计算节点的 `WORKER_IMAGE` 和 `TRAINING_IMAGE` 均为 `traincloud/training-worker:static-cpu-v1`。K3s 离线归档目录为 `/var/lib/rancher/k3s/agent/images/`。主节点有 `core.tar`、`base.tar`，计算节点有 `core.tar`、`worker.tar`。重建节点前核对归档和 `k3s ctr images ls -q` 的实际标签。
+主节点覆盖仓库 CPU 模板的控制面标签，使用含 `altcha==2.6.0` 的 `traincloud/control-plane:static-cpu-altcha-v1` 与 `traincloud/web:static-cpu-v1`，计算节点的 `WORKER_IMAGE` 和 `TRAINING_IMAGE` 均为 `traincloud/training-worker:static-cpu-v1`。K3s 离线归档目录为 `/var/lib/rancher/k3s/agent/images/`。主节点有 `core.tar`、`base.tar`、`control-registration.tar`，计算节点有 `core.tar`、`worker.tar`。重建节点前核对归档和 `k3s ctr images ls -q` 的实际标签。
 
 ## 只读检查
 

@@ -156,4 +156,4 @@ SFT 显式 prompt_template 选择 prompt/completion 格式，显式 chat_templat
 
 实现入口：`traincloud/huggingface_import.py`、`hub_api.py`、`training_config.py`。锁定 Transformers 4.57.6、Datasets 4.4.1、TRL 0.24.0、huggingface-hub 0.36.2。Hub revision 和下载行为参见 [Hub 文件下载接口](https://huggingface.co/docs/huggingface_hub/package_reference/file_download)，数据加载参见 [Datasets 加载接口](https://huggingface.co/docs/datasets/loading)。
 
-实机脚本：`tests/verify_huggingface_training.py http://127.0.0.1:18088`，使用 SMOKE_USERNAME/SMOKE_PASSWORD 登录；`--resume` 复用脚本已登记的任务。脚本验证模型与数据真实导入、来源固定、GPU 更新、AdamW 参数、逐步 cosine/warmup 学习率、裁剪阈值、验证间隔、检查点恢复，以及加载训练后模型进行评估并导出。
+实机脚本：`tests/verify_huggingface_training.py http://127.0.0.1:18088`，使用 SMOKE_EMAIL/SMOKE_PASSWORD 登录；`--resume` 复用脚本已登记的任务。脚本验证模型与数据真实导入、来源固定、GPU 更新、AdamW 参数、逐步 cosine/warmup 学习率、裁剪阈值、验证间隔、检查点恢复，以及加载训练后模型进行评估并导出。

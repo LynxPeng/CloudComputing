@@ -6,6 +6,35 @@ CREATE TABLE IF NOT EXISTS app_account (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Existing accounts keep their IDs and passwords until an operator binds an email.
+ALTER TABLE app_account ADD COLUMN IF NOT EXISTS email TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS app_account_email ON app_account (lower(email));
+
+-- A pending registration has no privileges and cannot own assets.
+CREATE TABLE IF NOT EXISTS auth_email_link (
+    token_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    username TEXT UNIQUE,
+    account_id UUID UNIQUE REFERENCES app_account(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (clock_timestamp() + interval '30 minutes'),
+    CHECK ((account_id IS NULL) <> (username IS NULL))
+);
+CREATE INDEX IF NOT EXISTS auth_email_link_expiry ON auth_email_link (expires_at);
+
+CREATE TABLE IF NOT EXISTS auth_used_captcha (
+    nonce TEXT PRIMARY KEY,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_used_captcha_expiry ON auth_used_captcha (expires_at);
+
+CREATE TABLE IF NOT EXISTS auth_mail_send (
+    id UUID PRIMARY KEY,
+    recipient_hash TEXT NOT NULL,
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS auth_mail_recipient ON auth_mail_send (recipient_hash, sent_at);
+CREATE INDEX IF NOT EXISTS auth_mail_time ON auth_mail_send (sent_at);
+
 CREATE TABLE IF NOT EXISTS auth_session (
     token_hash TEXT PRIMARY KEY,
     account_id UUID NOT NULL REFERENCES app_account(id) ON DELETE CASCADE,

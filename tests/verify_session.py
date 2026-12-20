@@ -17,11 +17,11 @@ def session_opener(base: str):
     address = urlsplit(base)
     if address.scheme != "https" and (address.scheme != "http" or address.hostname not in {"127.0.0.1", "localhost", "::1"}):
         raise ValueError("Use HTTPS or a local Kubernetes port-forward for verification")
-    username = os.environ.get("SMOKE_USERNAME") or input("TrainCloud username: ")
+    email = os.environ.get("SMOKE_EMAIL") or input("TrainCloud email: ")
     password = os.environ.get("SMOKE_PASSWORD") or getpass.getpass("TrainCloud password: ")
     opener = build_opener(NoRedirect())
     opener.addheaders = [("X-TrainCloud-Request", "1")]
-    login = Request(base + "/api/auth/login", json.dumps({"username": username, "password": password}).encode(),
+    login = Request(base + "/api/auth/login", json.dumps({"email": email, "password": password}).encode(),
                     {"Content-Type": "application/json"})
     with opener.open(login, timeout=15) as response:
         cookie = SimpleCookie(response.headers["Set-Cookie"])

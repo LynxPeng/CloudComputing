@@ -1,52 +1,85 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Alert, Button, Form, Input } from 'antd';
-import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { LockOutlined } from '@ant-design/icons';
 import { api, ApiError, post } from '../api';
-import type { Account } from '../types';
+import type { Account, Role } from '../types';
+import { accountError, EmailField, NewPasswordFields, UsernameField } from './AccountFields';
+const RegistrationCaptcha = lazy(() =>
+  import('./RegistrationCaptcha').then(module => ({ default: module.RegistrationCaptcha })),
+);
 
-type LoginValues = {
-  username: string;
-  password: string;
-};
+type Mode = 'login' | 'register' | 'activate' | 'confirm-email' | 'sent';
+type Values = { email: string; username?: string; password: string };
 
 export function LoginPage({
-  notice,
-  onSignedIn,
+  portal, notice, onSignedIn, link,
 }: {
+  portal: Role;
   notice?: string;
   onSignedIn: (account: Account) => void;
+  link?: { mode: 'activate' | 'confirm-email'; token: string };
 }) {
+  const [mode, setMode] = useState<Mode>(link?.mode ?? 'login');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const message = error ?? notice;
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState(notice);
+  const [email, setEmail] = useState('');
+  const [captcha, setCaptcha] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
-  async function handleFinish(values: LoginValues) {
-    const trimmed = values.username.trim();
-    if (!trimmed || !values.password) {
-      setError('请输入用户名和密码。');
-      return;
-    }
+  const title = {
+    login: portal === 'admin' ? '管理员登录' : '大模型训练云工作台',
+    register: '注册工作台账号',
+    activate: '设置密码并激活账号',
+    'confirm-email': '确认更换登录邮箱',
+    sent: '请查收激活邮件',
+  }[mode];
+  useEffect(() => { document.title = title + ' · TrainCloud'; }, [title]);
+
+  function switchTo(next: Mode, message = '') {
+    setError('');
+    setInfo(message);
+    setCaptcha('');
+    setMode(next);
+  }
+
+  async function submit(values: Values) {
     setBusy(true);
     setError('');
+    setInfo('');
     try {
-      const account = await api<Account>(
-        '/auth/login',
-        post({ username: trimmed, password: values.password }),
-      );
-      onSignedIn(account);
-    } catch (cause) {
-      if (cause instanceof ApiError) {
-        if (cause.status === 401) {
-          setError('用户名或密码不正确，请核对后重试。');
-        } else if (cause.status === 429) {
-          setError('登录尝试过于频繁，请稍后再试。');
-        } else if (cause.status === 422) {
-          setError('用户名或密码格式不正确，请检查输入。');
-        } else {
-          setError(cause.message);
+      if (mode === 'register') {
+        await api('/auth/register', post({ email: values.email, username: values.username || undefined, captcha_token: captcha }));
+        setEmail(values.email);
+        switchTo('sent');
+      } else if (mode === 'activate') {
+        const created = await api<Account>('/auth/activate', post({ token: link?.token, password: values.password }));
+        setEmail(created.email ?? '');
+        switchTo('login', '账号已激活，请使用邮箱和刚设置的密码登录。');
+      } else if (mode === 'confirm-email') {
+        await api('/auth/confirm-email', post({ token: link?.token }));
+        if (typeof BroadcastChannel !== 'undefined') {
+          const channel = new BroadcastChannel('traincloud-session');
+          channel.postMessage('signed-out');
+          channel.close();
         }
+        switchTo('login', '登录邮箱已更新，请使用新邮箱登录。');
       } else {
-        setError('无法连接到服务，请稍后重试。');
+        const account = await api<Account>('/auth/login', post({ email: values.email, password: values.password }));
+        if (account.role !== portal) return setError('账号与当前登录入口不匹配。');
+        onSignedIn(account);
+      }
+    } catch (cause) {
+      if (mode === 'register') {
+        setCaptcha('');
+        setAttempt(n => n + 1);
+      }
+      if (cause instanceof ApiError && cause.status === 401) {
+        setError('邮箱或密码不正确，请核对后重试。');
+      } else if (cause instanceof ApiError && cause.status === 403) {
+        setError(portal === 'admin' ? '请使用管理员账号登录管理端。' : '请使用普通用户账号登录工作台。');
+      } else {
+        setError(accountError(cause));
       }
     } finally {
       setBusy(false);
@@ -60,65 +93,44 @@ export function LoginPage({
           <h1 id="login-title">
             <img src="/assets/traincloud.svg" alt="TrainCloud" width="247" height="46" />
           </h1>
-          <p>大模型训练云工作台</p>
+          <p>{title}</p>
         </header>
-        {message && (
-          <Alert
-            type={error ? 'error' : 'info'}
-            showIcon
-            title={message}
-            style={{ marginBottom: 20 }}
-          />
-        )}
-        <Form<LoginValues>
-          layout="vertical"
-          size="large"
-          requiredMark={false}
-          onFinish={handleFinish}
-          autoComplete="on"
-        >
-          <Form.Item
-            label="用户名"
-            name="username"
-            validateFirst
-            rules={[
-              { required: true, whitespace: true, message: '请输入用户名' },
-              {
-                transform: (value: string) => value.trim(),
-                min: 3, max: 64, message: '用户名长度为 3 至 64 个字符',
-              },
-            ]}
-          >
-            <Input
-              prefix={<UserOutlined aria-hidden="true" />}
-              placeholder="请输入用户名"
-              autoComplete="username"
-              autoFocus={window.matchMedia('(pointer: fine)').matches}
-              disabled={busy}
-            />
-          </Form.Item>
-
-          <Form.Item
-            label="密码"
-            name="password"
-            rules={[{ required: true, message: '请输入密码' }]}
-            style={{ marginBottom: 32 }}
-          >
-            <Input.Password
-              prefix={<LockOutlined aria-hidden="true" />}
-              placeholder="请输入密码"
-              autoComplete="current-password"
-              maxLength={128}
-              disabled={busy}
-            />
-          </Form.Item>
-
-          <Form.Item style={{ marginBottom: 0 }}>
-            <Button type="primary" htmlType="submit" loading={busy} block>
-              {busy ? '正在登录…' : '登录'}
+        {(error || info) && <Alert type={error ? 'error' : 'info'} showIcon title={error || info} style={{ marginBottom: 20 }} />}
+        {mode === 'sent' ? (
+          <p className="auth-instruction">激活链接已发送至 <strong>{email}</strong>。请在 30 分钟内打开链接并设置密码。超时后需重新注册。</p>
+        ) : (
+          <Form<Values> key={mode} layout="vertical" size="large" requiredMark={false} disabled={busy}
+            onFinish={submit} initialValues={{ email }} autoComplete="on">
+            {(mode === 'login' || mode === 'register') && <EmailField login={mode === 'login'} />}
+            {mode === 'login' && (
+              <Form.Item label="密码" name="password" rules={[{ required: true, message: '请输入密码' }]}>
+                <Input.Password prefix={<LockOutlined />} placeholder="请输入密码" autoComplete="current-password" maxLength={128} />
+              </Form.Item>
+            )}
+            {mode === 'register' && (
+              <>
+                <UsernameField optional />
+                <Suspense fallback={<p className="auth-instruction">正在加载人机验证…</p>}>
+                  <RegistrationCaptcha key={attempt} onToken={setCaptcha} />
+                </Suspense>
+                <p className="auth-instruction">激活链接 30 分钟内有效，打开后设置登录密码。</p>
+              </>
+            )}
+            {mode === 'activate' && <NewPasswordFields />}
+            {mode === 'confirm-email' && <p className="auth-instruction">确认后所有设备会退出登录。若非本人操作，请直接关闭本页。</p>}
+            <Button type="primary" htmlType="submit" loading={busy} disabled={mode === 'register' && !captcha} block>
+              {{ login: '登录', register: '发送激活邮件', activate: '激活账号', 'confirm-email': '确认更换' }[mode]}
             </Button>
-          </Form.Item>
-        </Form>
+          </Form>
+        )}
+        {(portal === 'user' || mode !== 'login') && (
+          <div className="auth-links">
+            {mode === 'login' ? <>还没有账号？<Button type="link" disabled={busy} onClick={() => switchTo('register')}>注册账号</Button></>
+              : <Button type="link" disabled={busy} onClick={() => switchTo('login')}>返回登录</Button>}
+            {(mode === 'sent' || (mode === 'activate' && error)) &&
+              <Button type="link" disabled={busy} onClick={() => switchTo('register')}>重新注册</Button>}
+          </div>
+        )}
       </section>
     </main>
   );

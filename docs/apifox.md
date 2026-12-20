@@ -6,7 +6,7 @@
 
 1. 打开 CloudComputing，在左上角分支选择器选 **main**。进入「接口管理」，在「文档」阅读使用说明，在「TrainCloud」按业务目录选择接口。需要查看规范原文时打开左侧「Specs」。
 2. 在右上角选择下表中已配置的环境。接口路径自带 `/api`，前置 URL 无需追加路径。选择本地环境前先启动对应服务和端口转发。默认的 Mock 环境适合查看模拟结果，验证登录和权限要用真实服务。
-3. 在所选环境中创建 `username`、`password`，只填写个人本地值。使用 TrainCloud 的测试账号。Apifox 登录凭据仅供访问 Apifox 项目。
+3. 在所选环境中创建 `email`、`password`，只填写个人本地值。使用 TrainCloud 的测试账号。Apifox 登录凭据仅供访问 Apifox 项目。
 
 | 环境 | 前置 URL | 使用条件 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@
 
 ```json
 {
-  "username": "{{username}}",
+  "email": "{{email}}",
   "password": "{{password}}"
 }
 ```
@@ -27,12 +27,18 @@
 
 | 请求 | 预期结果 |
 | --- | --- |
-| `GET /api/auth/me` | 200，返回当前账号的 `id`、`username` 和 `role` |
+| `GET /api/auth/me` | 200，返回当前账号的 `id`、`email`、`username` 和 `role` |
 | `GET /api/overview` | 200，返回工作台汇总 |
 | `GET /api/tasks` | 200，返回有权查看的任务，空列表也有效 |
 | `POST /api/auth/logout` | 204，随后再次请求 `/api/auth/me` 应返回 401 |
 
 遇到 401 时，检查是否混用了 `localhost` 和 `127.0.0.1`、是否将 Secure Cookie 发往 HTTP，以及实际发出的 Cookie 中有无未解析的 `{{apiKey}}`。若鉴权模板重复注入 Cookie，在当前调试请求中关闭该项，保留 Cookie 管理器自动发送的会话。遇到 403 时，先读 `detail`，区分缺少请求头与账号权限不足。北京 Web 网关仅转发 `/api/`，检查 FastAPI 的 `/docs`、`/openapi.json` 或 `/healthz` 请直连 API 服务。
+
+## 注册与个人资料联调
+
+用独立的测试邮箱在普通用户页完成注册。先检查 `GET /api/auth/registration-challenge` 返回 `parameters` 和 `signature`，再由浏览器的 ALTCHA 组件完成验证。把组件返回的 Base64 `payload` 作为 `captcha_token`，有效期 120 秒，重复使用返回 400。`POST /api/auth/register` 只接受邮箱、可选用户名和证明。测试重发必须重新完成人机验证。收到邮件后在 30 分钟内打开并提交新密码，`POST /api/auth/activate` 返回 201 后使用邮箱登录。不要在共享示例保存证明或邮件令牌。
+
+登录后用 `PATCH /api/auth/me` 改名，再用 `GET /api/auth/me` 核对账号 ID 未变。邮箱换绑和密码更新会使原会话失效。409 表示邮箱或用户名已占用，410 表示链接无效或超时，503 表示服务配置或外部调用不可用。配置和旧账号绑定见 [账户与登录 API](../README.md#账户与登录-api)。
 
 ## 修改接口和说明
 

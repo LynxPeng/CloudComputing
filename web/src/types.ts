@@ -42,6 +42,7 @@ export type Role = 'admin' | 'user';
 export type Account = {
   id: string;
   username: string;
+  email: string | null;
   role: Role;
 };
 

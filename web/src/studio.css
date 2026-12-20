@@ -2181,7 +2181,7 @@ button:not([class*="ant-"]):disabled {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.console-brand, .console-nav button {
+.console-brand, .console-nav a {
   background: none;
   border: 0;
   padding: 0;
@@ -2198,21 +2198,25 @@ button:not([class*="ant-"]):disabled {
   scrollbar-width: thin;
 }
 
-.console-nav button {
+.console-nav a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font: inherit;
   flex: none;
   border-bottom: 3px solid transparent;
   padding: 3px 0 0;
   color: var(--ink-secondary);
 }
 
-.console-nav button:hover { color: var(--accent); }
-.console-nav button[aria-current] {
+.console-nav a:hover { color: var(--accent); }
+.console-nav a[aria-current] {
   color: var(--accent);
   font-weight: 650;
   border-color: var(--blue);
 }
 
-.console-bar .console-nav button:focus-visible { outline-offset: -3px; }
+.console-bar .console-nav a:focus-visible { outline-offset: -3px; }
 .console-actions { display: flex; align-items: center; gap: 16px; margin-left: auto; }
 .account-name { max-width: 110px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .account-menu .anticon-down { font-size: 12px; }
@@ -2628,3 +2632,39 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
   .app-shell .version-card-head { align-items: start; }
   .app-shell .exp-header-right { min-width: 0; }
 }
+
+.login-surface .auth-links {
+  margin: 16px 0 -12px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.login-surface .auth-links .ant-btn {
+  height: 36px;
+  padding-inline: 6px;
+}
+
+.registration-captcha {
+  margin-bottom: 16px;
+  --altcha-max-width: 100%;
+  --altcha-border-radius: 0;
+  --altcha-checkbox-border-radius: 0;
+  --altcha-border-color: var(--border-strong);
+  --altcha-color-primary: var(--accent);
+  --altcha-color-success: var(--teal);
+  --altcha-color-error: var(--crimson);
+}
+.auth-instruction { margin: 0 0 20px; color: var(--ink-secondary); overflow-wrap: anywhere; }
+
+.profile-page {
+  width: min(620px, 100% - 32px);
+  margin: clamp(20px, 5vw, 56px) auto;
+  padding: clamp(20px, 5vw, 40px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+
+.profile-page h1 { font-size: 24px; margin: 0 0 8px; }
+.profile-page p { color: var(--ink-muted); margin-block: 0 16px; }
+.profile-page .ant-form { margin-top: 24px; }

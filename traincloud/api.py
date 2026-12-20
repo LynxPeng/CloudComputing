@@ -62,7 +62,7 @@ app.include_router(hub_router)
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
-    if request.url.path in {"/api/auth/login", "/api/admin/users"}:
+    if request.url.path.startswith("/api/auth/") or request.url.path == "/api/admin/users":
         return JSONResponse({"detail": "Invalid account request"}, status_code=422)
     return await request_validation_exception_handler(request, error)
 
