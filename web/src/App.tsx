@@ -1,38 +1,19 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Button, Layout, Menu, Space, Spin, Tag, Typography } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  BarChartOutlined,
-  ClusterOutlined,
-  DashboardOutlined,
-  DatabaseOutlined,
-  DeploymentUnitOutlined,
-  LogoutOutlined,
-  PlusOutlined,
-  TeamOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons';
+import { Button, Dropdown, Layout, Spin, Typography } from 'antd';
+import { DownOutlined, MenuOutlined, LogoutOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { api, ApiError } from './api';
 import { LoginPage } from './components/LoginPage';
 import type { Account, AssetKind, AssetVersion, LaunchPreset } from './types';
 
-const WorkspaceHome = lazy(() =>
-  import('./components/WorkspaceHome').then(m => ({ default: m.WorkspaceHome })),
-);
+const WorkspaceHome = lazy(() => import('./components/WorkspaceHome').then((m) => ({ default: m.WorkspaceHome })));
 const InfrastructureConsole = lazy(() =>
-  import('./components/InfrastructureConsole').then(m => ({ default: m.InfrastructureConsole })),
+  import('./components/InfrastructureConsole').then((m) => ({ default: m.InfrastructureConsole })),
 );
-const AdminConsole = lazy(() =>
-  import('./components/AdminConsole').then(m => ({ default: m.AdminConsole })),
-);
-const AssetsView = lazy(() =>
-  import('./components/AssetsView').then(m => ({ default: m.AssetsView })),
-);
-const TaskLauncher = lazy(() =>
-  import('./components/TaskLauncher').then(m => ({ default: m.TaskLauncher })),
-);
+const AdminConsole = lazy(() => import('./components/AdminConsole').then((m) => ({ default: m.AdminConsole })));
+const AssetsView = lazy(() => import('./components/AssetsView').then((m) => ({ default: m.AssetsView })));
+const TaskLauncher = lazy(() => import('./components/TaskLauncher').then((m) => ({ default: m.TaskLauncher })));
 const TasksWorkbench = lazy(() =>
-  import('./components/TasksWorkbench').then(m => ({ default: m.TasksWorkbench })),
+  import('./components/TasksWorkbench').then((m) => ({ default: m.TasksWorkbench })),
 );
 
 const { Header } = Layout;
@@ -48,8 +29,12 @@ export function App() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [launchPreset, setLaunchPreset] = useState<LaunchPreset | null>(null);
-  const [focusAsset, setFocusAsset] = useState<{ kind: AssetKind; assetId: string; versionId?: string } | null>(null);
-  const [focusTask, setFocusTask] = useState<{ taskId?: string; experimentId?: string } | null>(null);
+  const [focusAsset, setFocusAsset] = useState<{ kind: AssetKind; assetId: string; versionId?: string } | null>(
+    null,
+  );
+  const [focusTask, setFocusTask] = useState<{ taskId?: string; experimentId?: string; queue?: boolean } | null>(
+    null,
+  );
 
   const resetSession = useCallback((message = '') => {
     setAccount(null);
@@ -75,7 +60,7 @@ export function App() {
           setAuthState('signed-out');
         } else {
           setAuthState('signed-out');
-          setAuthNotice('控制平面暂不可达，请稍后重试登录。');
+          setAuthNotice('暂时无法连接服务，请稍后重试。');
         }
       }
     }
@@ -139,80 +124,98 @@ export function App() {
 
   const isAdmin = account.role === 'admin';
 
-  const navItems: MenuProps['items'] = isAdmin
-    ? [
-        { key: 'cluster', icon: <ClusterOutlined />, label: '集群管理' },
-        { key: 'admin', icon: <TeamOutlined />, label: '账号管理' },
-        { key: 'home', icon: <DashboardOutlined />, label: '工作台' },
-        { key: 'models', icon: <DeploymentUnitOutlined />, label: '模型' },
-        { key: 'datasets', icon: <DatabaseOutlined />, label: '数据集' },
-        { key: 'tasks', icon: <ThunderboltOutlined />, label: '任务' },
-        { key: 'reports', icon: <BarChartOutlined />, label: '报告' },
-      ]
-    : [
-        { key: 'home', icon: <DashboardOutlined />, label: '工作台' },
-        { key: 'models', icon: <DeploymentUnitOutlined />, label: '模型与检查点' },
-        { key: 'datasets', icon: <DatabaseOutlined />, label: '数据集' },
-        { key: 'tasks', icon: <ThunderboltOutlined />, label: '任务与实验' },
-        { key: 'reports', icon: <BarChartOutlined />, label: '评估报告' },
-      ];
+  const navItems: [AppTab, string][] = [
+    ['home', '工作台'],
+    ['models', '模型与检查点'],
+    ['datasets', '数据集'],
+    ['tasks', '任务与实验'],
+    ['reports', '评估报告'],
+  ];
+  if (isAdmin) navItems.unshift(['cluster', '集群管理'], ['admin', '账号管理']);
+
+  function navigate(next: AppTab) {
+    setLaunchPreset(null);
+    if (next === 'tasks') setFocusTask(null);
+    setTab(next);
+  }
 
   return (
     <Layout className="app-shell">
-      <Header className="antd-topbar">
-        <div className="topbar-left-antd">
-          <div className="brand" onClick={() => { setLaunchPreset(null); setTab(isAdmin ? 'cluster' : 'home'); }} style={{ cursor: 'pointer' }}>
-            <span className="brand-mark" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <div className="brand-text">
-              <strong>TrainCloud</strong>
-              <span>训练云工作台</span>
-            </div>
-          </div>
-
-          <Menu
-            mode="horizontal"
-            selectedKeys={launchPreset ? [] : [tab]}
-            items={navItems}
-            className="antd-top-menu"
-            onClick={({ key }) => {
-              setLaunchPreset(null);
-              setTab(key as AppTab);
-            }}
-          />
-        </div>
-
-        <Space size={10} className="topbar-right-antd">
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openLauncher({ mode: 'task' })}>
-            发起任务
+      <Header className="console-bar">
+        <button className="console-brand" onClick={() => navigate(isAdmin ? 'cluster' : 'home')}>
+          <picture>
+            <source media="(max-width: 540px)" srcSet="/assets/traincloud-icon.svg" />
+            <img src="/assets/traincloud.svg" alt="TrainCloud" height="32" />
+          </picture>
+        </button>
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: navItems.map(([key, label]) => ({ key, label })),
+            selectedKeys: launchPreset ? [] : [tab],
+            selectable: true,
+            onClick: ({ key }) => navigate(key as AppTab),
+          }}
+        >
+          <Button type="text" className="nav-trigger" aria-label="打开主导航" icon={<MenuOutlined />}>
+            {launchPreset ? '发起任务' : navItems.find(([key]) => key === tab)?.[1]}
           </Button>
-
-          <div className="account-bar">
-            <Text strong className="account-name">
-              {account.username}
-            </Text>
-            <Tag color={isAdmin ? 'blue' : 'cyan'} style={{ marginInlineEnd: 0 }}>
-              {isAdmin ? '管理员' : '普通用户'}
-            </Tag>
-            <Button
-              type="text"
-              size="small"
-              icon={<LogoutOutlined />}
-              loading={loggingOut}
-              onClick={handleLogout}
+        </Dropdown>
+        <nav className="console-nav" aria-label="主导航">
+          {navItems.map(([key, label]) => (
+            <button
+              key={key}
+              aria-current={!launchPreset && key === tab ? 'page' : undefined}
+              onClick={() => navigate(key)}
             >
-              退出
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="console-actions">
+          {!launchPreset && tab !== 'home' && (
+            <Button
+              className="nav-launch"
+              type="primary"
+              aria-label="发起任务"
+              icon={<PlusOutlined />}
+              onClick={() => openLauncher()}
+            >
+              发起任务
             </Button>
-          </div>
-        </Space>
+          )}
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [
+                {
+                  key: 'account',
+                  disabled: true,
+                  label: account.username + (isAdmin ? '（管理员）' : '（普通用户）'),
+                },
+                { type: 'divider' },
+                { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, onClick: handleLogout },
+              ],
+            }}
+          >
+            <Button
+              className="account-menu"
+              type="text"
+              icon={<UserOutlined />}
+              loading={loggingOut}
+              aria-label={account.username + '，账号菜单'}
+            >
+              <span className="account-name">{account.username}</span>
+              <DownOutlined />
+            </Button>
+          </Dropdown>
+        </div>
       </Header>
 
       <Suspense
         fallback={
-          <div className="auth-checking" style={{ minHeight: 'calc(100vh - 58px)' }}>
+          <div className="auth-checking" style={{ minHeight: 'calc(100dvh - var(--bar-height))' }}>
             <Spin size="large" />
           </div>
         }
@@ -224,7 +227,7 @@ export function App() {
               preset={launchPreset}
               onClose={() => setLaunchPreset(null)}
               onTaskCreated={(taskId, expId) => openTask(taskId, expId)}
-              onPipelineCreated={created => {
+              onPipelineCreated={(created) => {
                 setLaunchPreset(null);
                 setFocusTask({ experimentId: created.id });
                 setTab('tasks');
@@ -248,14 +251,17 @@ export function App() {
             onLaunch={() => openLauncher({ mode: 'task' })}
             onOpenTask={openTask}
             onOpenAsset={openAsset}
-            onNavigate={next => {
-              setLaunchPreset(null);
-              setTab(next);
+            onNavigate={(next) => {
+              if (next === 'queue') {
+                setFocusTask({ queue: true });
+                setTab('tasks');
+              } else navigate(next);
             }}
           />
         ) : tab === 'tasks' ? (
           <TasksWorkbench
             isAdmin={isAdmin}
+            showQueue={focusTask?.queue}
             initialTaskId={focusTask?.taskId}
             initialExperimentId={focusTask?.experimentId}
             onLaunch={openLauncher}
@@ -278,7 +284,7 @@ export function App() {
             }
             onSelectAssetCrossKind={openAsset}
             onLaunch={openLauncher}
-            onOpenTask={taskId => openTask(taskId)}
+            onOpenTask={(taskId) => openTask(taskId)}
             onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')}
           />
         )}

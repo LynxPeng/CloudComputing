@@ -12,7 +12,7 @@
   margin-bottom: 6px;
 }
 .mt-sidebar .experiment-meta {
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   gap: 4px;
   flex-wrap: wrap;
@@ -88,7 +88,7 @@
 .mt-drawing,
 .mt-details {
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--bg-surface);
   overflow: hidden;
 }
@@ -112,7 +112,7 @@
   padding: 0 4px;
   min-width: 48px;
   color: var(--ink-secondary);
-  font: 12px var(--font-mono);
+  font: 12px var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 .mt-key {
@@ -144,9 +144,7 @@
   overflow: auto;
   cursor: grab;
   overscroll-behavior: contain;
-  background-color: #fbfcfe;
-  background-image: radial-gradient(circle, #dce4ef 0.85px, transparent 1px);
-  background-size: 19px 19px;
+  background-color: var(--bg-surface);
 }
 .mt-viewport:active {
   cursor: grabbing;
@@ -169,31 +167,31 @@
 }
 .mt-root,
 .mt-unknown {
-  --branch: #52657a;
-  --pale: #eef2f7;
+  --branch: var(--ink-muted);
+  --pale: var(--bg-subtle);
 }
 .mt-initialize {
-  --branch: #245fd0;
-  --pale: #e8f0ff;
+  --branch: var(--accent);
+  --pale: var(--accent-soft);
 }
 .mt-weights {
-  --branch: #7450b9;
-  --pale: #f1ecfc;
+  --branch: var(--ink-primary);
+  --pale: var(--bg-subtle);
 }
 .mt-resume {
-  --branch: #087d70;
-  --pale: #e0f5f0;
+  --branch: var(--teal);
+  --pale: var(--teal-soft);
 }
 .mt-promotion {
-  --branch: #af640e;
-  --pale: #fff1d9;
+  --branch: var(--waiting);
+  --pale: var(--waiting-soft);
 }
 .mt-line {
   fill: none;
   stroke: var(--branch);
   stroke-width: 2.4;
-  opacity: 0.58;
-  stroke-linecap: round;
+  opacity: 0.85;
+  stroke-linecap: butt;
 }
 .mt-line.mt-on-path {
   stroke-width: 3.5;
@@ -216,7 +214,7 @@
   cursor: pointer;
   padding: 0;
   outline-offset: 1px;
-  border-radius: 7px;
+  border-radius: 0;
   display: grid;
   place-items: center;
 }
@@ -236,17 +234,17 @@
   background: var(--pale);
   letter-spacing: -0.15px;
   padding: 0 3px;
-  border-radius: 5px;
+  border-radius: 0;
   font-weight: 600;
 }
 .mt-marker {
   display: block;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: 0;
   background: #fff;
   border: 3px solid var(--branch);
-  box-shadow: 0 0 0 3px #fbfcfe;
+  box-shadow: 0 0 0 3px var(--bg-surface);
   transition:
     box-shadow 0.12s,
     transform 0.12s;
@@ -255,11 +253,11 @@
   width: 20px;
   height: 20px;
   background: var(--branch);
-  border-radius: 6px;
+  border-radius: 0;
 }
 .mt-node-model_config .mt-marker {
   transform: rotate(45deg);
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--branch);
 }
 .mt-node.mt-on-path .mt-marker {
@@ -299,7 +297,7 @@
 .mt-node[aria-pressed='true'] .mt-node-label {
   color: white;
   background: var(--branch);
-  border-radius: 5px;
+  border-radius: 0;
   font-weight: 600;
 }
 .mt-canvas .mt-fold {
@@ -334,9 +332,9 @@
   overflow-wrap: anywhere;
 }
 .mt-name .mt-version {
-  font: 12px var(--font-mono);
+  font: 12px var(--font-sans);
   background: var(--bg-subtle);
-  border-radius: 4px;
+  border-radius: 0;
   padding: 2px 6px;
 }
 .mt-checkpoint-info {
@@ -351,7 +349,7 @@
   color: var(--ink-muted);
 }
 .mt-success {
-  color: #087d70;
+  color: var(--teal);
 }
 .mt-danger {
   color: var(--crimson);
@@ -467,7 +465,7 @@
     width: 14px;
   }
   .mt-key span {
-    font-size: 11px;
+    font-size: 12px;
     gap: 4px;
   }
   .mt-zoom {

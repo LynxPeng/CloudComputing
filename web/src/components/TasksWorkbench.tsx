@@ -55,6 +55,7 @@ const TONE_TO_TAG: Record<string, string> = {
   active: 'processing',
   success: 'success',
   warn: 'warning',
+  waiting: 'gold',
   danger: 'error',
 };
 
@@ -66,6 +67,7 @@ function formatKindFromFormat(format: string): AssetKind {
 
 export function TasksWorkbench({
   isAdmin,
+  showQueue,
   initialTaskId,
   initialExperimentId,
   onLaunch,
@@ -73,6 +75,7 @@ export function TasksWorkbench({
   onUnauthorized,
 }: {
   isAdmin: boolean;
+  showQueue?: boolean;
   initialTaskId?: string;
   initialExperimentId?: string;
   onLaunch: (preset: LaunchPreset) => void;
@@ -80,7 +83,9 @@ export function TasksWorkbench({
   onUnauthorized: () => void;
 }) {
   const { message } = AntdApp.useApp();
-  const [sidebarMode, setSidebarMode] = useState<SidebarMode>(initialExperimentId ? 'experiments' : 'tasks');
+  const [sidebarMode, setSidebarMode] = useState<SidebarMode>(
+    initialExperimentId || showQueue ? 'experiments' : 'tasks',
+  );
   const [experiments, setExperiments] = useState<Experiment[]>([]);
   const [allTasks, setAllTasks] = useState<TaskListItem[]>([]);
   const [search, setSearch] = useState('');
@@ -95,6 +100,7 @@ export function TasksWorkbench({
   const [inFlight, setInFlight] = useState(false);
   const [error, setError] = useState('');
 
+  const [listError, setListError] = useState(false);
   const [showNewQueue, setShowNewQueue] = useState(false);
   const [newQueueName, setNewQueueName] = useState('');
   const [creatingQueue, setCreatingQueue] = useState(false);
@@ -119,6 +125,7 @@ export function TasksWorkbench({
           api<TaskListItem[]>('/tasks?limit=100'),
         ]);
         if (obsolete) return;
+        setListError(false);
         setExperiments(exps);
         setAllTasks(tasks);
         setSelectedExpId((curr) => (curr && exps.some((e) => e.id === curr) ? curr : exps[0]?.id));
@@ -129,7 +136,7 @@ export function TasksWorkbench({
         if (obsolete) return;
         if (cause instanceof ApiError && cause.status === 401) {
           onUnauthorized();
-        }
+        } else setListError(true);
       }
     }
     void refresh();
@@ -251,7 +258,9 @@ export function TasksWorkbench({
     if (!q) return allTasks;
     return allTasks.filter(
       (t) =>
-        stageMeta(t.stage).label.toLowerCase().includes(q) || t.stage.includes(q) || t.id.toLowerCase().includes(q),
+        stageMeta(t.stage).label.toLowerCase().includes(q) ||
+        t.stage.includes(q) ||
+        t.id.toLowerCase().includes(q),
     );
   }, [allTasks, search]);
 
@@ -303,6 +312,20 @@ export function TasksWorkbench({
   }
 
   const expTasks = expDetail?.tasks ?? expDetail?.runs ?? [];
+  const upstream = Object.entries(taskDetail?.input_tasks ?? {})
+    .filter(([slot]) => !taskDetail?.inputs?.[slot])
+    .map(([slot, id]) => {
+      const task = expTasks.find((t) => t.id === id) ?? allTasks.find((t) => t.id === id);
+      const label = SLOT_LABELS[slot] ?? slot;
+      return task
+        ? label + '：' + stageMeta(task.stage).label + '（' + STATUS_META[task.status].label + '）'
+        : label + '：' + shortId(id, 8);
+    });
+  if (!upstream.length && taskDetail?.status === 'blocked' && expDetail?.mode === 'workflow') {
+    const position = expTasks.findIndex((t) => t.id === taskDetail.id);
+    const cause = expTasks.find((t, index) => index < position && ['failed', 'canceled'].includes(t.status));
+    if (cause) upstream.push(stageMeta(cause.stage).label + '（' + STATUS_META[cause.status].label + '）');
+  }
   const expFinished = expTasks.filter((t) => t.status === 'succeeded').length;
   const expProgressPct = expTasks.length > 0 ? Math.round((expFinished / expTasks.length) * 100) : 0;
   const isTrainingStage = taskDetail
@@ -363,7 +386,9 @@ export function TasksWorkbench({
                     </div>
 
                     <div>
-                      <span className="io-col-label">已登记产出与检查点（{(taskDetail.outputs ?? []).length}）</span>
+                      <span className="io-col-label">
+                        已登记产出与检查点（{(taskDetail.outputs ?? []).length}）
+                      </span>
                       <div className="io-chip-stack">
                         {(taskDetail.outputs ?? []).map((ver) => (
                           <div key={ver.id} className="io-output-row">
@@ -418,7 +443,7 @@ export function TasksWorkbench({
                         {(taskDetail.outputs ?? []).length === 0 && (
                           <Text type="secondary" style={{ fontSize: 12 }}>
                             {CAN_CANCEL.has(taskDetail.status)
-                              ? '任务运行中，保存完整检查点后将实时出现在这里，支持随时分叉。'
+                              ? '保存完整检查点后，可在这里选择检查点创建分支。'
                               : '暂无登记产出版本'}
                           </Text>
                         )}
@@ -489,10 +514,15 @@ export function TasksWorkbench({
         <Segmented
           block
           value={sidebarMode}
-          onChange={(val) => setSidebarMode(val as SidebarMode)}
+          onChange={(val) => {
+            setSearch('');
+            setError('');
+            setSidebarMode(val as SidebarMode);
+            if (val === 'experiments' && !experiments.length) setSelectedTaskId(undefined);
+          }}
           options={[
-            { label: `实验队列 (${experiments.length})`, value: 'experiments' },
             { label: `全部任务 (${allTasks.length})`, value: 'tasks' },
+            { label: `实验队列 (${experiments.length})`, value: 'experiments' },
           ]}
         />
 
@@ -525,10 +555,14 @@ export function TasksWorkbench({
           onChange={(e) => setSearch(e.target.value)}
         />
 
+        {listError && <Alert type="error" title="列表更新失败，正在重试" />}
         <div className="experiment-list">
           {sidebarMode === 'experiments' ? (
             filteredExperiments.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无实验队列" />
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={search ? '未找到匹配的实验' : '暂无实验队列'}
+              />
             ) : (
               filteredExperiments.map((item) => (
                 <button
@@ -543,13 +577,15 @@ export function TasksWorkbench({
                   <strong className="experiment-name">{item.name}</strong>
                   <div className="experiment-meta">
                     <span>{formatDateTime(item.created_at)}</span>
-                    <span className="mono">{shortId(item.id, 8)}</span>
+                    <span>{item.mode === 'queue' ? '实验队列' : item.mode === 'workflow' ? '流水线' : ''}</span>
                   </div>
                 </button>
               ))
             )
           ) : filteredTasks.length === 0 ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无训练任务" />
+            !listError && (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? '未找到匹配的任务' : '暂无任务'} />
+            )
           ) : (
             filteredTasks.map((item) => {
               const st = STATUS_META[item.status];
@@ -571,7 +607,7 @@ export function TasksWorkbench({
                     <span>
                       {st.label} · {item.experiment_id ? '队列' : '独立'}
                     </span>
-                    <span className="mono">{shortId(item.id, 6)}</span>
+                    <time title={item.id}>{formatDateTime(item.created_at)}</time>
                   </div>
                 </button>
               );
@@ -582,6 +618,7 @@ export function TasksWorkbench({
 
       <main className="main-content">
         <div className="experiment-view">
+          {!taskDetail && error && <Alert type="error" showIcon title={error} />}
           {sidebarMode === 'experiments' && expDetail && (
             <>
               <Card size="small">
@@ -591,22 +628,21 @@ export function TasksWorkbench({
                       <Title level={3} style={{ margin: 0 }}>
                         {expDetail.name}
                       </Title>
-                      <Tag color={expDetail.mode === 'queue' ? 'blue' : 'default'}>
+                      <Tag color={expDetail.mode === 'queue' ? 'gold' : 'default'}>
                         {expDetail.mode === 'queue' ? 'FIFO 实验队列' : '七阶段流水线'}
                       </Tag>
                     </Space>
-                    <Space size={6} wrap style={{ marginTop: 6 }}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        实验 ID
-                      </Text>
+                    <details className="provenance-details">
+                      <summary>实验 ID</summary>
                       <Text code>{expDetail.id}</Text>
                       <Button
                         type="text"
                         size="small"
                         icon={<CopyOutlined />}
+                        aria-label="复制实验 ID"
                         onClick={() => copyText(expDetail.id, '实验 ID')}
                       />
-                    </Space>
+                    </details>
                   </div>
 
                   <Space align="center" size={16} wrap>
@@ -619,7 +655,7 @@ export function TasksWorkbench({
                           {expFinished} / {expTasks.length}
                         </Text>
                       </div>
-                      <Progress percent={expProgressPct} size="small" showInfo={false} strokeColor="#0d9488" />
+                      <Progress strokeLinecap="butt" percent={expProgressPct} size="small" showInfo={false} strokeColor="var(--teal)" />
                     </div>
                     {expDetail.mode === 'queue' && (
                       <Button
@@ -711,7 +747,7 @@ export function TasksWorkbench({
               <div className="run-header">
                 <div className="run-title-area">
                   <Space align="center" wrap size={8}>
-                    <Title level={4} style={{ margin: 0 }}>
+                    <Title level={3} style={{ margin: 0 }}>
                       {stageMeta(taskDetail.stage).label}
                     </Title>
                     <Tag color={TONE_TO_TAG[STATUS_META[taskDetail.status].tone] ?? 'default'}>
@@ -767,48 +803,63 @@ export function TasksWorkbench({
               </div>
 
               {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 12 }} />}
+              {taskDetail.status === 'blocked' && upstream.length > 0 && (
+                <Alert type="error" showIcon title="上游任务未提供所需版本" description={upstream.join('，')} />
+              )}
               {taskDetail.message &&
+                !(taskDetail.status === 'blocked' && upstream.length) &&
                 !(
                   taskDetail.stage.startsWith('import-') &&
                   taskDetail.status === 'failed' &&
                   taskDetail.message.includes('backoff limit')
                 ) && (
                   <Alert
-                    type="warning"
+                    type={STATUS_META[taskDetail.status].tone === 'danger' ? 'error' : 'warning'}
                     showIcon
                     title="任务状态说明"
-                    description={taskDetail.message}
+                    description={
+                      taskDetail.message === 'Waiting for the selected task output'
+                        ? '正在等待上游任务输出'
+                        : taskDetail.message === 'The selected task did not publish its output'
+                          ? '所选上游任务未发布所需的输出版本。'
+                          : taskDetail.message === 'An upstream run did not succeed'
+                            ? '此前的训练阶段未成功，请在流水线中查看上游任务。'
+                            : taskDetail.message
+                    }
                     style={{ marginBottom: 12 }}
                   />
                 )}
 
               {taskDetail.stage.startsWith('import-') && <ExecutionDetails key={taskDetail.id} run={taskDetail} />}
-              <div className="run-meta-strip">
-                <Space size={6} wrap>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    任务 ID
-                  </Text>
-                  <Text code>{taskDetail.id}</Text>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<CopyOutlined />}
-                    onClick={() => copyText(taskDetail.id, '任务 ID')}
-                  />
-                </Space>
-                <Space size={6} wrap>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    Kubernetes Job UID
-                  </Text>
-                  <Text code>{taskDetail.job_uid ?? '等待控制器调度'}</Text>
-                </Space>
-              </div>
-
-              <Tabs activeKey={activeTab} onChange={(k) => setActiveTab(k as DetailTab)} items={tabItems} />
+              <details className="provenance-details">
+                <summary>任务与调度标识</summary>
+                <div className="run-meta-strip">
+                  <Space size={6} wrap>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      任务 ID
+                    </Text>
+                    <Text code>{taskDetail.id}</Text>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<CopyOutlined />}
+                      aria-label="复制任务 ID"
+                      onClick={() => copyText(taskDetail.id, '任务 ID')}
+                    />
+                  </Space>
+                  <Space size={6} wrap>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      Kubernetes Job UID
+                    </Text>
+                    <Text code>{taskDetail.job_uid ?? '等待控制器调度'}</Text>
+                  </Space>
+                </div>
+              </details>
+              <Tabs className="task-details-tabs" activeKey={activeTab} onChange={(k) => setActiveTab(k as DetailTab)} items={tabItems} />
             </Card>
-          ) : (
+          ) : error || listError || (sidebarMode === 'experiments' && expDetail) ? null : (
             <Card className="hero-empty-card" style={{ margin: '24px auto' }}>
-              <Empty description="暂无选中的训练任务或实验">
+              <Empty description={sidebarMode === 'tasks' ? '还没有选中任务' : '请选择实验队列'}>
                 <Space>
                   <Button type="primary" icon={<PlusOutlined />} onClick={() => onLaunch({ mode: 'task' })}>
                     基于资产发起任务
@@ -861,7 +912,9 @@ function ExecutionDetails({ run }: { run: TaskDetail }) {
       failed: '导入失败',
     };
     const parts = ['file', 'split', 'rows', 'bytes_downloaded', 'resolved_revision']
-      .map((k, i) => (data?.[k] == null ? '' : ['文件', '分集', '行数', '字节', '提交'][i] + ' ' + String(data[k])))
+      .map((k, i) =>
+        data?.[k] == null ? '' : ['文件', '分集', '行数', '字节', '提交'][i] + ' ' + String(data[k]),
+      )
       .filter(Boolean);
     const failure = String(data?.error ?? '');
     const networkError =
@@ -893,14 +946,14 @@ function ExecutionDetails({ run }: { run: TaskDetail }) {
       />
     );
   }
-  if (!data) return <p className="muted">暂无执行参数</p>;
+  if (!data?.trainer_arguments) return <p className="muted">暂无执行参数</p>;
   const args = data.trainer_arguments as Record<string, unknown>;
   return (
     <div className="subpanel">
       <h4 className="subpanel-title">实际执行参数</h4>
       <p>
-        {String(args.optim)} · {String(args.lr_scheduler_type)} · 批大小 {String(args.per_device_train_batch_size)} ×
-        累积 {String(args.gradient_accumulation_steps)} 步 · {args.bf16 ? 'BF16' : args.fp16 ? 'FP16' : 'FP32'}
+        {String(args.optim)} · {String(args.lr_scheduler_type)} · 批大小 {String(args.per_device_train_batch_size)}{' '}
+        × 累积 {String(args.gradient_accumulation_steps)} 步 · {args.bf16 ? 'BF16' : args.fp16 ? 'FP16' : 'FP32'}
       </p>
       <details>
         <summary>查看训练器、优化器参数组与数据配置</summary>

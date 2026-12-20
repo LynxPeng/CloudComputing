@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 112 112" role="img" aria-label="TrainCloud">
+  <title>TrainCloud</title>
+  <g transform="translate(0 0)">
+    <path fill="#29A2FF" d="M3 27Q3 17 13 17C49 17 36 58 69 58H95V65Q95 77 83 77H69C24 77 34 36 3 36Z"/>
+    <path fill="#086AC1" d="M3 45C29 48 19 78 57 84H27C13 84 3 74 3 60Z"/>
+    <circle cx="77" cy="31" r="16" fill="#FF686D"/>
+  </g>
+</svg>

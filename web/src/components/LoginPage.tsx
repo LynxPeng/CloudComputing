@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { Alert, Button, Form, Input } from 'antd';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { api, ApiError, post } from '../api';
 import type { Account } from '../types';
-
-const { Title, Text } = Typography;
 
 type LoginValues = {
   username: string;
@@ -19,7 +17,8 @@ export function LoginPage({
   onSignedIn: (account: Account) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string>();
+  const message = error ?? notice;
 
   async function handleFinish(values: LoginValues) {
     const trimmed = values.username.trim();
@@ -55,41 +54,22 @@ export function LoginPage({
   }
 
   return (
-    <div className="login-stage">
-      <div className="login-backdrop" aria-hidden="true" />
-      <Card className="login-surface" variant="borderless">
-        <div className="login-header">
-          <div className="login-logo-badge" aria-hidden="true">
-            <span className="brand-mark">
-              <i />
-              <i />
-              <i />
-            </span>
-          </div>
-          <Title level={3} style={{ margin: '14px 0 4px', letterSpacing: '-0.025em' }}>
-            TrainCloud
-          </Title>
-          <Text type="secondary">大模型训练云工作台</Text>
-        </div>
-
-        {notice && (
+    <main className="login-stage">
+      <section className="login-surface" aria-labelledby="login-title">
+        <header className="login-header">
+          <h1 id="login-title">
+            <img src="/assets/traincloud.svg" alt="TrainCloud" width="247" height="46" />
+          </h1>
+          <p>大模型训练云工作台</p>
+        </header>
+        {message && (
           <Alert
-            type="info"
+            type={error ? 'error' : 'info'}
             showIcon
-            title={notice}
-            style={{ marginBottom: 18 }}
+            title={message}
+            style={{ marginBottom: 20 }}
           />
         )}
-
-        {error && (
-          <Alert
-            type="error"
-            showIcon
-            title={error}
-            style={{ marginBottom: 18 }}
-          />
-        )}
-
         <Form<LoginValues>
           layout="vertical"
           size="large"
@@ -100,16 +80,20 @@ export function LoginPage({
           <Form.Item
             label="用户名"
             name="username"
+            validateFirst
             rules={[
-              { required: true, message: '请输入用户名' },
-              { min: 3, max: 64, message: '用户名长度为 3 至 64 个字符' },
+              { required: true, whitespace: true, message: '请输入用户名' },
+              {
+                transform: (value: string) => value.trim(),
+                min: 3, max: 64, message: '用户名长度为 3 至 64 个字符',
+              },
             ]}
           >
             <Input
-              prefix={<UserOutlined style={{ color: '#94a3b8' }} />}
+              prefix={<UserOutlined aria-hidden="true" />}
               placeholder="请输入用户名"
               autoComplete="username"
-              autoFocus
+              autoFocus={window.matchMedia('(pointer: fine)').matches}
               disabled={busy}
             />
           </Form.Item>
@@ -118,10 +102,10 @@ export function LoginPage({
             label="密码"
             name="password"
             rules={[{ required: true, message: '请输入密码' }]}
-            style={{ marginBottom: 24 }}
+            style={{ marginBottom: 32 }}
           >
             <Input.Password
-              prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
+              prefix={<LockOutlined aria-hidden="true" />}
               placeholder="请输入密码"
               autoComplete="current-password"
               maxLength={128}
@@ -135,7 +119,7 @@ export function LoginPage({
             </Button>
           </Form.Item>
         </Form>
-      </Card>
-    </div>
+      </section>
+    </main>
   );
 }

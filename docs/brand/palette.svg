@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="368" viewBox="0 0 960 368" role="img" aria-label="TrainCloud 天蓝与珊瑚红色卡">
+  <title>TrainCloud · 天蓝与珊瑚红</title>
+  <rect width="960" height="368" fill="#FFFFFF"/>
+  <g font-family="Inter, 'Noto Sans SC', 'Microsoft YaHei', sans-serif">
+    <g transform="translate(18 16)" fill="#142D46">
+      <rect width="456" height="176" fill="#29A2FF"/>
+      <text x="24" y="42" font-size="22" font-weight="600">天蓝</text>
+      <text x="432" y="41" text-anchor="end" font-size="14" font-weight="500">品牌主色</text>
+      <text x="24" y="114" font-size="32" font-weight="650" letter-spacing="-.5">#29A2FF</text>
+      <text x="24" y="145" font-size="16">RGB 41 · 162 · 255</text>
+    </g>
+    <g transform="translate(486 16)" fill="#142D46">
+      <rect width="456" height="176" fill="#FF686D"/>
+      <text x="24" y="42" font-size="22" font-weight="600">珊瑚红</text>
+      <text x="432" y="41" text-anchor="end" font-size="14" font-weight="500">品牌点缀</text>
+      <text x="24" y="114" font-size="32" font-weight="650" letter-spacing="-.5">#FF686D</text>
+      <text x="24" y="145" font-size="16">RGB 255 · 104 · 109</text>
+    </g>
+    <g transform="translate(18 204)" fill="#FFFFFF">
+      <rect width="222" height="148" fill="#086AC1"/>
+      <text x="18" y="35" font-size="18" font-weight="600">海蓝</text>
+      <text x="204" y="34" text-anchor="end" font-size="14" font-weight="500">主按钮</text>
+      <text x="18" y="95" font-size="23" font-weight="650" letter-spacing="-.5">#086AC1</text>
+      <text x="18" y="121" font-size="14">RGB 8 · 106 · 193</text>
+    </g>
+    <g transform="translate(252 204)" fill="#142D46">
+      <rect width="222" height="148" fill="#32C5A0"/>
+      <text x="18" y="35" font-size="18" font-weight="600">薄荷绿</text>
+      <text x="204" y="34" text-anchor="end" font-size="14" font-weight="500">完成</text>
+      <text x="18" y="95" font-size="23" font-weight="650" letter-spacing="-.5">#32C5A0</text>
+      <text x="18" y="121" font-size="14">RGB 50 · 197 · 160</text>
+    </g>
+    <g transform="translate(486 204)" fill="#142D46">
+      <rect width="222" height="148" fill="#FFBE55"/>
+      <text x="18" y="35" font-size="18" font-weight="600">杏黄</text>
+      <text x="204" y="34" text-anchor="end" font-size="14" font-weight="500">等待</text>
+      <text x="18" y="95" font-size="23" font-weight="650" letter-spacing="-.5">#FFBE55</text>
+      <text x="18" y="121" font-size="14">RGB 255 · 190 · 85</text>
+    </g>
+    <g transform="translate(720 204)" fill="#FFFFFF">
+      <rect width="222" height="148" fill="#142D46"/>
+      <text x="18" y="35" font-size="18" font-weight="600">墨蓝</text>
+      <text x="204" y="34" text-anchor="end" font-size="14" font-weight="500">标题与字标</text>
+      <text x="18" y="95" font-size="23" font-weight="650" letter-spacing="-.5">#142D46</text>
+      <text x="18" y="121" font-size="14">RGB 20 · 45 · 70</text>
+    </g>
+  </g>
+</svg>

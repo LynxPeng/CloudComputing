@@ -1,5 +1,7 @@
 # TrainCloud
 
+网页配色、训练曲线 Logo 和工作台界面规范见 [TrainCloud 设计文档](DESIGN.md)。
+
 TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户选择模型、数据、训练参数和 GRPO 奖励配置，平台负责调度、状态、监控和产物管理。项目范围、里程碑与验收条件见 [实施方案](docs/implementation-plan.md) 和 [实施进度](docs/implementation-progress.md)。
 
 后端支持将公开 Hugging Face 模型、数据集导入为可复用资产版本，并按阶段配置详细训练参数。参数使用严格白名单校验，实际采用的 Trainer 与优化器配置可查询。接口示例、支持范围、网络出口配置与前端待办见 [Hugging Face 训练接口](docs/huggingface-training-api.md) 和 [前后端交接](docs/frontend-backend-handoff.md)。

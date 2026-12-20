@@ -396,7 +396,7 @@ export function TaskLauncher({
     <div className="launcher-page">
       <div className="composer-header">
         <div>
-          <h1>发起任务</h1>
+          <h1>{launcherMode === 'pipeline' ? '新建训练流水线' : '发起任务'}</h1>
         </div>
         <div className="run-actions">
           <div className="segmented">
@@ -784,7 +784,7 @@ function TaskStageParams({
           >
             GRPO (prompt/target)
           </button>
-          <span className="mono text-xs muted">当前：{JSON.stringify(fields)}</span>
+          <details className="provenance-details"><summary>当前映射</summary><code>{JSON.stringify(fields)}</code></details>
         </div>
       </div>
     );

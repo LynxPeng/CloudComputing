@@ -258,15 +258,6 @@ export function Composer({
 
   return (
     <form className="composer-page" onSubmit={submit}>
-      <div className="composer-header">
-        <div>
-          <h1>新建训练实验</h1>
-        </div>
-        <button type="button" className="btn-secondary" onClick={onClose}>
-          返回工作台
-        </button>
-      </div>
-
       <section className="panel">
         <h2 className="panel-title">1. 基本信息与文件资产</h2>
         <div className="form-row">

@@ -166,7 +166,7 @@ export const ASSET_FORMAT_META: Record<
   model_config: { label: '模型初始化配置', tone: 'neutral' },
   model: { label: '完整模型版本', tone: 'success' },
   checkpoint: { label: '训练检查点', tone: 'active' },
-  report: { label: '评估报告', tone: 'warn' },
+  report: { label: '评估报告', tone: 'neutral' },
 };
 
 export const SLOT_LABELS: Record<string, string> = {
@@ -178,6 +178,7 @@ export const SLOT_LABELS: Record<string, string> = {
 };
 
 export type Experiment = {
+  mode?: 'workflow' | 'queue';
   id: string;
   name: string;
   created_at: string;
@@ -259,17 +260,17 @@ export type Observations = {
 
 export const STATUS_META: Record<
   JobState,
-  { label: string; tone: 'neutral' | 'active' | 'success' | 'warn' | 'danger' }
+  { label: string; tone: 'neutral' | 'active' | 'success' | 'warn' | 'waiting' | 'danger' }
 > = {
-  waiting: { label: '等待依赖', tone: 'neutral' },
+  waiting: { label: '等待依赖', tone: 'waiting' },
   submitted: { label: '已提交', tone: 'active' },
-  pending: { label: '等待资源', tone: 'warn' },
+  pending: { label: '等待资源', tone: 'waiting' },
   running: { label: '运行中', tone: 'active' },
   succeeded: { label: '已完成', tone: 'success' },
   failed: { label: '运行失败', tone: 'danger' },
-  canceling: { label: '正在取消', tone: 'warn' },
+  canceling: { label: '正在取消', tone: 'waiting' },
   canceled: { label: '已取消', tone: 'neutral' },
-  blocked: { label: '上游受阻', tone: 'warn' },
+  blocked: { label: '上游受阻', tone: 'danger' },
 };
 
 export const CAN_CANCEL = new Set<JobState>(['waiting', 'submitted', 'pending', 'running']);

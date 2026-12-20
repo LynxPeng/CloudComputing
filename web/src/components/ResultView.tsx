@@ -76,10 +76,11 @@ function PrepareDataResult({ result }: { result: Record<string, unknown> }) {
   const trainCount = asNumber(counts.train) ?? 0;
   const valCount = asNumber(counts.validation) ?? 0;
   const testCount = asNumber(counts.test) ?? 0;
+  const complete = [counts.train, counts.validation, counts.test].every(value => asNumber(value) !== undefined);
   const totalUsable = trainCount + valCount + testCount;
-  const duplicates = asNumber(removed.duplicates) ?? 0;
-  const emptyRows = asNumber(removed.empty) ?? 0;
-  const sourceFormat = (asString(result.source_format) ?? 'jsonl').toUpperCase();
+  const duplicates = asNumber(removed.duplicates);
+  const emptyRows = asNumber(removed.empty);
+  const sourceFormat = (asString(result.source_format) ?? '—').toUpperCase();
   const preview = Array.isArray(result.preview) ? result.preview.filter(isRecord) : [];
   const previewColumns = Array.from(new Set(preview.flatMap(row => Object.keys(row))));
 
@@ -94,7 +95,7 @@ function PrepareDataResult({ result }: { result: Record<string, unknown> }) {
       <div className="stat-grid">
         <div className="stat-card">
           <span className="stat-label">可用样本总数</span>
-          <strong className="stat-value">{formatNumber(totalUsable, 0)}</strong>
+          <strong className="stat-value">{complete ? formatNumber(totalUsable, 0) : '—'}</strong>
           <span className="stat-sub">已完成清洗与去重</span>
         </div>
         <div className="stat-card">
@@ -114,7 +115,7 @@ function PrepareDataResult({ result }: { result: Record<string, unknown> }) {
         </div>
       </div>
 
-      {totalUsable > 0 && (
+      {complete && totalUsable > 0 && (
         <div className="subpanel">
           <h4 className="subpanel-title">数据集划分分布</h4>
           <div className="split-bar" role="img" aria-label="数据集划分比例">
@@ -262,7 +263,7 @@ function PrepareModelResult({ result }: { result: Record<string, unknown> }) {
               </thead>
               <tbody>
                 {splitRows.map(row => {
-                  const longer = asNumber(row.data.documents_longer_than_sequence) ?? 0;
+                  const longer = asNumber(row.data.documents_longer_than_sequence);
                   return (
                     <tr key={row.key}>
                       <td><strong>{row.label}</strong></td>
@@ -271,7 +272,7 @@ function PrepareModelResult({ result }: { result: Record<string, unknown> }) {
                       <td className="num mono">{formatNumber(row.data.packed_tokens, 0)}</td>
                       <td className="num mono">{formatNumber(row.data.longest_document_tokens, 0)}</td>
                       <td className="num mono">
-                        <span className={longer > 0 ? 'pill pill-warn' : 'pill pill-neutral'}>
+                        <span className={longer !== undefined && longer > 0 ? 'pill pill-warn' : 'pill pill-neutral'}>
                           {formatNumber(longer, 0)}
                         </span>
                       </td>
@@ -485,14 +486,20 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
 export function ResultView({ run }: { run: Run }) {
   const result = run.result;
   if (!result) {
+    const message = {
+      waiting: '等待上游任务提供所需版本。',
+      pending: '等到计算资源可用后，任务会自动开始。',
+      submitted: '任务已提交，等待调度。',
+      running: '任务完成后，可在这里查看产出。',
+      failed: '任务失败，请查看作业日志。',
+      blocked: '上游任务未提供所需版本。',
+      canceling: '正在取消任务。',
+      canceled: '任务已取消。',
+      succeeded: '暂无可显示的交付结果。',
+    };
     return (
       <div className="empty-card">
-        <strong>尚未产生交付结果</strong>
-        <p className="muted">
-          {run.status === 'failed'
-            ? '任务失败，查看日志定位原因。'
-            : '等待任务完成'}
-        </p>
+        {message[run.status]}
       </div>
     );
   }

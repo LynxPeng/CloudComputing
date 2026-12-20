@@ -40,18 +40,18 @@ import {
 const { Title, Text } = Typography;
 
 const KIND_DESCRIPTIONS: Record<AssetKind, string> = {
-  model: '集中管理基础模型配置、训练产出模型与各步数检查点。可随时从任意已提交检查点分叉新实验或恢复训练状态。',
-  dataset: '管理原始上传数据与清洗划分后的标准数据集版本。同一份数据划分可被多次训练、微调与评估安全复用。',
-  report: '查看历史评估报告与模型指标结果，追溯被评估模型版本与对应测试集血缘。',
+  model: '导入模型包，或从训练任务生成模型和检查点。',
+  dataset: '上传数据后，选择一个版本进行清洗和划分。',
+  report: '评估完成后，可在这里下载报告、查看模型和测试集来源。',
 };
 
 const FORMAT_TAG_COLOR: Record<string, string> = {
-  raw_dataset: 'default',
-  prepared_dataset: 'cyan',
-  model_config: 'default',
-  model: 'green',
+  raw_dataset: 'green',
+  prepared_dataset: 'green',
+  model_config: 'blue',
+  model: 'blue',
   checkpoint: 'blue',
-  report: 'gold',
+  report: 'default',
 };
 
 function VersionMetadataChips({ version }: { version: AssetVersion }) {
@@ -592,7 +592,7 @@ export function AssetsView({
                 </div>
               ) : assets.length === 0 ? (
                 <div className="sidebar-empty">
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`暂无${ASSET_KIND_LABELS[kind]}`} />
+                  暂无{ASSET_KIND_LABELS[kind]}
                 </div>
               ) : filteredAssets.length === 0 ? (
                 <div className="sidebar-empty">
@@ -616,7 +616,6 @@ export function AssetsView({
                     </div>
                     <div className="experiment-meta">
                       <span>{formatDateTime(item.created_at)}</span>
-                      <span className="mono">{shortId(item.id, 8)}</span>
                     </div>
                   </button>
                 ))
@@ -653,7 +652,7 @@ export function AssetsView({
                             <Title level={3} style={{ margin: 0 }}>
                               {detail.name}
                             </Title>
-                            <Tag>{ASSET_KIND_LABELS[detail.kind]}</Tag>
+                            <Tag color={detail.kind === 'model' ? 'blue' : detail.kind === 'dataset' ? 'green' : 'default'}>{ASSET_KIND_LABELS[detail.kind]}</Tag>
                             {detail.owner_id === currentUserId && (
                               <Button
                                 type="text"
@@ -670,21 +669,12 @@ export function AssetsView({
                           </Space>
                         )}
 
-                        <Space size={8} wrap style={{ marginTop: 8 }}>
-                          <Text type="secondary" style={{ fontSize: 12 }}>
-                            资产 ID
-                          </Text>
+                        <details className="provenance-details">
+                          <summary>共 {detail.versions.length} 个版本，查看资产 ID</summary>
                           <Text code>{detail.id}</Text>
-                          <Button
-                            type="text"
-                            size="small"
-                            icon={<CopyOutlined />}
-                            onClick={() => copyText(detail.id, '资产 ID')}
-                          />
-                          <Text type="secondary" style={{ fontSize: 12 }}>
-                            共 {detail.versions.length} 个版本
-                          </Text>
-                        </Space>
+                          <Button type="text" size="small" aria-label="复制资产 ID" icon={<CopyOutlined />}
+                            onClick={() => copyText(detail.id, '资产 ID')} />
+                        </details>
                       </div>
 
                       <Space wrap>
@@ -696,7 +686,7 @@ export function AssetsView({
                               setShowUpload(true);
                             }}
                           >
-                            追加上传新版本
+                            上传新版本
                           </Button>
                         )}
                         <Button icon={<ReloadOutlined />} onClick={() => void loadDetail(detail.id)}>
@@ -734,17 +724,17 @@ export function AssetsView({
                                 </Text>
                               </Space>
 
-                              <Space size={4}>
-                                <Text code style={{ fontSize: 12 }}>
-                                  {shortId(version.id, 8)}
-                                </Text>
+                              <details className="provenance-details">
+                                <summary>版本 ID</summary>
+                                <Text code>{version.id}</Text>
                                 <Button
                                   type="text"
                                   size="small"
                                   icon={<CopyOutlined />}
+                                  aria-label="复制版本 ID"
                                   onClick={() => copyText(version.id, '版本 ID')}
                                 />
-                              </Space>
+                              </details>
                             </div>
 
                             <VersionMetadataChips version={version} />
@@ -968,6 +958,7 @@ export function AssetsView({
               ) : (
                 <Card className="hero-empty-card" style={{ margin: '24px auto' }}>
                   <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
                     description={
                       <Space direction="vertical" size={4}>
                         <Title level={4} style={{ margin: 0 }}>
@@ -1024,6 +1015,7 @@ export function AssetsView({
               </Text>
               <Input
                 maxLength={128}
+                aria-label="资产名称"
                 placeholder={kind === 'dataset' ? '例如：英文微调指令集' : '例如：GPT2-14M 基础权重'}
                 value={uploadName}
                 onChange={(e) => setUploadName(e.target.value)}
@@ -1037,6 +1029,7 @@ export function AssetsView({
             </Text>
             <input
               type="file"
+              aria-label="选择上传文件"
               accept={kind === 'dataset' ? '.jsonl,.ndjson,.parquet' : '.tar.gz,.tgz'}
               disabled={uploading}
               onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}

@@ -9,7 +9,6 @@ import {
   Input,
   Row,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
@@ -19,8 +18,6 @@ import {
   CopyOutlined,
   KeyOutlined,
   ReloadOutlined,
-  SafetyCertificateOutlined,
-  TeamOutlined,
   UserAddOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -146,7 +143,7 @@ export function AdminConsole({
       key: 'role',
       width: 110,
       render: (role: string) =>
-        role === 'admin' ? <Tag color="blue">管理员</Tag> : <Tag color="cyan">普通用户</Tag>,
+        role === 'admin' ? <Tag color="blue">管理员</Tag> : <Tag color="default">普通用户</Tag>,
     },
     {
       title: '账号 ID',
@@ -159,6 +156,7 @@ export function AdminConsole({
             type="text"
             size="small"
             icon={<CopyOutlined />}
+            aria-label="复制账号 ID"
             onClick={() => copyText(id, '账号 ID')}
           />
         </Space>
@@ -180,28 +178,15 @@ export function AdminConsole({
           <Title level={3} style={{ margin: 0 }}>
             账号管理
           </Title>
-          <Text type="secondary">管理平台账号与普通用户开通，也可随时切换至工作台查看全平台资产与任务。</Text>
         </div>
-        <Button onClick={onOpenWorkbench}>前往资产工作台</Button>
+        <Button onClick={onOpenWorkbench}>前往工作台</Button>
       </div>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} sm={8}>
-          <Card>
-            <Statistic title="平台账号总数" value={users.length} prefix={<TeamOutlined />} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card>
-            <Statistic title="管理员账号" value={adminCount} prefix={<SafetyCertificateOutlined />} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card>
-            <Statistic title="普通用户账号" value={userCount} prefix={<UserOutlined />} />
-          </Card>
-        </Col>
-      </Row>
+      <section className="account-summary" aria-label="账号概况">
+        <span>全部账号 <strong>{loading || loadError ? '—' : users.length}</strong></span>
+        <span>管理员 <strong>{loading || loadError ? '—' : adminCount}</strong></span>
+        <span>普通用户 <strong>{loading || loadError ? '—' : userCount}</strong></span>
+      </section>
 
       <Row gutter={[16, 16]} align="top">
         <Col xs={24} lg={9}>
@@ -252,7 +237,7 @@ export function AdminConsole({
                   },
                 ]}
               >
-                <Input prefix={<UserOutlined style={{ color: '#94a3b8' }} />} placeholder="例如：researcher01" disabled={creating} />
+                <Input prefix={<UserOutlined aria-hidden="true" />} placeholder="例如：researcher01" disabled={creating} />
               </Form.Item>
 
               <Form.Item
@@ -288,7 +273,8 @@ export function AdminConsole({
 
         <Col xs={24} lg={15}>
           <Card
-            title={`已开通账号列表（${users.length}）`}
+            title="账号列表"
+            className="users-panel"
             extra={
               <Space>
                 <Input.Search
@@ -296,7 +282,7 @@ export function AdminConsole({
                   placeholder="搜索用户名或 ID"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  style={{ width: 200 }}
+                  aria-label="搜索用户名或 ID"
                 />
                 <Button icon={<ReloadOutlined />} onClick={() => void loadUsers()} loading={loading}>
                   刷新
@@ -306,6 +292,7 @@ export function AdminConsole({
           >
             {loadError && <Alert type="error" showIcon title={loadError} style={{ marginBottom: 12 }} />}
             <Table<AdminUserRow>
+              scroll={{ x: 600 }}
               rowKey="id"
               columns={columns}
               dataSource={filteredUsers}

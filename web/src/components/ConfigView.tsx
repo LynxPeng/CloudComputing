@@ -168,19 +168,19 @@ export function ConfigView({ run }: { run: Run }) {
           <div className="stat-grid">
             <div className="stat-card">
               <span className="stat-label">Transformer 层数 (n_layer)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_layer) ?? 6, 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_layer), 0)}</strong>
             </div>
             <div className="stat-card">
               <span className="stat-label">隐藏层维度 (n_embd)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_embd) ?? 384, 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_embd), 0)}</strong>
             </div>
             <div className="stat-card">
               <span className="stat-label">注意力头数 (n_head)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_head) ?? 6, 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_head), 0)}</strong>
             </div>
             <div className="stat-card">
               <span className="stat-label">最大位置长度 (n_positions)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_positions) ?? 256, 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_positions), 0)}</strong>
             </div>
           </div>
         </div>
@@ -220,9 +220,7 @@ export function ConfigView({ run }: { run: Run }) {
                       </span>
                     )}
                     {params && Object.keys(params).length > 0 && (
-                      <span>
-                        参数：<code className="mono">{JSON.stringify(params)}</code>
-                      </span>
+                      <details className="provenance-details"><summary>奖励参数</summary><code>{JSON.stringify(params)}</code></details>
                     )}
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Card, Empty, Segmented, Select, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
+import { metricColor, prepareLine } from '../metricSeries';
 import { api } from '../api';
 import {
   formatBytes,
@@ -38,8 +39,6 @@ const GROUP_LABELS: Record<MetricSeriesGroup, string> = {
   other: '其他',
 };
 
-const LINE_COLORS = ['#2563eb', '#0d9488', '#7c3aed', '#d97706', '#db2777', '#0284c7'];
-
 type ChartLine = {
   key: string;
   label: string;
@@ -60,6 +59,9 @@ type ChartCardSpec = {
 function formatSeriesValue(value: number, unit: MetricSeriesUnit, key: string): string {
   if (!Number.isFinite(value)) return '—';
   if (unit === 'bytes') return formatBytes(value);
+  if (key.endsWith('tokens_per_second')) return formatNumber(value, 2) + ' token/s';
+  if (key.endsWith('steps_per_second')) return formatNumber(value, 2) + ' 步/s';
+  if (key.endsWith('samples_per_second')) return formatNumber(value, 2) + ' 样本/s';
   if (unit === 'seconds') return value < 60 ? `${value.toFixed(2)}s` : formatDuration(value);
   if (unit === 'ratio') return `${(value * 100).toFixed(2)}%`;
   if (key.includes('learning_rate') || (Math.abs(value) > 0 && Math.abs(value) < 0.001)) {
@@ -86,16 +88,6 @@ function formatAxisTick(value: number, unit: MetricSeriesUnit, key: string): str
   return value.toFixed(3);
 }
 
-function computeEma(points: MetricSeriesPoint[], alpha = 0.32): MetricSeriesPoint[] {
-  if (points.length <= 2) return points;
-  let acc = points[0].value;
-  return points.map((p, idx) => {
-    if (idx === 0) return p;
-    acc = alpha * p.value + (1 - alpha) * acc;
-    return { ...p, value: acc };
-  });
-}
-
 function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCardSpec[] {
   const consumed = new Set<string>();
   const cards: ChartCardSpec[] = [];
@@ -111,11 +103,17 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
       description: '对比训练区间平均损失与验证集平均损失',
       unit: 'scalar',
       lines: [
-        { key: 'loss', label: seriesMap.loss.label, color: '#2563eb', unit: 'scalar', series: seriesMap.loss },
+        {
+          key: 'loss',
+          label: seriesMap.loss.label,
+          color: 'var(--accent)',
+          unit: 'scalar',
+          series: seriesMap.loss,
+        },
         {
           key: 'eval_loss',
           label: seriesMap.eval_loss.label,
-          color: '#7c3aed',
+          color: 'var(--ink-primary)',
           unit: 'scalar',
           series: seriesMap.eval_loss,
         },
@@ -137,14 +135,14 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
         {
           key: 'grad_norm',
           label: '裁剪前',
-          color: '#db2777',
+          color: 'var(--ink-primary)',
           unit: 'scalar',
           series: seriesMap.grad_norm,
         },
         {
           key: 'grad_norm_post_clip',
           label: '裁剪后',
-          color: '#0d9488',
+          color: 'var(--ink-secondary)',
           unit: 'scalar',
           series: seriesMap.grad_norm_post_clip,
         },
@@ -154,15 +152,10 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
 
   // 3. Combined GPU Memory
   const gpuKeys = (['gpu_allocated_bytes', 'gpu_reserved_bytes', 'gpu_peak_allocated_bytes'] as const).filter(
-    k => seriesMap[k],
+    (k) => seriesMap[k],
   );
   if (gpuKeys.length >= 2) {
-    gpuKeys.forEach(k => consumed.add(k));
-    const gpuColors: Record<string, string> = {
-      gpu_allocated_bytes: '#2563eb',
-      gpu_reserved_bytes: '#d97706',
-      gpu_peak_allocated_bytes: '#dc2626',
-    };
+    gpuKeys.forEach((k) => consumed.add(k));
     const gpuShort: Record<string, string> = {
       gpu_allocated_bytes: '当前分配',
       gpu_reserved_bytes: '缓存保留',
@@ -174,10 +167,10 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
       group: 'resource',
       description: '训练进程 PyTorch 显存分配、缓存保留与 attempt 内峰值',
       unit: 'bytes',
-      lines: gpuKeys.map(k => ({
+      lines: gpuKeys.map((k) => ({
         key: k,
         label: gpuShort[k] ?? seriesMap[k].label,
-        color: gpuColors[k] ?? '#2563eb',
+        color: metricColor(k, 'resource'),
         unit: 'bytes',
         series: seriesMap[k],
       })),
@@ -186,9 +179,9 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
 
   // 4. All remaining discovered series (excluding cumulative totals already shown in stat cards unless single)
   const skipInGrid = new Set(['elapsed_seconds', 'num_input_tokens_seen']);
-  const remainingKeys = Object.keys(seriesMap).filter(k => !consumed.has(k) && !skipInGrid.has(k));
+  const remainingKeys = Object.keys(seriesMap).filter((k) => !consumed.has(k) && !skipInGrid.has(k));
 
-  remainingKeys.forEach((key, idx) => {
+  remainingKeys.forEach((key) => {
     const item = seriesMap[key];
     if (!item.points.length) return;
     cards.push({
@@ -201,7 +194,7 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
         {
           key,
           label: item.label,
-          color: LINE_COLORS[idx % LINE_COLORS.length],
+          color: metricColor(key, item.group),
           unit: item.unit,
           series: item,
         },
@@ -214,35 +207,33 @@ function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCard
   return cards;
 }
 
+const lineStyles = [undefined, '6 3', '2 3'];
+
 function SeriesChartCard({
   card,
   smooth,
+  gaps,
   xAxis,
 }: {
   card: ChartCardSpec;
   smooth: boolean;
+  gaps: Map<string, number[]>;
   xAxis: 'step' | 'elapsed';
 }) {
   const [hoverStep, setHoverStep] = useState<number | null>(null);
 
   const preparedLines = useMemo(
-    () =>
-      card.lines.map(line => ({
-        ...line,
-        raw: line.series.points,
-        smoothed: smooth ? computeEma(line.series.points) : line.series.points,
-      })),
-    [card.lines, smooth],
+    () => card.lines.map((line) => ({ ...line, ...prepareLine(line.series.points, gaps.get(line.key), smooth) })),
+    [card.lines, smooth, gaps],
   );
 
-  const allPoints = useMemo(() => preparedLines.flatMap(l => l.raw), [preparedLines]);
+  const allPoints = preparedLines.flatMap((l) => l.raw);
   if (!allPoints.length) return null;
-
-  const xVal = (p: MetricSeriesPoint) =>
-    xAxis === 'elapsed' && p.elapsed_seconds !== null ? p.elapsed_seconds : p.step;
+  const byTime = xAxis === 'elapsed' && allPoints.every((p) => p.elapsed_seconds !== null);
+  const xVal = (p: MetricSeriesPoint) => (byTime ? p.elapsed_seconds! : p.step);
 
   const xs = allPoints.map(xVal);
-  const ys = allPoints.map(p => p.value);
+  const ys = allPoints.map((p) => p.value);
   const xMin = Math.min(...xs);
   const xMax = Math.max(...xs);
   const rawYMin = Math.min(...ys);
@@ -260,22 +251,21 @@ function SeriesChartCard({
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const mapX = (val: number) =>
-    xMax === xMin ? padL + plotW / 2 : padL + ((val - xMin) / (xMax - xMin)) * plotW;
+  const mapX = (val: number) => (xMax === xMin ? padL + plotW / 2 : padL + ((val - xMin) / (xMax - xMin)) * plotW);
   const mapY = (val: number) => padT + (1 - (val - yMin) / (yMax - yMin || 1)) * plotH;
 
   const toPath = (pts: MetricSeriesPoint[]) =>
     pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${mapX(xVal(p)).toFixed(1)} ${mapY(p.value).toFixed(1)}`).join(' ');
 
-  const yTicks = [0, 0.33, 0.67, 1].map(t => yMin + (yMax - yMin) * (1 - t));
+  const yTicks = [0, 0.33, 0.67, 1].map((t) => yMin + (yMax - yMin) * (1 - t));
   const primaryLine = preparedLines[0];
-  const anySampled = card.lines.some(l => l.series.sampled);
+  const anySampled = card.lines.some((l) => l.series.sampled);
 
-  // Unique X anchors from primary line for hover hit areas
-  const hoverTargets = primaryLine.raw;
+  // Include evaluation-only steps even when training logs are sparse.
+  const hoverTargets = [...new Map(allPoints.map((p) => [p.step, p])).values()].sort((a, b) => xVal(a) - xVal(b));
   const activeStep = hoverStep ?? hoverTargets[hoverTargets.length - 1]?.step;
 
-  const activeReadouts = preparedLines.map(line => {
+  const activeReadouts = preparedLines.map((line) => {
     let bestIdx = line.raw.length - 1;
     if (activeStep !== undefined) {
       let bestDist = Infinity;
@@ -291,12 +281,12 @@ function SeriesChartCard({
       key: line.key,
       label: line.label,
       color: line.color,
-      rawPoint: line.raw[bestIdx],
-      smoothPoint: line.smoothed[bestIdx],
+      rawPoint: line.invalid.includes(activeStep) ? undefined : line.raw[bestIdx],
+      smoothPoint: line.invalid.includes(activeStep) ? undefined : line.smoothed[bestIdx],
     };
   });
 
-  const activeXCoord = activeReadouts[0]?.rawPoint ? mapX(xVal(activeReadouts[0].rawPoint)) : null;
+  const activePoint = hoverTargets.find((p) => p.step === activeStep);
 
   return (
     <Card size="small" className="metric-card">
@@ -306,9 +296,10 @@ function SeriesChartCard({
           <Tooltip title={card.description}>
             <InfoCircleOutlined className="metric-info-icon" />
           </Tooltip>
+          {xAxis === 'elapsed' && !byTime && <Tag>缺少耗时，按步数展示</Tag>}
           {anySampled && (
             <Tooltip title="数据点超过上限，已采用保留极值的 Min/Max 分桶降采样">
-              <Tag color="default" style={{ fontSize: 11, lineHeight: '16px', padding: '0 5px' }}>
+              <Tag color="default" style={{ fontSize: 12, lineHeight: '16px', padding: '0 5px' }}>
                 降采样
               </Tag>
             </Tooltip>
@@ -316,15 +307,18 @@ function SeriesChartCard({
         </div>
 
         <div className="metric-card-readouts">
-          {activeReadouts.map(r => (
+          {activeReadouts.map((r, index) => (
             <span className="metric-readout-item" key={r.key}>
-              <i className="pill-dot" style={{ background: r.color }} />
+              <svg width="20" height="8" aria-hidden="true">
+                <path d="M0 4H20" stroke={r.color} strokeWidth="2" strokeDasharray={lineStyles[index]} />
+              </svg>
               {card.lines.length > 1 && <span className="muted">{r.label}</span>}
-              <strong className="mono" style={{ color: r.color }}>
+              {r.rawPoint && <span className="muted">第 {r.rawPoint.step} 步</span>}
+              <strong style={{ color: r.color }}>
                 {r.smoothPoint ? formatSeriesValue(r.smoothPoint.value, card.unit, r.key) : '—'}
               </strong>
               {smooth && r.rawPoint && r.smoothPoint && r.rawPoint.value !== r.smoothPoint.value && (
-                <span className="muted mono" style={{ fontSize: 11 }}>
+                <span className="muted mono" style={{ fontSize: 12 }}>
                   (原 {formatSeriesValue(r.rawPoint.value, card.unit, r.key)})
                 </span>
               )}
@@ -339,6 +333,15 @@ function SeriesChartCard({
           className="metric-svg"
           role="img"
           aria-label={`${card.title}曲线图`}
+          tabIndex={0}
+          onBlur={() => setHoverStep(null)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            const index = hoverTargets.findIndex((p) => p.step === activeStep);
+            const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+            setHoverStep(hoverTargets[Math.max(0, Math.min(hoverTargets.length - 1, next))].step);
+          }}
           onMouseLeave={() => setHoverStep(null)}
         >
           {yTicks.map((tick, idx) => {
@@ -353,23 +356,23 @@ function SeriesChartCard({
             );
           })}
 
-          {hoverStep !== null && activeXCoord !== null && (
+          {hoverStep !== null && activePoint && (
             <line
-              x1={activeXCoord}
+              x1={mapX(xVal(activePoint))}
               y1={padT}
-              x2={activeXCoord}
+              x2={mapX(xVal(activePoint))}
               y2={padT + plotH}
-              stroke="#94a3b8"
+              stroke="var(--border-strong)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
           )}
 
-          {preparedLines.map(line => (
+          {preparedLines.map((line, index) => (
             <g key={line.key}>
               {smooth && line.raw.length > 1 && (
                 <path
-                  d={toPath(line.raw)}
+                  d={line.segments.map(toPath).join(' ')}
                   fill="none"
                   stroke={line.color}
                   strokeOpacity="0.22"
@@ -378,26 +381,39 @@ function SeriesChartCard({
               )}
               {line.smoothed.length > 1 && (
                 <path
-                  d={toPath(line.smoothed)}
+                  d={line.lines.map(toPath).join(' ')}
+                  strokeDasharray={lineStyles[index]}
                   fill="none"
                   stroke={line.color}
                   strokeWidth="2.1"
                   strokeLinejoin="round"
                 />
               )}
-              {line.smoothed.length === 1 && (
-                <circle
-                  cx={mapX(xVal(line.smoothed[0]))}
-                  cy={mapY(line.smoothed[0].value)}
-                  r="4"
-                  fill={line.color}
-                />
+              {line.lines.map(
+                ([p, next]) =>
+                  !next && <circle key={p.step} cx={mapX(xVal(p))} cy={mapY(p.value)} r="3" fill={line.color} />,
               )}
+              {!byTime &&
+                line.invalid
+                  .filter((step) => step >= xMin && step <= xMax)
+                  .map((step) => (
+                    <path
+                      key={step}
+                      transform={`translate(${mapX(step)} ${padT + plotH})`}
+                      fill="var(--red)"
+                      stroke="var(--crimson)"
+                      d="M0 -5L5 0 0 5 -5 0Z"
+                    >
+                      <title>
+                        {line.label} 第 {step} 步数据异常
+                      </title>
+                    </path>
+                  ))}
             </g>
           ))}
 
           {activeReadouts.map(
-            r =>
+            (r) =>
               r.smoothPoint && (
                 <circle
                   key={`dot-${r.key}`}
@@ -425,32 +441,37 @@ function SeriesChartCard({
                 width={Math.max(right - left, 4)}
                 height={plotH}
                 fill="transparent"
-                onMouseEnter={() => setHoverStep(p.step)}
+                onPointerEnter={() => setHoverStep(p.step)}
+                onPointerDown={() => setHoverStep(p.step)}
               />
             );
           })}
 
           <text x={padL} y={H - 7} textAnchor="start" className="chart-axis-text">
-            {xAxis === 'elapsed' ? `${xMin.toFixed(0)}s` : `第 ${xMin} 步`}
+            {byTime ? `${xMin.toFixed(0)}s` : `第 ${xMin} 步`}
           </text>
           {xMax > xMin && (
             <text x={W - padR} y={H - 7} textAnchor="end" className="chart-axis-text">
-              {xAxis === 'elapsed' ? `${xMax.toFixed(0)}s` : `第 ${xMax} 步`}
+              {byTime ? `${xMax.toFixed(0)}s` : `第 ${xMax} 步`}
             </text>
           )}
         </svg>
       </div>
 
       <div className="metric-card-foot">
-        <span>
-          {hoverStep !== null ? `第 ${hoverStep} 步` : `共 ${primaryLine.series.count} 点`}
-        </span>
+        <span>{hoverStep !== null ? `第 ${hoverStep} 步` : `共 ${primaryLine.series.count} 点`}</span>
         <Space size={12}>
           <span>
-            最低 <strong className="mono">{formatSeriesValue(primaryLine.series.min, card.unit, primaryLine.key)}</strong>
+            最低{' '}
+            <strong className="mono">
+              {formatSeriesValue(primaryLine.series.min, card.unit, primaryLine.key)}
+            </strong>
           </span>
           <span>
-            最高 <strong className="mono">{formatSeriesValue(primaryLine.series.max, card.unit, primaryLine.key)}</strong>
+            最高{' '}
+            <strong className="mono">
+              {formatSeriesValue(primaryLine.series.max, card.unit, primaryLine.key)}
+            </strong>
           </span>
         </Space>
       </div>
@@ -473,6 +494,8 @@ export function MetricPanel({
 }) {
   const maxAttempt = Math.max(1, attempt ?? 1);
   const [selectedAttempt, setSelectedAttempt] = useState(maxAttempt);
+  const [history, setHistory] = useState<Metric[]>([]);
+  const [seriesError, setSeriesError] = useState(false);
   const [seriesData, setSeriesData] = useState<MetricSeriesResponse | null>(null);
   const [activeGroup, setActiveGroup] = useState<string>('all');
   const [smooth, setSmooth] = useState(false);
@@ -489,18 +512,25 @@ export function MetricPanel({
     }
     let obsolete = false;
     setSeriesData(null);
+    setSeriesError(false);
     async function load() {
       try {
         const res = await api<MetricSeriesResponse>(
           `/tasks/${taskId}/metrics/series?attempt=${selectedAttempt}&max_points=600`,
         );
-        if (!obsolete) setSeriesData(res);
+        if (!obsolete) {
+          setSeriesData(res);
+          setSeriesError(false);
+        }
       } catch {
-        // Fallback silently; caller may still pass raw records
+        if (!obsolete) setSeriesError(true);
       }
     }
     void load();
-    if (!live) return () => { obsolete = true; };
+    if (!live || selectedAttempt !== attempt)
+      return () => {
+        obsolete = true;
+      };
     const timer = window.setInterval(() => {
       if (!document.hidden) void load();
     }, 2500);
@@ -508,7 +538,25 @@ export function MetricPanel({
       obsolete = true;
       window.clearInterval(timer);
     };
-  }, [taskId, selectedAttempt, live]);
+  }, [taskId, selectedAttempt, live, attempt]);
+
+  useEffect(() => {
+    setHistory([]);
+    if (!taskId || selectedAttempt === attempt) return;
+    const controller = new AbortController();
+    api<{ metrics: Metric[] }>(`/tasks/${taskId}/metrics?attempt=${selectedAttempt}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) setHistory(res.metrics);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHistory([]);
+      });
+    return () => controller.abort();
+  }, [taskId, attempt, selectedAttempt]);
+
+  const samples = selectedAttempt === attempt ? records : history;
 
   // Fallback synthesis from raw records if /metrics/series hasn't loaded or returned empty
   const effectiveSeries = useMemo<Record<string, MetricSeriesItem>>(() => {
@@ -516,8 +564,7 @@ export function MetricPanel({
       return seriesData.series;
     }
     const synthesized: Record<string, MetricSeriesItem> = {};
-    if(selectedAttempt !== attempt) return synthesized;
-    for (const row of records) {
+    for (const row of samples) {
       const step = typeof row.step === 'number' && Number.isFinite(row.step) ? row.step : null;
       if (step === null) continue;
       for (const [k, v] of Object.entries(row)) {
@@ -527,9 +574,21 @@ export function MetricPanel({
           synthesized[k] ??
           (synthesized[k] = {
             label: k,
-            group: k.includes('loss') ? 'loss' : k.includes('grad') ? 'gradient' : k.includes('gpu') ? 'resource' : 'other',
+            group: k.includes('loss')
+              ? 'loss'
+              : k.includes('grad')
+                ? 'gradient'
+                : k.includes('gpu')
+                  ? 'resource'
+                  : 'other',
             description: k,
-            unit: k.endsWith('_bytes') ? 'bytes' : k.endsWith('_seconds') ? 'seconds' : k.endsWith('_fraction') ? 'ratio' : 'scalar',
+            unit: k.endsWith('_bytes')
+              ? 'bytes'
+              : k.endsWith('_seconds')
+                ? 'seconds'
+                : k.endsWith('_fraction')
+                  ? 'ratio'
+                  : 'scalar',
             count: 0,
             latest: v,
             min: v,
@@ -550,35 +609,35 @@ export function MetricPanel({
       }
     }
     return synthesized;
-  }, [seriesData, records, selectedAttempt, attempt]);
+  }, [seriesData, samples]);
 
   const allCards = useMemo(() => buildChartCards(effectiveSeries), [effectiveSeries]);
 
   const availableGroups = useMemo(() => {
-    const set = new Set(allCards.map(c => c.group));
-    return GROUP_ORDER.filter(g => set.has(g));
+    const set = new Set(allCards.map((c) => c.group));
+    return GROUP_ORDER.filter((g) => set.has(g));
   }, [allCards]);
 
   const visibleCards = useMemo(() => {
     if (compact) return allCards.slice(0, 2);
-    if (activeGroup === 'all') return allCards;
-    return allCards.filter(c => c.group === activeGroup);
+    if (activeGroup === 'all' || !allCards.some((c) => c.group === activeGroup)) return allCards;
+    return allCards.filter((c) => c.group === activeGroup);
   }, [allCards, activeGroup, compact]);
 
   // Diagnostics from raw records + series
-  const invalidMetrics = useMemo(() => {
-    const found = new Set<string>();
-    if(selectedAttempt !== attempt) return [];
-    for (const row of records) {
-      if (Array.isArray(row.invalid_metrics)) {
-        row.invalid_metrics.forEach(m => {
-          if (typeof m === 'string') found.add(m);
-        });
+  const gaps = useMemo(() => {
+    const result = new Map<string, number[]>();
+    for (const row of samples) {
+      if (!Array.isArray(row.invalid_metrics)) continue;
+      for (const key of row.invalid_metrics) {
+        if (!result.has(key)) result.set(key, []);
+        if (typeof row.step === 'number') result.get(key)!.push(row.step);
       }
     }
-    return Array.from(found);
-  }, [records, selectedAttempt, attempt]);
+    return result;
+  }, [samples]);
 
+  const invalidMetrics = Array.from(gaps.keys());
   const hasNonFiniteGrad = (effectiveSeries.grad_nonfinite_fraction?.max ?? 0) > 0;
   const zeroRewardVariance =
     effectiveSeries.reward_std &&
@@ -592,12 +651,13 @@ export function MetricPanel({
     effectiveSeries.tokens_per_second?.latest ?? effectiveSeries.train_tokens_per_second?.latest;
   const gpuPeak = effectiveSeries.gpu_peak_allocated_bytes?.latest;
 
-  if (Object.keys(effectiveSeries).length === 0) {
+  if (Object.keys(effectiveSeries).length === 0 && !invalidMetrics.length && maxAttempt === 1 && !seriesError) {
+    if (compact) return null;
     return (
       <Card>
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={live ? '任务运行中，等待训练指标上报…' : '暂无训练指标记录'}
+          description={live ? '等待训练指标上报…' : '暂无训练指标记录'}
         />
       </Card>
     );
@@ -605,6 +665,19 @@ export function MetricPanel({
 
   return (
     <div className="result-stack">
+      {seriesError && (
+        <Alert
+          type="warning"
+          showIcon
+          title={
+            seriesData
+              ? '曲线更新失败，保留上次读数'
+              : samples.length
+                ? '曲线暂不可用，显示已读取的原始样本'
+                : '暂时无法读取训练曲线'
+          }
+        />
+      )}
       {invalidMetrics.length > 0 && (
         <Alert
           type="error"
@@ -638,7 +711,7 @@ export function MetricPanel({
             <div className="stat-card">
               <span className="stat-label">累计耗时</span>
               <strong className="stat-value">{formatDuration(elapsed)}</strong>
-              <span className="stat-sub">Attempt #{selectedAttempt} 墙钟时长</span>
+              <span className="stat-sub">第 {selectedAttempt} 次尝试</span>
             </div>
           )}
           {tokens !== undefined && (
@@ -669,11 +742,15 @@ export function MetricPanel({
         <div className="metrics-toolbar">
           <Segmented
             size="small"
-            value={availableGroups.includes(activeGroup as MetricSeriesGroup) || activeGroup === 'all' ? activeGroup : 'all'}
-            onChange={v => setActiveGroup(String(v))}
+            value={
+              availableGroups.includes(activeGroup as MetricSeriesGroup) || activeGroup === 'all'
+                ? activeGroup
+                : 'all'
+            }
+            onChange={(v) => setActiveGroup(String(v))}
             options={[
               { label: `全部 (${allCards.length})`, value: 'all' },
-              ...availableGroups.map(g => ({
+              ...availableGroups.map((g) => ({
                 label: GROUP_LABELS[g],
                 value: g,
               })),
@@ -697,34 +774,36 @@ export function MetricPanel({
             <Segmented
               size="small"
               value={xAxis}
-              onChange={v => setXAxis(v as 'step' | 'elapsed')}
+              onChange={(v) => setXAxis(v as 'step' | 'elapsed')}
               options={[
                 { label: '按步数', value: 'step' },
                 { label: '按耗时', value: 'elapsed' },
               ]}
             />
 
-            <Tooltip title="开启后用实线显示 EMA 平滑曲线，同时保留浅色原始曲线">
+            <Tooltip title="显示 EMA 平滑曲线，浅色线保留原始读数">
               <Space size={6}>
                 <Text type="secondary" style={{ fontSize: 12 }}>
                   平滑
                 </Text>
-                <Switch size="small" checked={smooth} onChange={setSmooth} />
+                <Switch aria-label="平滑曲线" size="small" checked={smooth} onChange={setSmooth} />
               </Space>
             </Tooltip>
           </Space>
         </div>
       )}
 
+      {!visibleCards.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无可绘制的训练指标" />}
       <div className="metric-chart-grid">
-        {visibleCards.map(card => (
-          <SeriesChartCard key={card.id} card={card} smooth={smooth} xAxis={xAxis} />
+        {visibleCards.map((card) => (
+          <SeriesChartCard key={card.id} card={card} gaps={gaps} smooth={smooth} xAxis={xAxis} />
         ))}
       </div>
 
       {compact && allCards.length > 2 && (
         <Text type="secondary" style={{ fontSize: 12 }}>
-          共采集 {allCards.length} 组训练监测曲线，切换到「训练指标与资源」页签可按分组查看梯度、参数、学习率与显存详情。
+          共采集 {allCards.length}{' '}
+          组训练监测曲线，切换到「训练指标与资源」页签可按分组查看梯度、参数、学习率与显存详情。
         </Text>
       )}
     </div>
