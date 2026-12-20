@@ -1,22 +1,19 @@
 """Exercise the Linux release receiver without a live cluster."""
 import io
-import sys
 import unittest
 import zipfile
 from unittest.mock import patch
 
-if sys.platform == "linux":
-    from deploy.ci import receive
+from deploy.ci import receive
 
 
-@unittest.skipUnless(sys.platform == "linux", "Linux deployment host")
 class ReleaseTests(unittest.TestCase):
     sha = "1" * 40
 
     def bundle(self, extra=None):
         files = {"REVISION": self.sha, "RUNTIME": "pinned", "web/dist/index.html": "web",
                  "web/dist/assets/app.js": "js"}
-        for name in ("__init__.py", "api.py", "jobs.py", "schema.sql", "controller.py", "pool_service.py", "worker.py"):
+        for name in ("__init__.py", "api.py", "jobs.py", "schema.sql", "controller.py", "worker.py"):
             files["traincloud/" + name] = "code"
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
@@ -25,6 +22,7 @@ class ReleaseTests(unittest.TestCase):
         return buffer.getvalue()
 
     def test_package_validation(self):
+        self.assertEqual(receive.SERVICES, ("api", "controller", "web"))
         sha, code, web = receive.unpack(self.bundle(), b"pinned")
         self.assertEqual((sha, code["jobs.py"], web["assets/app.js"]), (self.sha, "code", b"js"))
         for extra in ({"web/dist/assets/../bad.js": ""}, {"RUNTIME": "changed"}, {"REVISION": "../tmp"}):

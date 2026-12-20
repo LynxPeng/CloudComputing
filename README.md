@@ -4,7 +4,7 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 
 后端支持将公开 Hugging Face 模型、数据集导入为可复用资产版本，并按阶段配置详细训练参数。参数使用严格白名单校验，实际采用的 Trainer 与优化器配置可查询。接口示例、支持范围、网络出口配置与前端待办见 [Hugging Face 训练接口](docs/huggingface-training-api.md) 和 [前后端交接](docs/frontend-backend-handoff.md)。
 
-北京 CPU 演示可用 [弹性计算池](deploy/elastic/README.md)。管理员在集群管理中查看节点、费用估算和回收记录。计算节点可缩至零，提交任务会触发按量付费。默认本地部署保留原 GPU 调度。
+北京 CPU 演示使用[固定计算节点](deploy/overlays/cpu-demo/README.md)。管理员预先将计算节点加入 K3s。任务提交后由 Kubernetes 选择已有节点，资源不足时等待，任务结束后节点留在集群中。默认本地部署保留原 GPU 调度。
 
 ## 提交与部署
 

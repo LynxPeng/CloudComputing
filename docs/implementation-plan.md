@@ -1,7 +1,7 @@
 # 大模型训练云平台：初步实现方案与技术路线
 
 - 确认日期：2026-12-04
-- 2026-12-19 增加可选的 [阿里云 CPU 计算池](../deploy/elastic/README.md)。控制面常驻，按已就绪的独立任务创建容器并优先复用节点。容量不足时在 2 元/小时总预算内新增按量实例，连续空闲 30 分钟回收。共享目录保存跨节点产物，保留本机 GPU 路线。
+- 北京演示采用[固定 CPU 计算节点](../deploy/overlays/cpu-demo/README.md)。管理员维护服务器和节点成员。控制器为就绪任务创建 Job，由 Kubernetes 按标签和资源请求选择节点，等待原因回传任务页。任务退出释放容器占用的资源，节点继续留在集群。保留本机 GPU 路线。
 - 状态：方案已确认，实施已开始。实测结果与当前入口见 [实施进度](implementation-progress.md)。
 - 本地参考部署为 WSL2 + K3s。平台使用标准 Kubernetes API，交付同时覆盖独立 Linux 或云主机 Kubernetes 集群的部署路径。
 - 规划简报：[WSL 大模型训练云服务 Demo 实现方案](https://chatgpt.com/space/page_fc3b35bbe5208191abc03988731b7257)

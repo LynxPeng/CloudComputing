@@ -5,9 +5,6 @@ from uuid import UUID
 
 
 IMPORT_STAGES = frozenset({'import-model', 'import-dataset'})
-POOL_LABEL = "traincloud.io/pool"
-POOL_GATE = "traincloud.io/capacity"
-REJECTED = "traincloud.io/rejected"
 CPU_STAGES = frozenset({"prepare-data", "prepare-model"}) | IMPORT_STAGES
 GPU_STAGES = frozenset({"pretrain", "continue-pretrain", "sft", "grpo", "evaluate"})
 
@@ -31,10 +28,19 @@ class JobSettings:
     tracking_uri: str | None = None
     gpu_limits: dict[str, int] = field(default_factory=dict)
     import_environment: dict[str, str] = field(default_factory=dict)
-    elastic_pool: str = ""
+    train_device: str = "cuda"
     nfs_server: str = ""
     nfs_path: str = ""
     code_map: str = ""
+
+    def __post_init__(self):
+        if self.train_device not in {"cpu", "cuda"}:
+            raise ValueError("TRAIN_DEVICE must be cpu or cuda")
+        if self.train_device == "cpu" and not self.node_selector:
+            raise ValueError("CPU_NODE_SELECTOR must select dedicated worker nodes")
+        if self.nfs_server or self.nfs_path:
+            if not self.nfs_server or not self.nfs_path.startswith("/"):
+                raise ValueError("NFS requires a server and an absolute artifact path")
 
 
 def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) -> dict:
@@ -43,7 +49,8 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
     if not 1 <= attempt <= 999999:
         raise ValueError("Attempt must be between 1 and 999999")
     needs_trainer = stage in GPU_STAGES or stage in IMPORT_STAGES
-    gpu = stage in GPU_STAGES and not settings.elastic_pool
+    cpu_only = settings.train_device == "cpu"
+    gpu = stage in GPU_STAGES and not cpu_only
     if gpu and not settings.gpu_resource:
         raise ValueError("GPU stages require a configured Kubernetes resource name")
 
@@ -101,30 +108,24 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
             "claimName": settings.artifacts_claim,
         }}],
     }
-    if settings.elastic_pool:
-        if not settings.nfs_server or not settings.nfs_path.startswith("/"):
-            raise ValueError("The CPU pool requires a shared artifact directory")
-        labels[POOL_LABEL] = settings.elastic_pool
+    if cpu_only:
         # Reserve capacity for the actual stage, including the interpreter and data loaders.
         cpu, memory = ("800m", "1792Mi") if needs_trainer else ("400m", "1024Mi")
         container["resources"] = {"requests": {"cpu": cpu, "memory": memory},
                                   "limits": {"cpu": "1", "memory": memory}}
         container["env"].append({"name": "TRAIN_DEVICE", "value": "cpu"})
-        pod.update(nodeSelector={POOL_LABEL: settings.elastic_pool},
-                   schedulingGates=[{"name": POOL_GATE}],
-                   tolerations=[{"key": POOL_LABEL, "operator": "Equal", "value": settings.elastic_pool,
-                                 "effect": "NoSchedule"}],
-                   volumes=[{"name": "artifacts", "nfs": {"server": settings.nfs_server,
-                                                         "path": settings.nfs_path}}])
+        if settings.nfs_server:
+            pod["volumes"] = [{"name": "artifacts", "nfs": {"server": settings.nfs_server,
+                                                            "path": settings.nfs_path}}]
         if settings.code_map:
             pod["volumes"].append({"name": "release-code", "configMap": {"name": settings.code_map}})
             container["volumeMounts"].append({"name": "release-code", "mountPath": "/app/traincloud",
                                               "readOnly": True})
     if gpu and settings.runtime_class:
         pod["runtimeClassName"] = settings.runtime_class
-    if gpu and settings.node_selector:
+    if (cpu_only or gpu) and settings.node_selector:
         pod["nodeSelector"] = dict(settings.node_selector)
-    if gpu and settings.tolerations:
+    if (cpu_only or gpu) and settings.tolerations:
         pod["tolerations"] = [dict(toleration) for toleration in settings.tolerations]
     if settings.image_pull_secrets:
         pod["imagePullSecrets"] = [{"name": name} for name in settings.image_pull_secrets]

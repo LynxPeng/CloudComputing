@@ -24,7 +24,7 @@ kubectl -n traincloud get pods
 
 ## 部署范围
 
-北京继续使用预装 CPU 镜像。接收程序将应用 Python 包和 SQL 放入按 Git SHA 命名的不可变 ConfigMap，网页放入主节点 /opt/traincloud/releases 下的对应版本目录。它依次更新 API、伸缩服务、控制器和网页的 Pod 模板。新任务挂载控制器对应版本，已启动任务保留原版本。单副本网页切换时可能短暂不可用。
+北京使用[固定 CPU 节点](../overlays/cpu-demo/README.md)。接收程序将应用 Python 包和 SQL 放入按 Git SHA 命名的不可变 ConfigMap，网页放入主节点 /opt/traincloud/releases 下的对应版本目录。它依次更新 API、控制器和网页的 Pod 模板。新任务挂载控制器对应版本，已启动任务保留原版本。单副本网页切换时可能短暂不可用。
 
 发布完成后检查 API 和数据库连通性、HTTPS 首页及 JS 文件内容。更新或检查报错会尝试恢复上个 Pod 模板。历史代码与静态文件留存供回滚使用，清理前须排除所有 Deployment、Job 及回滚版本仍引用的资源。数据库内容和迁移不会随应用回退，数据库变更应向后兼容并先备份。手动回退可将修复或 git revert 提交推送至 main，重新走完整流程。旧运行无法覆盖已更新的 main。
 
@@ -32,5 +32,5 @@ kubectl -n traincloud get pods
 
 - GitHub 的 beijing 环境只允许 main 分支。密钥 BEIJING_DEPLOY_KEY 只用于 tc-release 账号，环境变量 BEIJING_HOST、BEIJING_KNOWN_HOSTS 记录公网地址和经 Workbench 核实的 SSH 主机公钥。更换主节点时重核主机身份并更新两项变量。
 - 主机由 root 持有 /usr/local/sbin/traincloud-receive（本目录 receive.py 的安装副本）、/opt/traincloud/releases 及发布账号的 authorized_keys。专用公钥限于 restrict 和固定命令，sudo 仅允许 /usr/bin/python3 -I /usr/local/sbin/traincloud-receive。SSH 只从标准输入传输 ZIP，接收端校验结构和运行时清单。不要给该账号通用 sudo 或交互密钥。
-- 依赖文件发生变化会阻止应用发布。先交由管理员构建和验证新的 CPU 基础镜像、离线工作镜像与 SDK，更新集群及缓存哈希后，用已验证源码的 sha256sum requirements*.txt 刷新 /opt/traincloud/releases/RUNTIME，再重跑最新 main 工作流。
-- K3s 清单、云网络、权限、基础镜像和接收程序本身由管理员单独更新。重新应用 deploy/elastic 后应重跑 main 工作流以恢复版本挂载。应用发布保留现有 Secret、数据库卷、产物卷及计算池记录。
+- 依赖文件发生变化会阻止应用发布。管理员验证控制面和工作镜像后，用已验证源码的 sha256sum requirements*.txt 刷新 /opt/traincloud/releases/RUNTIME，再重跑最新 main 工作流。
+- K3s 清单、云网络、权限、基础镜像和接收程序本身由管理员单独更新。首次迁移到固定节点时同步安装本目录的 receive.py 并刷新 RUNTIME。重新应用 deploy/overlays/cpu-demo 后应重跑 main 工作流以恢复版本挂载。应用发布保留现有 Secret、数据库卷和产物卷。

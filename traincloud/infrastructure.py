@@ -177,18 +177,6 @@ def cluster_snapshot():
                     except (ApiException, HTTPError, OSError, KeyError, ValueError):
                         results.append(('hardware', {'status':'unavailable', 'items':[]}))
                 _cache = normalize(dict(results))
-                if os.getenv("ELASTIC_POOL"):
-                    namespace = os.getenv("POD_NAMESPACE", "traincloud")
-                    try:
-                        record = api.call_api(f"/api/v1/namespaces/{namespace}/configmaps/traincloud-pool-status",
-                            "GET", response_type="object", auth_settings=["BearerToken"],
-                            _return_http_data_only=True, _request_timeout=(3, 5))
-                        snapshot = json.loads(record["data"]["status"])
-                        updated = datetime.fromisoformat(snapshot["updated"].replace("Z", "+00:00"))
-                        snapshot["stale"] = (datetime.now(timezone.utc) - updated).total_seconds() > 60
-                        _cache["pool"] = snapshot
-                    except (ApiException, HTTPError, OSError, KeyError, ValueError, TypeError):
-                        _cache["pool"] = {"stale": True}
         except ConfigException:
             _cache = normalize({key: {'status':'unavailable','items':[]} for key in PATHS})
         _cache_time = time.monotonic()

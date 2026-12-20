@@ -1,4 +1,3 @@
-import { ElasticPool, type PoolSnapshot } from './ElasticPool';
 import React, { useMemo, useState } from 'react';
 import { formatBytes, formatDateTime, formatNumber } from '../types';
 import { usePolling } from './WorkspaceHome';
@@ -6,14 +5,14 @@ import { usePolling } from './WorkspaceHome';
 type Identity = {name: string; namespace?: string; created_at?: string};
 type Node = Identity & {cpu_model:string|null;devices:{name:string;uuid:string;memory_total:number;memory_used:number;utilization:number|null;temperature:number|null}[];ready: boolean; unschedulable: boolean; cpu_capacity: number; cpu_used: number | null; memory_capacity: number; memory_used: number | null; gpu: Record<string,{allocatable:number;requested:number}>; gpu_model: string | null; pod_count:number;pod_capacity:number;version:string;os:string;kernel:string;runtime:string;architecture:string;environment:string;addresses:{type:string;address:string}[];metrics_at:string|null};
 type Pod = Identity & {node:string;phase:string;reason:string|null;ready:number;containers:number;restarts:number;cpu_used:number|null;memory_used:number|null};
-type Snapshot = {pool?:PoolSnapshot;status:string;updated_at:string;sources:Record<string,string>;nodes:Node[];pods:Pod[];
+type Snapshot = {status:string;updated_at:string;sources:Record<string,string>;nodes:Node[];pods:Pod[];
   workloads:(Identity & {kind:string;ready:number;desired:number})[];
   network:(Identity & {kind:string;type:string;addresses:string[];cluster_ip:string;hosts:string[];ports:{port:number;protocol:string;node_port:number|null}[]})[];
   volumes:(Identity & {phase:string;capacity:string;storage_class:string;access_modes:string[]})[];
   virtual_machines:(Identity & {status:string;node:string;vcpus:number;memory:string})[];
   events:(Identity & {reason:string;message:string;object:string;time:string})[];
 };
-const sections = [{key:'overview',label:'集群概览'},{key:'pool',label:'弹性计算池'},{key:'nodes',label:'节点与硬件'},{key:'workloads',label:'工作负载'},{key:'network',label:'网关与服务'},{key:'storage',label:'存储'},{key:'vms',label:'虚拟机'},{key:'events',label:'事件'}] as const;
+const sections = [{key:'overview',label:'集群概览'},{key:'nodes',label:'节点与硬件'},{key:'workloads',label:'工作负载'},{key:'network',label:'网关与服务'},{key:'storage',label:'存储'},{key:'vms',label:'虚拟机'},{key:'events',label:'事件'}] as const;
 const sourceLabel: Record<string,string> = {not_installed:'未接入',forbidden:'无读取权限',unavailable:'采集不可用',truncated:'部分数据',stale:'数据已过期'};
 function Source({status, name}: {status?: string;name: string}) {return status && status !== 'ok' ? <span className="pill pill-warn">{name} · {sourceLabel[status] || status}</span> : null;}
 function Meter({label,used,total,bytes=false,unit="核"}: {label:string;used:number|null;total:number;bytes?:boolean;unit?:string}) {
@@ -64,8 +63,7 @@ export function InfrastructureConsole({onUnauthorized}: {onUnauthorized:()=>void
         </section>
       </>}
       {section==='overview' && <div className="overview-columns"><section className="panel"><div className="panel-head-row"><h2>平台服务</h2><button className="btn-link" onClick={()=>setSection('workloads')}>全部负载</button></div><div className="service-list">{data.workloads.filter(w=>w.namespace==='traincloud').map(w=><div key={w.kind+w.name}><strong>{w.name}</strong><span className={`pill pill-${w.ready>=w.desired?'success':'warn'}`}>{w.ready} / {w.desired}</span></div>)}</div></section><section className="panel"><div className="panel-head-row"><h2>最近异常事件</h2><button className="btn-link" onClick={()=>setSection('events')}>全部事件</button></div><div className="event-list">{data.events.slice(0,3).map((e,i)=><div key={i}><strong>{e.reason}</strong><span>{e.object}</span><small>{formatDateTime(e.time)}</small></div>)}{!data.events.length&&<span className="muted">{data.sources.events==='ok'?'暂无异常事件':'事件数据不可用'}</span>}</div></section></div>}
-      {section==='pool' && <ElasticPool pool={data.pool}/>}
-      {!['overview','nodes','pool'].includes(section) && <div className="inventory-tools"><input aria-label="搜索资源" type="search" placeholder="搜索资源名称" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="命名空间" value={namespace} onChange={e=>setNamespace(e.target.value)}><option value="">全部命名空间</option>{namespaces.map(n=><option key={n}>{n}</option>)}</select></div>}
+      {!['overview','nodes'].includes(section) && <div className="inventory-tools"><input aria-label="搜索资源" type="search" placeholder="搜索资源名称" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="命名空间" value={namespace} onChange={e=>setNamespace(e.target.value)}><option value="">全部命名空间</option>{namespaces.map(n=><option key={n}>{n}</option>)}</select></div>}
       {section==='workloads' && <>
         <section className="panel"><div className="panel-head-row"><h2>工作负载</h2><Source status={data.sources.deployments} name="Deployment"/><Source status={data.sources.statefulsets} name="StatefulSet"/><Source status={data.sources.daemonsets} name="DaemonSet"/></div><div className="table-wrap"><table className="data-table"><thead><tr><th>名称</th><th>命名空间</th><th>类型</th><th>就绪副本</th></tr></thead><tbody>{data.workloads.filter(match).map(w=><tr key={`${w.namespace}/${w.kind}/${w.name}`}><td>{w.name}</td><td>{w.namespace}</td><td>{w.kind}</td><td><span className={`pill pill-${w.ready>=w.desired?'success':'warn'}`}>{w.ready} / {w.desired}</span></td></tr>)}</tbody></table></div></section>
         <section className="panel"><div className="panel-head-row"><h2>Pod</h2><Source status={data.sources.pod_metrics} name="Pod 指标"/><Source status={data.sources.pods} name="Pod"/></div><div className="table-wrap inventory-table"><table className="data-table"><thead><tr><th>名称</th><th>命名空间 / 节点</th><th>状态</th><th>CPU 核</th><th>内存</th><th>重启</th></tr></thead><tbody>{data.pods.filter(match).sort((a,b)=>Number(b.phase==='Running')-Number(a.phase==='Running')).map(p=><tr key={`${p.namespace}/${p.name}`}><td>{p.name}</td><td>{p.namespace}<small className="table-secondary">{p.node || '待调度'}</small></td><td><span className={`pill pill-${p.phase==='Running'?'success':p.phase==='Failed'?'danger':'neutral'}`}>{p.reason || p.phase}</span></td><td>{p.cpu_used===null?'—':formatNumber(p.cpu_used,3)}</td><td>{p.memory_used===null?'—':formatBytes(p.memory_used)}</td><td>{p.restarts}</td></tr>)}</tbody></table></div></section>

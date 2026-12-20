@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from traincloud.artifacts import run_directory, write_json
 from traincloud import catalog
 from traincloud.database import Database
-from traincloud.jobs import CPU_STAGES, GPU_STAGES, POOL_GATE, REJECTED, JobSettings, training_job
+from traincloud.jobs import CPU_STAGES, GPU_STAGES, JobSettings, training_job
 
 
 log = logging.getLogger(__name__)
@@ -142,15 +142,6 @@ class Controller:
                 pods = self.core.list_namespaced_pod(
                     namespace, label_selector=f"job-name={name}", _request_timeout=10,
                 ).items
-                if self.settings.elastic_pool:
-                    for pod in pods:
-                        reason = (pod.metadata.annotations or {}).get(REJECTED)
-                        if reason and any(g.name == POOL_GATE for g in pod.spec.scheduling_gates or []):
-                            self.batch.delete_namespaced_job(name, namespace, body=client.V1DeleteOptions(
-                                preconditions=client.V1Preconditions(uid=uid), propagation_policy="Foreground",
-                            ), _request_timeout=10)
-                            self.update(connection, run_id, "failed", uid, reason)
-                            return
                 active = next((pod for pod in pods if pod.status.phase == "Running"), None)
                 waiting_reason = next((condition.message for pod in pods for condition in pod.status.conditions or []
                                        if condition.type == "PodScheduled" and condition.status == "False"), None)
@@ -199,16 +190,14 @@ def reconcile_until_stopped(controller):
             time.sleep(2)
 
 
-def main():
-    logging.basicConfig(level=logging.INFO)
-    config.load_incluster_config()
-    database = Database(os.environ["DATABASE_URL"])
-    database.initialize()
-    settings = JobSettings(
+def job_settings():
+    device = os.getenv("TRAIN_DEVICE", "cuda")
+    placement = "CPU" if device == "cpu" else "GPU"
+    return JobSettings(
         namespace=os.environ["POD_NAMESPACE"],
         worker_image=os.environ["WORKER_IMAGE"],
         training_image=os.getenv("TRAINING_IMAGE"),
-        elastic_pool=os.getenv("ELASTIC_POOL", ""),
+        train_device=device,
         code_map=os.getenv("TRAINCLOUD_CODE_MAP", ""),
         nfs_server=os.getenv("ARTIFACT_NFS_SERVER", ""),
         nfs_path=os.getenv("ARTIFACT_NFS_PATH", ""),
@@ -222,10 +211,18 @@ def main():
         artifacts_claim=os.environ["ARTIFACTS_CLAIM"],
         gpu_resource=os.getenv("GPU_RESOURCE", "nvidia.com/gpu"),
         runtime_class=os.getenv("RUNTIME_CLASS"),
-        node_selector=json.loads(os.getenv("GPU_NODE_SELECTOR", "{}")),
-        tolerations=tuple(json.loads(os.getenv("GPU_TOLERATIONS", "[]"))),
+        node_selector=json.loads(os.getenv(f"{placement}_NODE_SELECTOR", "{}")),
+        tolerations=tuple(json.loads(os.getenv(f"{placement}_TOLERATIONS", "[]"))),
         image_pull_secrets=tuple(filter(None, os.getenv("WORKER_IMAGE_PULL_SECRETS", "").split(","))),
     )
+
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    settings = job_settings()
+    config.load_incluster_config()
+    database = Database(os.environ["DATABASE_URL"])
+    database.initialize()
     enabled_stages = os.getenv("ENABLED_STAGES", "prepare-data").split(",")
     if not set(enabled_stages) <= CPU_STAGES | GPU_STAGES:
         raise ValueError("ENABLED_STAGES contains an unknown stage")

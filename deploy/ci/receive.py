@@ -1,6 +1,5 @@
 """Fixed SSH receiver for the Beijing K3s installation. Runs from a root-owned copy."""
 import copy
-import fcntl
 import io
 import json
 import os
@@ -13,7 +12,7 @@ import zipfile
 
 ROOT = Path("/opt/traincloud/releases")
 LIMIT = 8 * 1024 * 1024
-SERVICES = ("api", "scaler", "controller", "web")
+SERVICES = ("api", "controller", "web")
 
 
 def unpack(data, runtime):
@@ -39,7 +38,7 @@ def unpack(data, runtime):
         raise ValueError("Runtime requirements changed. Update offline images and runtime manifest first.")
     code = {path.split("/")[1]: raw.decode() for path, raw in files.items() if path.startswith("traincloud/")}
     web = {path.removeprefix("web/dist/"): raw for path, raw in files.items() if path.startswith("web/")}
-    required = {"__init__.py", "api.py", "jobs.py", "schema.sql", "controller.py", "pool_service.py", "worker.py"}
+    required = {"__init__.py", "api.py", "jobs.py", "schema.sql", "controller.py", "worker.py"}
     if not required <= code.keys() or "index.html" not in web or not any(k.endswith(".js") for k in web):
         raise ValueError("Incomplete package")
     if sum(len(s.encode()) for s in code.values()) > 900_000:
@@ -86,8 +85,6 @@ def template(previous, service, sha, name):
     else:
         volume = {"configMap": {"name": name}}
         path = "/app/traincloud"
-    if service == "scaler":
-        container["workingDir"] = "/app"
     if service == "controller":
         env = container.setdefault("env", [])
         env[:] = [item for item in env if item["name"] != "TRAINCLOUD_CODE_MAP"]
@@ -153,6 +150,8 @@ def deploy(sha, code, web):
 
 
 def main():
+    import fcntl
+
     os.umask(0o022)
     with (ROOT / "deploy.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

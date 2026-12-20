@@ -3,15 +3,19 @@ kind: Kustomization
 namespace: traincloud
 resources:
   - ../../base
-replicas:
-  - name: traincloud-controller
-    count: 0
 images:
   - name: traincloud/control-plane
-    newTag: cpu-demo-v1
+    newTag: static-cpu-v1
   - name: traincloud/web
-    newTag: cpu-demo-v1
+    newTag: static-cpu-v1
 patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          kubernetes.io/hostname: traincloud-master
   - patch: |-
       apiVersion: v1
       kind: ConfigMap
@@ -20,6 +24,15 @@ patches:
       data:
         ALLOW_PYTHON_REWARDS: "false"
         AUTH_COOKIE_SECURE: "true"
+        TRAIN_DEVICE: cpu
+        CPU_NODE_SELECTOR: '{"traincloud.io/worker":"cpu"}'
+        CPU_TOLERATIONS: '[{"key":"traincloud.io/worker","operator":"Equal","value":"cpu","effect":"NoSchedule"}]'
+        GPU_RESOURCE: ""
+        WORKER_IMAGE: traincloud/training-worker:static-cpu-v1
+        TRAINING_IMAGE: traincloud/training-worker:static-cpu-v1
+        MAX_MODEL_PARAMETERS: "15000000"
+        MAX_TRAIN_BATCH_SIZE: "4"
+        MAX_SEQUENCE_LENGTH: "256"
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
