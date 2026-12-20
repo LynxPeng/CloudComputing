@@ -1,0 +1,93 @@
+# TrainCloud 的 Apifox 使用与同步指南
+
+团队在 Apifox 的 **CloudComputing** 项目（ID `9165743`）查接口、调试请求和阅读说明。项目采用 [Git 托管的 OpenAPI 文件模式](https://docs.apifox.com/9330582m0)，仅跟踪 [GitHub 的 main 分支](https://github.com/LynxPeng/CloudComputing/tree/main)，该分支也是 Apifox 的默认分支。阅读公开仓库无需登录，进入 Apifox 团队项目需要对应的项目权限。
+
+## 第一次联调
+
+1. 打开 CloudComputing，在左上角分支选择器选 **main**。进入「接口管理」，在「文档」阅读使用说明，在「TrainCloud」按业务目录选择接口。需要查看规范原文时打开左侧「Specs」。
+2. 在右上角选择下表中已配置的环境。接口路径自带 `/api`，前置 URL 无需追加路径。选择本地环境前先启动对应服务和端口转发。默认的 Mock 环境适合查看模拟结果，验证登录和权限要用真实服务。
+3. 在所选环境中创建 `username`、`password`，只填写个人本地值。使用 TrainCloud 的测试账号。Apifox 登录凭据仅供访问 Apifox 项目。
+
+| 环境 | 前置 URL | 使用条件 |
+| --- | --- | --- |
+| WSL 本地部署 | `http://127.0.0.1:18088` | 已运行 [本机启动脚本](../deploy/local/start-project.ps1)，18089 是工作台页面端口 |
+| 手动转发 API | `http://127.0.0.1:8000` | 在本地集群运行 `kubectl -n traincloud port-forward svc/traincloud-api 8000:8000` 并保持终端打开 |
+| 北京演示 | `https://101.200.144.116` | 使用 [运维交接中的当前 HTTPS 入口](beijing-operations.md#访问与证书)，先做只读检查 |
+
+在「TrainCloud → 登录与会话」打开 `Login`，发送 `POST /api/auth/login`。选择 JSON 请求体，检查请求头 `X-TrainCloud-Request: 1`。登录、退出和其余写请求都需要这个头。
+
+```json
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+```
+
+登录返回 200 后，在 [Cookie 管理器](https://docs.apifox.com/create-and-send-cookie) 确认同一主机下有 `traincloud_session`。保持相同环境，依次发送以下请求。不要把实际密码、Cookie、令牌或带凭据的截图保存为共享示例。
+
+| 请求 | 预期结果 |
+| --- | --- |
+| `GET /api/auth/me` | 200，返回当前账号的 `id`、`username` 和 `role` |
+| `GET /api/overview` | 200，返回工作台汇总 |
+| `GET /api/tasks` | 200，返回有权查看的任务，空列表也有效 |
+| `POST /api/auth/logout` | 204，随后再次请求 `/api/auth/me` 应返回 401 |
+
+遇到 401 时，检查是否混用了 `localhost` 和 `127.0.0.1`、是否将 Secure Cookie 发往 HTTP，以及实际发出的 Cookie 中有无未解析的 `{{apiKey}}`。若鉴权模板重复注入 Cookie，在当前调试请求中关闭该项，保留 Cookie 管理器自动发送的会话。遇到 403 时，先读 `detail`，区分缺少请求头与账号权限不足。北京 Web 网关仅转发 `/api/`，检查 FastAPI 的 `/docs`、`/openapi.json` 或 `/healthz` 请直连 API 服务。
+
+## 修改接口和说明
+
+| 改动 | 同步维护的文件 |
+| --- | --- |
+| 路径、请求参数、响应、鉴权或上传格式 | [后端路由](../traincloud/api.py)及其引入的路由模块、[OpenAPI 规范](../reference/TrainCloud.openapi.json)、相关测试和前端调用 |
+| 页面如何组合接口、错误如何处理 | [前后端交接](frontend-backend-handoff.md) |
+| Hub 资产导入、训练参数、曲线查询 | [训练配置](huggingface-training-api.md)和[训练监测](training-metrics-api.md) |
+
+1. 在开发分支修改实现和规范。用本地 FastAPI 的 `/openapi.json` 比对变更，保留仓库规范中的中文业务分组、Cookie 鉴权、写请求头及二进制上传下载格式。部分响应的 Schema 仍为空，补充字段时对照实现与真实响应。
+2. 运行相关测试，检查 `git diff -- reference/TrainCloud.openapi.json docs/`。将实现、规范和说明一起提交评审。当前 CI 不会重新生成规范，直接覆盖为 FastAPI 原始输出会丢失上述补充信息。
+3. 合入 `main` 后，Git Webhook 通知 Apifox 拉取规范和文档。无须再执行 `apifox import` 或为每个开发分支建立跟踪。GitHub Actions 同时执行[测试与北京发布](../deploy/ci/README.md)，两条流程独立。只改文档也会触发发布。
+4. 在「项目设置 → Git & Branches」核对仓库、Webhook 状态和 `main` 的提交。点该行「… → 查看日志」，分别检查 OpenAPI 和 Markdown。再打开变更的接口及文档核对实际内容。若提交落后，在确认远端已有目标文件后选择「重新同步」。
+
+## 用 CLI 核对同步
+
+需要批量核对时，按 [官方安装指南](https://docs.apifox.com/install-and-run-cli) 安装 CLI。在 PowerShell 中执行以下命令。已安装并登录的成员可以从 `apifox whoami` 开始。
+
+```powershell
+npm install -g apifox-cli
+apifox login
+apifox whoami
+apifox project list
+```
+
+在仓库根目录运行。以下命令从 [项目配置](../.apifox/settings.json) 读取 ID，核对唯一的活动分支同时是 Apifox 主分支和 Git 的 `main`，再按分支名查询资源。切勿将访问令牌写进项目配置。
+
+```powershell
+$project = (Get-Content .apifox/settings.json -Raw | ConvertFrom-Json).projectId
+$branches = apifox branch list --project $project --type all | ConvertFrom-Json
+$active = @($branches.data | Where-Object { !$_.isArchived })
+if (!$branches.success -or $active.Count -ne 1 -or !$active[0].isMain -or
+    $active[0].name -ne 'main' -or $active[0].gitSyncState.gitBranchName -ne 'main' -or
+    $active[0].gitSyncState.remoteDeletedAt) { throw '请检查 Git & Branches 中的 main 跟踪设置' }
+$branch = 'main'
+$active[0].gitSyncState | Select-Object gitBranchName, syncStatus, lastSyncedCommitSha
+git ls-remote origin refs/heads/main
+apifox endpoint list --project $project --branch $branch --path-contains /api/auth
+apifox schema list --project $project --branch $branch
+apifox doc list --project $project --branch $branch
+```
+
+对照 `lastSyncedCommitSha` 和远端 SHA。若日志与目录数量不符，用上一步返回的文档 ID 读正文，再与**相同提交**的文件比对。下面以交接文档为例，在仓库根目录继续运行。
+
+```powershell
+$docs = apifox doc list --project $project --branch $branch | ConvertFrom-Json
+$doc = $docs.data | Where-Object name -eq 'TrainCloud 前后端交接文档'
+if (@($doc).Count -ne 1) { throw '请先核对文档名称和 ID' }
+$item = apifox doc get $doc.id --project $project --branch $branch | ConvertFrom-Json
+if (!$item.success) { throw '读取文档失败' }
+$sha = $active[0].gitSyncState.lastSyncedCommitSha
+git fetch origin main
+$source = git show "${sha}:docs/frontend-backend-handoff.md"
+if ($LASTEXITCODE -ne 0) { throw '本地无法读取该提交的文件' }
+($source -join "`n").Trim() -ceq ($item.data.content -replace "`r`n", "`n").Trim()
+```
+
+最后一行输出 `True` 表示忽略换行格式和首尾空白后正文一致。若为 `False`，先核对分支 ID、同步提交和文档路径，再决定是否重新同步。应用是否已上线另查 [GitHub Actions](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml)。

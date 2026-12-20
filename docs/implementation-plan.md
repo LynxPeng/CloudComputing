@@ -6,6 +6,7 @@
 - 本地参考部署为 WSL2 + K3s。平台使用标准 Kubernetes API，交付同时覆盖独立 Linux 或云主机 Kubernetes 集群的部署路径。
 - 规划简报：[WSL 大模型训练云服务 Demo 实现方案](https://chatgpt.com/space/page_fc3b35bbe5208191abc03988731b7257)
 - 项目约定：[AGENTS.md](../AGENTS.md)。本文件保存详细方案，AGENTS.md 保存持续生效的关键要求；后续变更同步维护。
+- 接口协作采用 [Apifox 的 Git 同步流程](apifox.md)。后端实现与 [OpenAPI 规范](../reference/TrainCloud.openapi.json) 一起评审，Apifox 读取 `main` 上的规范和 Markdown，供团队查阅、调试和测试。
 
 本项目建设一个在本地 WSL2 上运行的大模型训练云平台。平台用户自行指定模型、数据、训练参数和 GRPO 奖励；平台负责校验、流程编排、Kubernetes 作业调度、执行监控、恢复及产物管理。首版以微型模型验证全部七个训练步骤，并支持两个独立 GPU 训练任务同时推进。
 

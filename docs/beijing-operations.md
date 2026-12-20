@@ -91,7 +91,8 @@ NFS 导出配置位于 `/etc/exports.d/traincloud.exports`，仅允许 `172.29.4
 
 ### 代码和线上版本
 
-- Windows 工作区为 `D:\Projects\CloudComputing`，私有仓库 [LynxPeng/CloudComputing](https://github.com/LynxPeng/CloudComputing)。确认线上版本时，核对 API、控制器和网页三个 Deployment 的 `traincloud.io/revision`，应与 [最近一次成功部署到北京的提交](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml?query=branch%3Amain) 一致。只看本地 HEAD 无法确认线上版本。
+- Windows 工作区为 `D:\Projects\CloudComputing`，公开仓库 [LynxPeng/CloudComputing](https://github.com/LynxPeng/CloudComputing)。确认线上版本时，核对 API、控制器和网页三个 Deployment 的 `traincloud.io/revision`，应与 [最近一次成功部署到北京的提交](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml?query=branch%3Amain) 一致。
+- [Apifox](apifox.md) 由 Git Webhook 同步，可能先于应用发布完成。遇到文档与线上响应不一致时，分别检查 Apifox 的同步提交和实际部署版本。文档、示例和 CI 日志均按公开内容处理，凭据只记录存放位置。
 - [GitHub Actions](../.github/workflows/traincloud.yml) 对 `main`、`codex/**` 推送和 PR 执行测试。推送或手动运行 `main` 会在检查通过后更新北京应用。`beijing` 环境通过 `BEIJING_HOST`、`BEIJING_KNOWN_HOSTS` 和密钥 `BEIJING_DEPLOY_KEY` 连接受限账户 `tc-release`。更换主节点要先核验 SSH 主机身份。
 - 主机接收程序 `/usr/local/sbin/traincloud-receive` 对应 [receive.py](../deploy/ci/receive.py)。运行时清单为 `/opt/traincloud/releases/RUNTIME`。后台代码挂载自不可变 ConfigMap `tc-code-<完整 SHA>`，控制器通过 `TRAINCLOUD_CODE_MAP` 传给新 Job。网页挂载 `/opt/traincloud/releases/<完整 SHA>`。发布失败会尝试恢复 Pod 模板，数据库和产物不随之回滚。详见[发布说明](../deploy/ci/README.md)。
 

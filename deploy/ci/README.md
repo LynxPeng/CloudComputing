@@ -2,6 +2,8 @@
 
 ## 日常使用
 
+改动接口时，先按 [Apifox 指南](../../docs/apifox.md) 核对 `reference/TrainCloud.openapi.json` 和相关 Markdown，再提交。Apifox 通过 Git Webhook 跟踪 `main`，与下方应用发布流程独立。工作流没有生成或上传 OpenAPI 的步骤，发布包也不包含规范和文档。即使只改文档，推送到 `main` 仍会触发测试与部署。
+
 在项目根目录运行 PowerShell。先查看改动，新文件按名称加入版本库。脚本检测到未跟踪文件会中止，防止漏发模块或意外上传凭据。
 
 ```powershell

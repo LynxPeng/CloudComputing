@@ -16,7 +16,15 @@
 - `tests/verify_handoff_api.py` 经工作台同源 HTTP 入口验证全部 6 项接口。实验 `498ebbfc-c6c3-41a2-acdd-65b38ed238f2` 运行数据准备、模型准备、6 步 GPU 预训练及重导入模型评估。模型含 24,416 个参数，训练结果记录设备为 RTX 5070；第 3 步检查点成功完整恢复，首个更新为第 4 步。命名模型提升及追加版本成功，下载重导入后的评估产生 23 个评分 Token、困惑度 `289.18995046008416`。本轮未重复双任务并发或七阶段全流程验收。
 - 验收输出位于 `.smoke-results/handoff-deployment-20261205/http-verification.log`，普通用户与管理员登录及权限边界结果位于同目录的 `access-verification.json`。工作台与 API 文档入口分别为 `http://127.0.0.1:18089/` 和 `http://127.0.0.1:18088/docs`。启动脚本为 `deploy/local/start-project.ps1`，重复执行不会重复创建端口转发服务。部署初期曾出现 Pod sandbox 重建及暂时 DNS 不可用，服务恢复后实机测试通过，测试期间重启计数保持不变。
 
-首版源码和部署配置已推送到 GitHub 私有仓库的 `main` 分支。首个提交为 `6787ae4`。[GitHub 提交](https://github.com/LynxPeng/CloudComputing/commit/6787ae4d8a84af881188cf4f10d5c19986a8613a)
+源码与部署配置位于 [GitHub 公开仓库](https://github.com/LynxPeng/CloudComputing)，默认分支为 `main`。[首个提交](https://github.com/LynxPeng/CloudComputing/commit/6787ae4d8a84af881188cf4f10d5c19986a8613a)
+
+## Apifox 接入核验（2026-12-20）
+
+[提交 e3a3ad1](https://github.com/LynxPeng/CloudComputing/commit/e3a3ad1544c4a4c7c21220556034aece9701857b) 将 OpenAPI 文件合入 `main`。新 Apifox 项目 CloudComputing（`9165743`）仅跟踪 `main`（`8992346`），主分支标记正确，GitHub 推送 Webhook 已启用。默认查询和指定 `--branch main` 返回相同的接口 ID。46 个接口的方法和路径、13 个模型名称均与该提交一致。同步日志报告 6 篇 Markdown 导入失败，但按文档 ID 回读的 6 篇正文均与该提交一致。核对步骤见 [Apifox 使用与同步指南](apifox.md)。
+
+已配置 WSL 本地部署、手动转发 API 和北京演示三个环境。北京入口的 `GET /api/auth/me` 在未登录时返回预期的 401。本次核验未启动本地端口转发，也未使用真实账号登录 TrainCloud。
+
+## 首版验收与复测
 
 下文引用的 `.smoke-results/` 为执行机本地证据目录。新工作区可按 [README 的部署和验收步骤](../README.md) 在目标集群重新生成日志、Job 与调度事件记录。
 

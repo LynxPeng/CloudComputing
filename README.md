@@ -8,13 +8,21 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 
 维护现有北京环境请先看[北京演示集群运维交接](docs/beijing-operations.md)，其中列出访问入口、证书续期、节点与存储、线上配置差异和只读检查命令。
 
+## 用 Apifox 查接口和联调
+
+打开 Apifox 的 **CloudComputing** 项目（`9165743`），确认左上角为默认分支 **`main`**。选择「北京演示」或已启动的「WSL 本地部署」环境，填写个人本地变量 `username` 和 `password`，在「接口管理 → TrainCloud → 登录与会话」依次运行 `Login` 和 `Me`。
+
+见 [Apifox 使用与同步指南](docs/apifox.md)，包括环境、Cookie、CLI 和同步排查。没有团队权限时，仍可直接查阅 [OpenAPI 文件](reference/TrainCloud.openapi.json) 和 [前后端交接](docs/frontend-backend-handoff.md)。
+
 ## 提交与部署
 
-运行 `./deploy/ci/publish.ps1 -Message "描述本次改动"` 提交和推送。首次添加的文件请先用 `git add -- 文件名` 指定。推送到 main 会自动测试并部署到北京，其他分支的 PR 仅运行检查。见 [发布与回滚](deploy/ci/README.md) 和 [GitHub Actions](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml)。
+接口变更时，把后端实现、`reference/TrainCloud.openapi.json` 和相关 `docs/*.md` 放在同一次评审中。合入 `main` 后，Apifox 通过 Git Webhook 同步文件，GitHub Actions 独立执行测试和北京发布。仅修改文档也会触发这条发布流程。
+
+运行 `./deploy/ci/publish.ps1 -Message "描述本次改动"` 会提交全部已跟踪改动及已暂存文件，再推送当前分支。新文件先用 `git add -- 文件名` 指定。只想提交部分改动时，单独选择文件或改动块并使用普通 Git 命令。见 [发布与回滚](deploy/ci/README.md) 和 [GitHub Actions](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml)。
 
 ## 获取源码
 
-使用有仓库读取权限的 GitHub 账号，在 Linux 或 WSL 中克隆源码。默认分支为 `main`。[GitHub 私有仓库](https://github.com/LynxPeng/CloudComputing)
+[GitHub 仓库](https://github.com/LynxPeng/CloudComputing) 已公开，默认分支为 `main`。在 Linux 或 WSL 中可直接克隆。
 
 ```bash
 git clone https://github.com/LynxPeng/CloudComputing.git
