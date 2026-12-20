@@ -1,7 +1,8 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Button, Dropdown, Layout, Spin, Typography } from 'antd';
 import { DownOutlined, MenuOutlined, LogoutOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { api, ApiError } from './api';
+import { useNavIndicator } from './motion';
 import { pages, parseMailLink, resolvePage, type AppTab } from './portal';
 import { ProfilePage } from './components/ProfilePage';
 import { LoginPage } from './components/LoginPage';
@@ -26,17 +27,23 @@ const initial = resolvePage(window.location.pathname);
 const { portal } = initial;
 const isAdmin = portal === 'admin';
 const navItems = pages[portal].filter(item => item.tab !== 'profile');
-const sessionEvents = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('traincloud-session');
+const sessionEvents = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`traincloud-session-${portal}`);
 
 export function App() {
   const [mailLink, setMailLink] = useState(() => parseMailLink(window.location.hash, portal));
   const [authState, setAuthState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
   const [account, setAccount] = useState<Account | null>(null);
   const [authNotice, setAuthNotice] = useState('');
-  const [tab, setTab] = useState<AppTab>(initial.tab);
+  const [requestedTab, setTab] = useState<AppTab>(initial.tab);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [launchPreset, setLaunchPreset] = useState<LaunchPreset | null>(null);
+  const nav = useNavIndicator(launchPreset || authState !== 'signed-in' ? null : requestedTab);
+  // Update the navigation immediately. Keep the previous page mounted until the
+  // entire destination (including the lazy task launcher) is ready to render.
+  const destination = useMemo(() => ({ tab: requestedTab, preset: launchPreset }), [requestedTab, launchPreset]);
+  const current = useDeferredValue(destination);
+  const { tab, preset } = current;
   const [focusAsset, setFocusAsset] = useState<{ kind: AssetKind; assetId: string; versionId?: string } | null>(
     null,
   );
@@ -55,9 +62,9 @@ export function App() {
 
   useEffect(() => {
     if (authState !== 'signed-in') return;
-    const pageName = launchPreset ? '发起任务' : pages[portal].find(item => item.tab === tab)?.label;
+    const pageName = preset ? '发起任务' : pages[portal].find(item => item.tab === tab)?.label;
     document.title = pageName + ' · ' + (isAdmin ? 'TrainCloud 管理端' : 'TrainCloud 工作台');
-  }, [authState, tab, launchPreset]);
+  }, [authState, tab, preset]);
 
   useEffect(() => {
     if (mailLink) window.history.replaceState(null, '', initial.path);
@@ -96,7 +103,7 @@ export function App() {
     setFocusTask(null);
   }, []);
 
-  // Both portals share a cookie. Never leave the previous account's data on screen.
+  // Only tabs in the same portal share a session.
   useEffect(() => {
     if (!sessionEvents || authState !== 'signed-in') return;
     const recheck = () => window.location.reload();
@@ -119,9 +126,7 @@ export function App() {
       } catch (cause) {
         if (obsolete) return;
         if (cause instanceof ApiError && cause.status === 401) {
-          resetSession(cause.message === 'Session belongs to another portal'
-            ? '当前会话属于另一个入口，登录后将切换账号。'
-            : '');
+          resetSession();
         } else {
           setAuthState('signed-out');
           setAuthNotice('暂时无法连接服务，请稍后重试。');
@@ -150,6 +155,8 @@ export function App() {
     setFocusAsset(null);
     setFocusTask(null);
   }, []);
+
+  const onUnauthorized = useCallback(() => resetSession('登录会话已失效，请重新登录。'), [resetSession]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -213,21 +220,21 @@ export function App() {
           trigger={['click']}
           menu={{
             items: navItems.map(({ tab: key, label }) => ({ key, label })),
-            selectedKeys: launchPreset ? [] : [tab],
+            selectedKeys: launchPreset ? [] : [requestedTab],
             selectable: true,
             onClick: ({ key }) => navigate(key as AppTab),
           }}
         >
           <Button type="text" className="nav-trigger" aria-label="打开主导航" icon={<MenuOutlined />}>
-            {launchPreset ? '发起任务' : pages[portal].find(item => item.tab === tab)?.label}
+            {launchPreset ? '发起任务' : pages[portal].find(item => item.tab === requestedTab)?.label}
           </Button>
         </Dropdown>
-        <nav className="console-nav" aria-label="主导航">
+        <nav ref={nav} className="console-nav" aria-label="主导航" aria-busy={destination !== current}>
           {navItems.map(({ tab: key, label, path }) => (
             <a
               href={path}
               key={key}
-              aria-current={!launchPreset && key === tab ? 'page' : undefined}
+              aria-current={!launchPreset && key === requestedTab ? 'page' : undefined}
               onClick={event => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                 event.preventDefault();
@@ -235,6 +242,7 @@ export function App() {
               }}
             >
               {label}
+              <span aria-hidden="true" className="nav-indicator" />
             </a>
           ))}
         </nav>
@@ -287,11 +295,11 @@ export function App() {
           </div>
         }
       >
-        {launchPreset ? (
+        {preset ? (
           <main className="admin-shell">
             <TaskLauncher
               isAdmin={isAdmin}
-              preset={launchPreset}
+              preset={preset}
               onClose={() => setLaunchPreset(null)}
               onTaskCreated={(taskId, expId) => openTask(taskId, expId)}
               onPipelineCreated={(created) => {
@@ -299,7 +307,7 @@ export function App() {
                 setFocusTask({ experimentId: created.id });
                 selectTab('tasks');
               }}
-              onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')}
+              onUnauthorized={onUnauthorized}
             />
           </main>
         ) : tab === 'profile' ? (
@@ -311,18 +319,18 @@ export function App() {
             resetSession(message);
           }} />
         ) : isAdmin && tab === 'cluster' ? (
-          <InfrastructureConsole onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')} />
+          <InfrastructureConsole onUnauthorized={onUnauthorized} />
         ) : isAdmin && tab === 'admin' ? (
           <main className="admin-shell">
             <AdminConsole
               currentUser={account}
               onOpenWorkbench={() => navigate('home')}
-              onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')}
+              onUnauthorized={onUnauthorized}
             />
           </main>
         ) : tab === 'home' ? (
           <WorkspaceHome
-            onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')}
+            onUnauthorized={onUnauthorized}
             onLaunch={() => openLauncher({ mode: 'task' })}
             onOpenTask={openTask}
             onOpenAsset={openAsset}
@@ -341,10 +349,11 @@ export function App() {
             initialExperimentId={focusTask?.experimentId}
             onLaunch={openLauncher}
             onOpenAsset={openAsset}
-            onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')}
+            onUnauthorized={onUnauthorized}
           />
         ) : (
           <AssetsView
+            key={tab}
             currentUserId={account.id}
             kind={tab === 'datasets' ? 'dataset' : tab === 'reports' ? 'report' : 'model'}
             initialAssetId={
@@ -360,7 +369,7 @@ export function App() {
             onSelectAssetCrossKind={openAsset}
             onLaunch={openLauncher}
             onOpenTask={(taskId) => openTask(taskId)}
-            onUnauthorized={() => resetSession('登录会话已失效，请重新登录。')}
+            onUnauthorized={onUnauthorized}
           />
         )}
       </Suspense>

@@ -1,0 +1,93 @@
+/* Navigation always reflects the current page, even without motion support. */
+.nav-indicator {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--blue);
+  transform-origin: left;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+[aria-current="page"] > .nav-indicator { visibility: visible; }
+.section-tabs .nav-indicator { height: 2px; }
+.detail-loading { padding: 24px; text-align: center; }
+
+@keyframes page-in {
+  from { opacity: .48; translate: 0 6px; }
+}
+
+@keyframes panel-in {
+  from { opacity: .42; translate: 0 3px; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes bars-in {
+  from { transform: scaleY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-enter: cubic-bezier(.2, 0, 0, 1);
+    --feedback: 140ms ease-out;
+  }
+
+  /* Mount only. Data polling leaves the page and selected detail in place. */
+  .app-shell > :is(.overview-page, .admin-shell, .profile-page, .workspace),
+  .login-surface {
+    animation: page-in 220ms var(--ease-enter);
+  }
+
+  .auth-checking, .detail-loading, .hero-empty-card {
+    animation: fade-in 120ms ease-out 130ms backwards;
+  }
+
+  .login-surface > :is(.ant-form, .auth-instruction, .ant-alert),
+  .profile-page :is(.ant-form-item, .ant-alert),
+  .launcher-page > .composer-page,
+  .infrastructure-page > .section-tabs ~ :is(.panel, .overview-columns),
+  .task-detail,
+  .asset-detail:not(:empty),
+  .mt-info {
+    animation: panel-in 180ms var(--ease-enter);
+  }
+
+  .login-header p, .task-details-tabs .ant-tabs-tabpane-active,
+  .lineage-panel, .provenance-details[open] > :not(summary) {
+    animation: fade-in 160ms ease-out;
+  }
+
+  .console-nav a, .section-tabs button, .segmented button, .recent-assets strong,
+  button.overview-total, .task-entry, .mt-source button {
+    transition: color var(--feedback), background-color var(--feedback);
+  }
+
+  .task-entry > .anticon-right, .overview-total > .anticon-right {
+    transition: translate 160ms var(--ease-enter), color var(--feedback);
+  }
+
+  :is(.task-entry, button.overview-total):is(:focus-visible, :hover) > .anticon-right {
+    translate: 3px;
+    color: var(--accent);
+  }
+
+  .activity-bar {
+    animation: bars-in 320ms var(--ease-enter);
+    transition: transform 260ms var(--ease-enter);
+  }
+
+  .meter-track > span { transition: transform 260ms var(--ease-enter); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}

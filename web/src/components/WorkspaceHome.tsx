@@ -211,7 +211,7 @@ export function WorkspaceHome({
                   <div className="activity-column" key={day.day}>
                     <span>{day.submitted}</span>
                     <div className="activity-track">
-                      <div className="activity-bar" style={{ height: (day.submitted / max) * 100 + '%' }} />
+                      <div className="activity-bar" style={{ transform: `scaleY(${day.submitted / max})` }} />
                     </div>
                     <span>{day.day.slice(5)}</span>
                   </div>

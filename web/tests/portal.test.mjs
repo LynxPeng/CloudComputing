@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pages, parseMailLink, resolvePage } from '../src/portal.ts';
+import { downloadUrl, pages, parseMailLink, resolvePage } from '../src/portal.ts';
+
+test('native downloads select the session of the current workspace', () => {
+  for (const path of ['/tasks/id/export', '/runs/id/export', '/asset-versions/id/download']) {
+    assert.equal(downloadUrl(path, '/admin/tasks'), `/api${path}?portal=admin`);
+    assert.equal(downloadUrl(path, '/tasks'), `/api${path}?portal=user`);
+  }
+});
 
 test('entry URLs have distinct landing pages and match a whole path segment', () => {
   assert.equal(resolvePage('/').tab, 'home');

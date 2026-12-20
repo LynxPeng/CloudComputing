@@ -59,8 +59,8 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response
 
-    def create_user(self, username):
-        response = self.client.post("/api/admin/users", json={"username": username, "email": username + "@example.org", "password": PASSWORD})
+    def create_user(self, username, headers=None):
+        response = self.client.post("/api/admin/users", headers=headers, json={"username": username, "email": username + "@example.org", "password": PASSWORD})
         self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(response.json()["role"], "user")
         return response.json()
@@ -476,7 +476,7 @@ class AuthApiTests(unittest.TestCase):
         finally:
             headers["X-TrainCloud-Request"] = header_value
 
-    def test_portal_login_checks_role_before_replacing_session(self):
+    def test_portal_sessions_are_independent_in_one_cookie_jar(self):
         self.bootstrap()
         admin = {"X-TrainCloud-Portal": "admin"}
         user = {"X-TrainCloud-Portal": "user"}
@@ -490,19 +490,45 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(sign_in("admin", user).status_code, 403)
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
         self.assertEqual(sign_in("admin", admin).status_code, 200)
-        self.create_user("researcher")
+        self.create_user("researcher", admin)
         rejected = sign_in("researcher", admin)
         self.assertEqual(rejected.status_code, 403)
         self.assertNotIn("set-cookie", rejected.headers)
         self.assertEqual(self.client.get("/api/admin/users", headers=admin).status_code, 200)
         self.assertEqual(self.client.get("/api/overview", headers=user).status_code, 401)
         self.assertEqual(sign_in("researcher", user).status_code, 200)
-        self.assertEqual(self.client.get("/api/admin/users", headers=admin).status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/users", headers=admin).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/users", headers=user).status_code, 403)
-        self.assertEqual(self.client.post("/api/auth/logout", headers=admin).status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers=admin).json()["username"], "admin")
         self.assertEqual(self.client.get("/api/auth/me", headers=user).json()["username"], "researcher")
+        self.assertEqual(self.client.post("/api/auth/logout", headers=admin).status_code, 204)
+        self.assertEqual(self.client.get("/api/auth/me", headers=admin).status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers=user).json()["username"], "researcher")
+        self.assertEqual(sign_in("admin", admin).status_code, 200)
+        self.assertEqual(sign_in("admin", user).status_code, 403)
+        self.assertEqual(self.client.get("/api/auth/me", headers=user).status_code, 200)
         self.assertEqual(self.client.post("/api/auth/logout", headers=user).status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me", headers=user).status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/users", headers=admin).status_code, 200)
+
+    def test_portal_selection_for_downloads_and_legacy_clients(self):
+        self.bootstrap()
+        self.login("admin")
+        self.create_user("researcher")
+        user = {"X-TrainCloud-Portal": "user"}
+        admin = {"X-TrainCloud-Portal": "admin"}
+        self.assertEqual(self.client.get("/api/auth/me", headers=admin).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/login", headers=user, json={
+            "email": "researcher@example.org", "password": PASSWORD}).status_code, 200)
+        for path in (f"/api/asset-versions/{uuid4()}/download", f"/api/tasks/{uuid4()}/export",
+                     f"/api/runs/{uuid4()}/export"):
+            self.assertEqual(self.client.get(path + "?portal=admin").status_code, 401)
+            self.assertEqual(self.client.get(path + "?portal=user").status_code, 404)
+            self.assertEqual(self.client.get(path + "?portal=admin", headers=user).status_code, 400)
+        self.assertEqual(self.client.get("/api/auth/me").json()["role"], "admin")
+        self.assertEqual(self.client.post("/api/auth/logout").status_code, 204)
+        self.assertEqual(self.client.get("/api/auth/me", headers=user).json()["role"], "user")
 
     def test_secure_cookie_expiry_and_login_limit(self):
         from traincloud.accounts import LOGIN_WINDOW_LIMIT

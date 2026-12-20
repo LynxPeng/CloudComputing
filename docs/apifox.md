@@ -25,7 +25,9 @@ Specs 的 API Overview 列出本机直连、WSL 和北京演示三个服务器�
 }
 ```
 
-登录返回 200 后，在 [Cookie 管理器](https://docs.apifox.com/create-and-send-cookie) 确认同一主机下有 `traincloud_session`。保持相同环境，依次发送以下请求。不要把实际密码、Cookie、令牌或带凭据的截图保存为共享示例。
+默认不传 `X-TrainCloud-Portal`。登录返回 200 后，在 [Cookie 管理器](https://docs.apifox.com/create-and-send-cookie) 确认同一主机下有 `traincloud_session`。保持相同环境，依次发送以下请求。不要把实际密码、Cookie、令牌或带凭据的截图保存为共享示例。
+
+验证双入口时，分别携带 `X-TrainCloud-Portal: user` 和 `X-TrainCloud-Portal: admin` 登录对应角色，确认 `traincloud_user_session` 和 `traincloud_admin_session` 同时存在。后续请求和退出沿用对应请求头。退出其中一个入口后，用两个入口分别请求 `/api/auth/me`，已退出的一端应返回 401，另一端仍返回 200。
 
 | 请求 | 预期结果 |
 | --- | --- |
@@ -54,6 +56,52 @@ Specs 的 API Overview 列出本机直连、WSL 和北京演示三个服务器�
 2. 运行相关测试，检查 `git diff -- reference/TrainCloud.openapi.json docs/`。将实现、规范和说明一起提交评审。当前 CI 不会重新生成规范，直接覆盖为 FastAPI 原始输出会丢失上述补充信息。
 3. 合入 `main` 后，Git Webhook 通知 Apifox 拉取规范和文档。无须再执行 `apifox import` 或为每个开发分支建立跟踪。GitHub Actions 同时执行[测试与北京发布](../deploy/ci/README.md)，两条流程独立。只改文档也会触发发布。
 4. 在「项目设置 → Git & Branches」核对仓库、Webhook 状态和 `main` 的提交。点该行「… → 查看日志」，分别检查 OpenAPI 和 Markdown。再打开变更的接口及文档核对实际内容。若提交落后，在确认远端已有目标文件后选择「重新同步」。
+
+## 自动回归
+
+在 CloudComputing 的 `main` 分支，打开「接口管理 → 具体接口 → 测试用例」查看单个请求、输入参数和断言。在「自动化测试 → 测试场景」查找“后端 01”至“后端 08”，按业务流程执行。保存用例不会自动启动测试。
+
+**运行前请选「手动转发 API」环境**，地址为 `http://127.0.0.1:8000`。使用测试库和专用用户。场景会创建资产、任务与用户，场景 07 会修改密码。请勿选择北京演示或生产环境。Mock 只返回示例，不能验证数据库写入、权限和状态变化。
+
+| 场景及 ID | 验证内容 | 运行条件 |
+| --- | --- | --- |
+| 01 · 9186891 | 健康检查、未登录访问、注册参数、无效链接 | 无需账号，启用注册服务 |
+| 02 · 9186889 | 登录、工作台、四种训练参数、管理员权限与退出 | 普通用户 |
+| 03 · 9186890 | 数据集上传、版本、实验队列和跨账号隔离 | 普通用户和另一位用户 |
+| 04 · 9186892 | 训练、检查点、指标、重试、取消和报告下载 | 使用仓库脚本准备指定的模型、数据和任务 |
+| 05 · 9186893 | 流水线阶段顺序、Hub 导入与进度 | 测试库，关闭任务调度 |
+| 06 · 9186896 | 管理员开户、重复邮箱、集群和奖励插件 | 测试管理员，允许上传奖励源码 |
+| 07 · 9186897 | 用户名、换绑邮件、改密与会话失效 | 一次性用户和隔离收件箱 |
+| 08 · 9186898 | 模型包校验、跨用户产物及输入权限 | 两位用户和预置任务 |
+
+### 运行完整后端回归
+
+在项目根目录激活项目 Conda 环境，使用 Node.js 24、可创建 schema 的本机 PostgreSQL 测试库。连接串仅设置在本机。以下是 PowerShell 示例。
+
+```powershell
+conda activate ./.conda
+python -m pip install -r requirements-control.txt httpx==0.28.1 pydantic==2.14.3
+npm --prefix tests/functional ci
+$env:TRAINCLOUD_TEST_DATABASE_URL = 'postgresql://postgres@127.0.0.1:5432/traincloud_test'
+python tests/functional/run.py --cloud
+```
+
+`--cloud` 使用已登录 Apifox CLI 的账号读取团队场景。保持本机 8000 端口空闲。脚本会启动本机 API，为每个场景新建独立的数据库 schema、账号和临时文件，按场景传入变量并检查执行报告。测试结束后清理。无需前端、正式邮箱或线上账号。
+
+去掉 `--cloud` 可运行仓库内的 Apifox CLI 集合，适用于无需 Apifox 登录的公开仓库 CI。两种模式都检查后端每个接口操作至少有一次成功响应。云端场景与仓库集合分别维护，修改断言后需分别复测。场景内通过手动同步方式导入的步骤不会随单接口用例自动更新。
+
+### 单独调试
+
+- 普通账号填 `tc_email`、`tc_password`，第二账号填 `tc_other_email`、`tc_other_password`，管理员填 `tc_admin_email`、`tc_admin_password`。新建账号、换绑邮箱和新密码分别用 `tc_create_email`、`tc_change_email`、`tc_new_password`。只填个人本地值，使用客户端 Cookie 管理器。
+- `tc_raw`、`tc_queue`、`tc_first`、`tc_second`、`tc_task`、`tc_resumed`、`tc_pipeline` 和 `tc_imp` 由前序步骤提取。训练场景需要预置的 `tc_dataset`、`tc_model`、`tc_checkpoint`、`tc_report`、`tc_run`、`tc_failed_run` 和 `tc_failed_task`，优先使用脚本运行。
+- 8 个云端场景复用 97 条单接口用例。另 6 条需要一次性数据。TC097 使用 `tc_signup_email` 和新鲜的 `tc_captcha` 注册，TC101 检查冷却期，TC100 在冷却后重发，TC098 使用最新邮件的 `tc_activation` 激活，TC099 使用换绑邮件的 `tc_confirmation` 确认，TC102 选择本地模型包 `tc_model_file`。自动回归通过独立后端请求覆盖这些流程，在隔离测试库调整发信时间来验证冷却和重发。
+- 每个场景检查 HTTP 状态码及相应业务字段。401 检查当前登录账号和会话，403 检查角色及写请求头，429 检查同一用户的登录或重发次数。测试不设置严格的吞吐和延迟指标。
+
+### GitHub Actions
+
+[工作流](../.github/workflows/traincloud.yml) 中的 `apifox` 作业独立运行，PR、`main` 和 `codex/**` 推送均执行[仓库集合](../tests/functional/collection.py)。它还会比对当前 FastAPI 与 OpenAPI 规范，检查请求和断言有没有漏跑。仓库配置 GitHub Actions Secret `APIFOX_ACCESS_TOKEN` 后，`main` 推送或从 `main` 手动运行还会执行团队场景。请使用仅有测试所需权限的 CI 账号。没有密钥时日志会注明跳过云端步骤，PR 不使用该密钥。
+
+测试使用预置训练任务和模型文件验证接口与持久化。另一个 `backend` 作业用 CPU 真实执行[七阶段微型训练](../tests/verify_training_worker.py)，检查恢复权重、GRPO 更新、评估和导出重载。外部邮件投递、Hub 实际下载、Kubernetes 调度、GPU 并发及 MLflow 归档需在对应环境做[集群验收](../README.md#自动回归与集群验收)。
 
 ## 用 CLI 核对同步
 

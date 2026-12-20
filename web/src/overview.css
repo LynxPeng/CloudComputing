@@ -198,6 +198,8 @@ button.overview-total:hover,
   border-bottom: 1px solid var(--border-subtle);
 }
 .activity-bar {
+  height: 100%;
+  transform-origin: bottom;
   width: 48%;
   max-width: 28px;
   background: var(--blue);
@@ -242,16 +244,15 @@ button.overview-total:hover,
   overflow-x: auto;
 }
 .section-tabs button {
+  position: relative;
   background: transparent;
   border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 10px 0 13px;
+  padding: 10px 0 15px;
   white-space: nowrap;
   color: var(--ink-muted);
   cursor: pointer;
 }
 .section-tabs button.active {
-  border-color: var(--blue);
   color: var(--accent);
   font-weight: 600;
 }
@@ -281,6 +282,7 @@ button.overview-total:hover,
   background: var(--bg-subtle);
 }
 .meter-track > span {
+  transform-origin: left;
   display: block;
   height: 100%;
   background: var(--accent);
@@ -597,14 +599,6 @@ button.overview-total:hover,
   }
   .activity-column {
     font-size: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0s !important;
   }
 }
 .hardware-name {

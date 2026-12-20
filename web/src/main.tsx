@@ -6,6 +6,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { App } from './App';
 import './studio.css';
 import './overview.css';
+import './motion.css';
 
 const themeConfig = {
   token: {

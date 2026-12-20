@@ -2199,13 +2199,12 @@ button:not([class*="ant-"]):disabled {
 }
 
 .console-nav a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   text-decoration: none;
   font: inherit;
   flex: none;
-  border-bottom: 3px solid transparent;
-  padding: 3px 0 0;
   color: var(--ink-secondary);
 }
 
@@ -2213,7 +2212,6 @@ button:not([class*="ant-"]):disabled {
 .console-nav a[aria-current] {
   color: var(--accent);
   font-weight: 650;
-  border-color: var(--blue);
 }
 
 .console-bar .console-nav a:focus-visible { outline-offset: -3px; }
@@ -2295,9 +2293,17 @@ html:has(.login-stage) {
   z-index: 1;
   width: min(100%, 448px);
   padding: 44px clamp(24px, 6vw, 48px) 48px;
+  border: 1px solid transparent;
+}
+
+.login-backdrop {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
   background: var(--bg-surface);
-  border-radius: var(--radius-lg);
   border: 1px solid #CFDBE3;
+  transform-origin: top;
 }
 
 .login-surface,
@@ -2645,6 +2651,7 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
 }
 
 .registration-captcha {
+  min-height: 52px;
   margin-bottom: 16px;
   --altcha-max-width: 100%;
   --altcha-border-radius: 0;
@@ -2654,7 +2661,7 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
   --altcha-color-success: var(--teal);
   --altcha-color-error: var(--crimson);
 }
-.auth-instruction { margin: 0 0 20px; color: var(--ink-secondary); overflow-wrap: anywhere; }
+.login-surface .auth-instruction { margin: 0 0 20px; color: var(--ink-secondary); overflow-wrap: anywhere; }
 
 .profile-page {
   width: min(620px, 100% - 32px);

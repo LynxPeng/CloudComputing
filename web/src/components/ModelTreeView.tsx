@@ -17,6 +17,7 @@ import {
   UploadOutlined,
 } from '@ant-design/icons';
 import { api, ApiError } from '../api';
+import { downloadUrl } from '../portal';
 import { type ModelNode, type ModelTreeData, type ModelFamily } from '../modelTree';
 import {
   formatDateTime,
@@ -99,7 +100,7 @@ function Selection({
   const promotion = node.relation === 'promotion';
   return (
     <section className="mt-details" aria-label="选中版本">
-      <div className="mt-info">
+      <div key={node.id} className="mt-info">
         <div className="mt-name">
           <strong>{node.name}</strong>
           <span className="mt-version">v{node.version}</span>
@@ -202,7 +203,7 @@ function Selection({
           </Button>
         )}
         {!isConfig && (
-          <Button icon={<DownloadOutlined />} href={`/api/asset-versions/${node.id}/download`}>
+          <Button icon={<DownloadOutlined />} href={downloadUrl(`/asset-versions/${node.id}/download`)}>
             下载
           </Button>
         )}

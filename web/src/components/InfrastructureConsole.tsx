@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { formatBytes, formatDateTime, formatNumber } from '../types';
 import { usePolling } from './WorkspaceHome';
+import { useNavIndicator } from '../motion';
 
 type Identity = { name: string; namespace?: string; created_at?: string };
 type Node = Identity & {
@@ -119,7 +120,7 @@ function Meter({
           aria-valuemax={100}
           aria-valuenow={level}
         >
-          <span style={{ width: level + '%' }} />
+          <span style={{ transform: `scaleX(${level / 100})` }} />
         </div>
       )}
       <small>
@@ -133,6 +134,7 @@ function Meter({
 export function InfrastructureConsole({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { data, error, loading, refresh } = usePolling<Snapshot>('/admin/cluster', onUnauthorized, 20000);
   const [section, setSection] = useState<(typeof sections)[number]['key']>('overview');
+  const nav = useNavIndicator(section);
   const [namespace, setNamespace] = useState('');
   const [search, setSearch] = useState('');
   const namespaces = useMemo(
@@ -182,7 +184,7 @@ export function InfrastructureConsole({ onUnauthorized }: { onUnauthorized: () =
         </div>
       )}
       {data?.status === 'partial' && <div className="alert alert-warn">部分集群数据暂不可用</div>}
-      <nav className="section-tabs" aria-label="集群视图">
+      <nav ref={nav} className="section-tabs" aria-label="集群视图">
         {sections.map((s) => (
           <button
             key={s.key}
@@ -195,6 +197,7 @@ export function InfrastructureConsole({ onUnauthorized }: { onUnauthorized: () =
             }}
           >
             {s.label}
+            <span aria-hidden="true" className="nav-indicator" />
           </button>
         ))}
       </nav>

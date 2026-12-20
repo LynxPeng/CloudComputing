@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AimOutlined, CompressOutlined, ExpandOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Tooltip } from 'antd';
+import { motionAllowed } from '../motion';
 import {
   adjacentNode,
   ancestorIds,
@@ -78,10 +79,14 @@ export function ModelTreeCanvas({ nodes, rootId, selected, onSelect }: Props) {
     () => visibleTree(layout, { ...scroll, ...size, scale }, selected),
     [layout, scroll, size, scale, selected],
   );
-  const scrollToNode = () => {
+  const scrollToNode = (smooth = false) => {
     const el = viewport.current;
     if (!el || !target) return;
-    el.scrollTo({ left: target.x * scale - el.clientWidth / 2, top: target.y * scale - el.clientHeight / 2 });
+    const left = target.x * scale - el.clientWidth / 2;
+    const top = target.y * scale - el.clientHeight / 2;
+    // Avoid scrolling through a long virtualized history or slowing down drag and zoom.
+    const nearby = Math.abs(el.scrollLeft - left) < el.clientWidth && Math.abs(el.scrollTop - top) < el.clientHeight;
+    el.scrollTo({ left, top, behavior: smooth && nearby && motionAllowed() ? 'smooth' : 'instant' });
   };
 
   useLayoutEffect(() => {
@@ -93,7 +98,11 @@ export function ModelTreeCanvas({ nodes, rootId, selected, onSelect }: Props) {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(scrollToNode, [selected, scale, target?.x, target?.y, size.width, size.height]);
+  const previousSelection = useRef(selected);
+  useEffect(() => {
+    scrollToNode(previousSelection.current !== selected);
+    previousSelection.current = selected;
+  }, [selected, scale, target?.x, target?.y, size.width, size.height]);
   useLayoutEffect(() => {
     if (keyboardFocus.current) {
       viewport.current
@@ -155,7 +164,7 @@ export function ModelTreeCanvas({ nodes, rootId, selected, onSelect }: Props) {
             />
           </Tooltip>
           <Tooltip title="定位选中节点">
-            <Button type="text" aria-label="定位选中节点" icon={<AimOutlined />} onClick={scrollToNode} />
+            <Button type="text" aria-label="定位选中节点" icon={<AimOutlined />} onClick={() => scrollToNode(true)} />
           </Tooltip>
         </div>
       </div>

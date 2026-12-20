@@ -31,6 +31,10 @@ export function parseMailLink(hash: string, portal: Role) {
   }
 }
 
+export function downloadUrl(path: string, pathname = window.location.pathname) {
+  return `/api${path}?portal=${resolvePage(pathname).portal}`;
+}
+
 export function resolvePage(pathname: string) {
   const path = pathname.replace(/\/+$/, '') || '/';
   const portal: Role = path === '/admin' || path.startsWith('/admin/') ? 'admin' : 'user';

@@ -3,6 +3,8 @@
 __pycache__/
 .pytest_cache/
 .env
+web/.env*.local
 web/node_modules/
 web/dist/
 debug.log
+tests/functional/node_modules/

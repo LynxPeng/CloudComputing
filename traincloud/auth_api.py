@@ -17,9 +17,15 @@ from traincloud.accounts import (
 )
 
 
-COOKIE = "traincloud_session"
+Portal = Literal["admin", "user"]
+PortalHeader = Annotated[Portal | None, Header(alias="X-TrainCloud-Portal")]
+# Clients without a portal keep their own API session, independent of both web logins.
+SESSION_COOKIES = {
+    None: "traincloud_session",
+    "user": "traincloud_user_session",
+    "admin": "traincloud_admin_session",
+}
 RESEND_COOKIE = "traincloud_resend"
-PORTAL_HEADER = "X-TrainCloud-Portal"
 # Limit simultaneous verification and SMTP work independently of login.
 REGISTRATION_SLOTS = BoundedSemaphore(4)
 router = APIRouter()
@@ -111,19 +117,25 @@ def require_request_header(request: Request):
         raise HTTPException(403, "Missing TrainCloud request header")
 
 
-def current_account(request: Request) -> Account:
-    account = request.app.state.accounts.session_account(request.cookies.get(COOKIE, ""))
-    if account is None:
+def current_account(request: Request, portal: PortalHeader = None) -> Account:
+    token = request.cookies.get(SESSION_COOKIES[portal], "")
+    account = request.app.state.accounts.session_account(token)
+    if account is None or (portal is not None and portal != account.role):
         raise HTTPException(401, "Sign in required")
-    # A different tab can replace the shared session. The portal only restricts access.
-    if request.headers.get(PORTAL_HEADER, account.role) != account.role:
-        raise HTTPException(401, "Session belongs to another portal")
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         require_request_header(request)
     return account
 
 
+def download_account(request: Request, header: PortalHeader = None, portal: Portal | None = None) -> Account:
+    # Native browser downloads cannot set a custom request header.
+    if header is not None and portal is not None and header != portal:
+        raise HTTPException(400, "Conflicting download portal")
+    return current_account(request, header or portal)
+
+
 SignedIn = Annotated[Account, Depends(current_account)]
+DownloadAccount = Annotated[Account, Depends(download_account)]
 
 
 def admin_account(account: SignedIn) -> Account:
@@ -137,10 +149,11 @@ Admin = Annotated[Account, Depends(admin_account)]
 
 @router.post("/api/auth/login", dependencies=[Depends(require_request_header)])
 def login(credentials: Credentials, request: Request, response: Response,
-          portal: Annotated[Literal["admin", "user"] | None, Header(alias=PORTAL_HEADER)] = None) -> Account:
+          portal: PortalHeader = None) -> Account:
+    cookie = SESSION_COOKIES[portal]
     try:
         session = request.app.state.accounts.login(credentials.email, credentials.password.get_secret_value(),
-                                                   request.cookies.get(COOKIE, ""), portal=portal)
+                                                   request.cookies.get(cookie, ""), portal=portal)
     except PortalMismatch as error:
         raise HTTPException(403, "Account does not match this portal") from error
     except LoginThrottled as error:
@@ -149,7 +162,7 @@ def login(credentials: Credentials, request: Request, response: Response,
     if session is None:
         raise HTTPException(401, "Invalid email or password")
     account, token = session
-    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, path="/", httponly=True,
+    response.set_cookie(cookie, token, max_age=SESSION_SECONDS, path="/api" if portal else "/", httponly=True,
                         secure=os.getenv("AUTH_COOKIE_SECURE", "true") != "false", samesite="strict")
     response.headers["Cache-Control"] = "no-store"
     return account
@@ -162,11 +175,10 @@ def me(account: SignedIn, response: Response) -> Account:
 
 
 @router.post("/api/auth/logout", status_code=204, dependencies=[Depends(require_request_header)])
-def logout(request: Request, response: Response):
-    if PORTAL_HEADER in request.headers and COOKIE in request.cookies:
-        current_account(request)
-    request.app.state.accounts.logout(request.cookies.get(COOKIE, ""))
-    response.delete_cookie(COOKIE, path="/", httponly=True,
+def logout(request: Request, response: Response, portal: PortalHeader = None):
+    cookie = SESSION_COOKIES[portal]
+    request.app.state.accounts.logout(request.cookies.get(cookie, ""))
+    response.delete_cookie(cookie, path="/api" if portal else "/", httponly=True,
                            secure=os.getenv("AUTH_COOKIE_SECURE", "true") != "false", samesite="strict")
     response.headers["Cache-Control"] = "no-store"
 

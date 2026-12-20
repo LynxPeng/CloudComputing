@@ -22,7 +22,9 @@
 
 右上角「个人资料」对应 `/profile` 或 `/admin/profile`。更新用户名后同步账号菜单。更换邮箱时验证当前密码，确认新邮箱或改密后重新登录。接口、邮件服务和历史账号处理见 [账户与登录 API](../README.md#账户与登录-api)。
 
-网页 API 请求携带 `X-TrainCloud-Portal: user` 或 `X-TrainCloud-Portal: admin`。正确凭据用在错误入口时登录返回 403，已有会话保持不变。登录另一账号后，旧入口的请求返回 401，旧标签页重新检查会话。原有脚本和 Apifox 请求可省略该头，服务端仍校验账号权限。
+网页 API 从登录到退出始终携带 `X-TrainCloud-Portal: user` 或 `X-TrainCloud-Portal: admin`。两个入口分别使用 `traincloud_user_session` 和 `traincloud_admin_session`，只在同一入口的标签页间广播会话变化。当前入口没有有效会话时返回 401。正确凭据用在错误入口时登录返回 403，已有会话保持不变。脚本和 Apifox 可始终省略入口，使用独立的 `traincloud_session`。
+
+浏览器直接下载资产和导出模型时，链接携带 `?portal=user` 或 `?portal=admin`。查询参数与请求头冲突时返回 400。服务端始终校验所选会话的角色和资源访问权限。
 
 在 Apifox 的 **CloudComputing → main → 接口管理 → TrainCloud** 中按业务目录查找接口。先用「登录与会话」核对账号和角色，再请求 `GET /api/overview` 和 `GET /api/tasks`。环境选择、请求头和 Cookie 设置见 [Apifox 使用与同步指南](apifox.md)。
 

@@ -14,6 +14,7 @@ import {
   UploadOutlined,
 } from '@ant-design/icons';
 import { api, ApiError, post } from '../api';
+import { downloadUrl } from '../portal';
 import { ModelTreeView, ModelViewSwitch } from './ModelTreeView';
 import {
   asNumber,
@@ -624,7 +625,7 @@ export function AssetsView({
           </aside>
 
           <main className="main-content">
-            <div className="experiment-view">
+            <div key={detail?.id} className="experiment-view asset-detail">
               {error && <Alert type="error" showIcon title={error} />}
 
               {detail ? (
@@ -915,7 +916,7 @@ export function AssetsView({
                                 <Button
                                   size="small"
                                   icon={<DownloadOutlined />}
-                                  href={`/api/asset-versions/${version.id}/download`}
+                                  href={downloadUrl(`/asset-versions/${version.id}/download`)}
                                 >
                                   {version.format === 'report' ? '下载报告' : '下载模型'}
                                 </Button>

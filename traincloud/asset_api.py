@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from traincloud import catalog, model_lineage
-from traincloud.auth_api import SignedIn
+from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
 from traincloud.model_import import MODEL_FILE
 from traincloud.workflow import StageRequest, uses_python_reward
@@ -178,7 +178,7 @@ def promote_version(version_id: UUID, payload: PromoteRequest, request: Request,
 
 
 @router.get("/asset-versions/{version_id}/download")
-def download_version(version_id: UUID, request: Request, account: SignedIn):
+def download_version(version_id: UUID, request: Request, account: DownloadAccount):
     with request.app.state.database.connect() as connection:
         row = catalog.version(connection, version_id, account.owner_scope, internal=True)
     if row is None:

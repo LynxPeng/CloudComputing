@@ -1,0 +1,8 @@
+{
+  "name": "traincloud-functional-tests",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "apifox-cli": "2.2.12"
+  }
+}

@@ -23,6 +23,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import { api, ApiError, post } from '../api';
+import { downloadUrl } from '../portal';
 import { ConfigView } from './ConfigView';
 import { MetricPanel } from './MetricPanel';
 import { ResultView } from './ResultView';
@@ -743,7 +744,7 @@ export function TasksWorkbench({
           )}
 
           {taskDetail ? (
-            <Card>
+            <Card className="task-detail">
               <div className="run-header">
                 <div className="run-title-area">
                   <Space align="center" wrap size={8}>
@@ -795,7 +796,7 @@ export function TasksWorkbench({
                     </>
                   )}
                   {taskDetail.result?.export ? (
-                    <Button type="primary" icon={<DownloadOutlined />} href={`/api/tasks/${taskDetail.id}/export`}>
+                    <Button type="primary" icon={<DownloadOutlined />} href={downloadUrl(`/tasks/${taskDetail.id}/export`)}>
                       下载模型包
                     </Button>
                   ) : null}
@@ -857,6 +858,8 @@ export function TasksWorkbench({
               </details>
               <Tabs className="task-details-tabs" activeKey={activeTab} onChange={(k) => setActiveTab(k as DetailTab)} items={tabItems} />
             </Card>
+          ) : selectedTaskId && !error ? (
+            <div className="detail-loading muted" role="status">正在加载任务…</div>
           ) : error || listError || (sidebarMode === 'experiments' && expDetail) ? null : (
             <Card className="hero-empty-card" style={{ margin: '24px auto' }}>
               <Empty description={sidebarMode === 'tasks' ? '还没有选中任务' : '请选择实验队列'}>

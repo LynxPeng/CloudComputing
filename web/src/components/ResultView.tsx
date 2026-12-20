@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { downloadUrl } from '../portal';
 import {
   asNumber,
   asString,
@@ -420,7 +421,7 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
               <strong>可移植模型交付包已就绪</strong>
               <p className="muted">包含完整权重、分词器配置与评估报告 (.tar.gz)</p>
             </div>
-            <a className="btn-primary" href={`/api/runs/${run.id}/export`}>
+            <a className="btn-primary" href={downloadUrl(`/runs/${run.id}/export`)}>
               下载模型包
             </a>
           </div>

@@ -22,7 +22,7 @@ from traincloud.dashboard_api import router as dashboard_router
 from traincloud.hub_api import router as hub_router
 from traincloud.accounts import AccountStore
 from traincloud.asset_api import authorize_upload_collection, router as asset_router
-from traincloud.auth_api import Admin, SignedIn, router as auth_router
+from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
 from traincloud.artifacts import run_directory
 from traincloud.prepare_data import MAX_UPLOAD_BYTES, PARQUET_MEDIA_TYPE
 from traincloud.model_import import MAX_MODEL_BYTES, unpack_model
@@ -317,7 +317,7 @@ def observations(run_id: UUID, request: Request, account: SignedIn, attempt: int
 
 @app.get("/api/tasks/{run_id}/export")
 @app.get("/api/runs/{run_id}/export")
-def download_model(run_id: UUID, request: Request, account: SignedIn):
+def download_model(run_id: UUID, request: Request, account: DownloadAccount):
     from traincloud.training import artifact_path
 
     run = request.app.state.database.run(run_id, account.owner_scope)

@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Input } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import { api, apiResponse, ApiError, post } from '../api';
+import { useLoginMotion } from '../motion';
 import type { Account, Role } from '../types';
 import { accountError, EmailField, NewPasswordFields, UsernameField } from './AccountFields';
 import { ActivationSent, readPending, savePending } from './ActivationSent';
@@ -48,6 +49,7 @@ export function LoginPage({
   const [pending, setPending] = useState(() => portal === 'user' && !link && !notice ? readPending() : null);
   const [mode, setMode] = useState<Mode>(link?.mode ?? (pending ? 'sent' : 'login'));
   const submitting = useRef(false);
+  const panel = useLoginMotion();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState(notice);
@@ -146,12 +148,13 @@ export function LoginPage({
 
   return (
     <main className="login-stage">
-      <section className="login-surface" aria-labelledby="login-title">
+      <section ref={panel} className="login-surface" aria-labelledby="login-title">
+        <div className="login-backdrop" aria-hidden="true" />
         <header className="login-header">
           <h1 id="login-title">
             <img src="/assets/traincloud.svg" alt="TrainCloud" width="247" height="46" />
           </h1>
-          <p>{title}</p>
+          <p key={mode}>{title}</p>
         </header>
         {mode !== 'register' && (error || info) && <Alert type={error ? 'error' : 'info'} showIcon title={error || info} style={{ marginBottom: 20 }} />}
         {mode === 'activate' ? null : mode === 'sent' ? (
@@ -173,7 +176,7 @@ export function LoginPage({
               <>
                 <UsernameField optional />
                 <NewPasswordFields label="密码" />
-                <Suspense fallback={<p className="auth-instruction">正在加载人机验证…</p>}>
+                <Suspense fallback={<div className="registration-captcha muted">正在加载人机验证…</div>}>
                   <RegistrationCaptcha key={attempt} onToken={setCaptcha} />
                 </Suspense>
                 {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}

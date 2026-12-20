@@ -3,6 +3,8 @@
 .smoke-results
 **/__pycache__
 .env
+web/.env*.local
 web/node_modules
 web/dist
+tests/functional/node_modules
 debug.log

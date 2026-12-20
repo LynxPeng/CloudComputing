@@ -94,6 +94,20 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 本地参考配置允许管理员上传和运行 Python 奖励插件。插件在训练容器内执行，并与训练作业共享所挂载的产物卷。普通用户可选择内置奖励。云集群的示例默认禁用上传 Python 代码。只有在管理员和作业代码可信时，由部署管理员同时为 API 和训练作业启用 `ALLOW_PYTHON_REWARDS`。
 
+### 本地前端连接北京演示服务
+
+在 `web/.env.development.local` 写入下面一行，保存后重启 Vite。该文件不参与 Git 提交和镜像构建。
+
+```dotenv
+TRAINCLOUD_API=https://101.200.144.116
+```
+
+从项目根目录运行 `npm --prefix web run dev`，按终端打印的 `[TrainCloud] /api` 确认目标服务。用终端显示的 `http://localhost:<端口>/` 打开用户入口，管理入口为同一地址下的 `/admin`。**远程模式的注册、上传、训练和删除均会操作北京演示环境。** 本地与线上站点各自登录，邮件验证链接仍打开线上站点。
+
+浏览器只请求同源的 `/api/…`，由 Vite 转发到目标服务并校验证书。目标地址只填站点根地址，无需追加 `/api` 或开放后端跨域。仅在本机运行开发服务器。未登录时访问本地 `/api/auth/me` 应返回 401。
+
+终端中的 `TRAINCLOUD_API` 环境变量优先。移除该变量和本地配置行并重启后，代理恢复为 `http://127.0.0.1:18088`，需要先启动本机 API。连接失败时不会自动切换环境。
+
 ### 迁移到另一套 Linux Kubernetes 集群
 
 1. 将四个 OCI 镜像推送到目标节点可访问的镜像仓库。给各镜像使用固定版本标签或摘要。私有仓库需要为 API、控制器和 Web 的 Pod 配置 `imagePullSecrets`，并通过 `WORKER_IMAGE_PULL_SECRETS` 给动态创建的作业传递拉取凭证。
@@ -109,7 +123,7 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 | `/admin/users` | 管理员 | 账号管理 |
 | `/admin/workspace` | 管理员 | 全平台工作台 |
 
-可直接收藏各页面地址。两个入口共用同源会话，登录另一个账号会替换原会话。账号走错入口时，页面提示使用对应的账号，保留原会话。
+可直接收藏各页面地址。同一个浏览器可同时登录普通用户和管理员。刷新时各自恢复会话，退出只影响当前入口。由旧版共享会话升级后，两个入口首次使用时需分别登录一次。
 
 | 接口 | 数据范围 |
 | --- | --- |
@@ -184,7 +198,7 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 同源客户端由浏览器保存 `HttpOnly` 会话 Cookie。登录及其他写请求须携带 `X-TrainCloud-Request: 1`。新密码须为 9 至 128 个字符，会话有效期为 8 小时。通用部署默认启用 `Secure` Cookie，通过 HTTPS 访问。本地覆盖层允许在 `localhost` 的 HTTP 端口转发中使用会话。
 
-网页通过 `X-TrainCloud-Portal` 请求头声明入口，普通用户为 `user`，管理员为 `admin`。凭据正确但入口不匹配时登录返回 403，不创建会话。使用另一入口的会话发起带该头的请求时返回 401。已有 API 客户端可以省略该头，权限始终取决于服务端会话和账号角色。
+网页登录、业务请求和退出通过 `X-TrainCloud-Portal` 选择会话。`user` 使用 `traincloud_user_session`，`admin` 使用 `traincloud_admin_session`。原生下载链接使用 `?portal=user` 或 `?portal=admin`。脚本也可以始终省略入口，使用独立的 `traincloud_session`。服务端只检查所选会话，缺失或失效返回 401。凭据正确但入口不匹配时登录返回 403，已有会话保持不变。
 
 普通用户的实验、任务、指标、导出和上传产物复用按账号归属校验。管理员可以查看和管理全部实验，包括升级前的历史实验。`/healthz` 继续供集群探针使用。
 
@@ -261,6 +275,10 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 ```
 
 自定义插件可通过 `prompts`、`completions`、`completion_ids`、`trainer_state` 和数据的附加列访问本批次信息。`parameters` 来自阶段配置。每个插件按生成结果的顺序返回等长的有限数值列表。在禁用 Python 上传的部署中，使用 `{"rewards": [{"type": "unique_characters"}]}` 即可尝试内置奖励。
+
+## 自动回归与集群验收
+
+按 [Apifox 自动回归](docs/apifox.md#自动回归) 准备 PostgreSQL 和命令行依赖，在项目 Conda 环境执行 `python tests/functional/run.py`。已登录 Apifox 的成员可用 `python tests/functional/run.py --cloud` 直接执行团队场景。两种模式都启动隔离的后端服务，使用临时账号和收件箱，无需启动前端。
 
 使用项目 Conda 环境运行 `python -m unittest discover -s tests -v` 验证作业配置。测试登录及权限时，在该环境安装 `httpx==0.28.1`，设置 `TRAINCLOUD_TEST_DATABASE_URL` 指向可创建临时 schema 的 PostgreSQL 测试库，再执行同一命令。
 
