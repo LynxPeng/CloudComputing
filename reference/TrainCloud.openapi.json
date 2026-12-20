@@ -3,8 +3,36 @@
   "info": {
     "title": "TrainCloud",
     "version": "0.1.0",
-    "description": "先用邮箱和密码发送 POST /api/auth/login，再用同一主机的 Cookie 调用受保护接口。登录、退出和其他写请求需携带 X-TrainCloud-Request: 1。网页请求还携带可选头 X-TrainCloud-Portal（user 或 admin），限制使用与当前入口匹配的账号。请求头不授予权限，已有会话与入口不匹配时返回 401。本文件根据 FastAPI 生成，部分响应未定义字段结构。"
+    "description": "先用邮箱和密码发送 POST /api/auth/login，再用同一主机的 Cookie 调用受保护接口。登录、退出和其他写请求需携带 X-TrainCloud-Request: 1。网页请求还携带可选头 X-TrainCloud-Portal（user 或 admin），限制使用与当前入口匹配的账号。请求头不授予权限，已有会话与入口不匹配时返回 401。本文件根据 FastAPI 生成，部分响应未定义字段结构。",
+    "contact": {
+      "name": "TrainCloud contributors（请通过 GitHub Issues 反馈）",
+      "url": "https://github.com/LynxPeng/CloudComputing/issues",
+      "email": "100769706+LynxPeng@users.noreply.github.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/LynxPeng/CloudComputing/blob/main/LICENSE"
+    }
   },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8000",
+      "description": "本机 API 直连或手动端口转发，自动化测试使用此地址。"
+    },
+    {
+      "url": "http://127.0.0.1:18088",
+      "description": "WSL 本地部署的 API 服务。"
+    },
+    {
+      "url": "https://101.200.144.116",
+      "description": "北京演示环境，写操作会修改线上数据。Web 网关只转发 /api/ 路径。"
+    }
+  ],
+  "security": [
+    {
+      "TrainCloudSession": []
+    }
+  ],
   "paths": {
     "/api/auth/login": {
       "post": {
@@ -35,7 +63,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "requestBody": {
@@ -111,7 +140,8 @@
         "description": "使用邮箱和密码登录。指定入口时，角色不符返回 403，原有会话保持不变。",
         "tags": [
           "登录与会话"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/auth/me": {
@@ -143,11 +173,6 @@
         "description": "返回当前账号。旧账号绑定邮箱前 email 为空。",
         "tags": [
           "登录与会话"
-        ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
         ],
         "parameters": [
           {
@@ -234,11 +259,6 @@
         "tags": [
           "登录与会话"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Portal",
@@ -264,7 +284,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ]
       }
@@ -327,9 +348,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "security": []
       }
     },
     "/api/admin/users": {
@@ -375,11 +398,6 @@
         "description": "仅管理员可用，返回已开通账号。",
         "tags": [
           "账号与集群管理"
-        ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
         ],
         "parameters": [
           {
@@ -484,11 +502,6 @@
         "tags": [
           "账号与集群管理"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Portal",
@@ -514,7 +527,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ]
       }
@@ -548,7 +562,8 @@
         "description": "返回自托管 ALTCHA v2 注册挑战。签名挑战 120 秒内有效，每份仅可使用一次，请勿缓存。",
         "tags": [
           "登录与会话"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/auth/register": {
@@ -669,9 +684,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "security": []
       }
     },
     "/api/auth/resend": {
@@ -767,7 +784,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           },
           {
             "name": "traincloud_resend",
@@ -779,7 +797,8 @@
               "writeOnly": true
             }
           }
-        ]
+        ],
+        "security": []
       }
     },
     "/api/auth/activate": {
@@ -864,9 +883,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "security": []
       }
     },
     "/api/auth/password": {
@@ -940,11 +961,6 @@
         "tags": [
           "登录与会话"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Portal",
@@ -970,7 +986,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ]
       }
@@ -1066,11 +1083,6 @@
         "tags": [
           "登录与会话"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Portal",
@@ -1096,7 +1108,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ]
       }
@@ -1166,9 +1179,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "security": []
       }
     },
     "/api/assets": {
@@ -1195,7 +1210,8 @@
                 }
               ],
               "title": "Kind"
-            }
+            },
+            "description": "按资产类型筛选，省略时返回所有可见类型。"
           },
           {
             "name": "limit",
@@ -1207,7 +1223,8 @@
               "minimum": 1,
               "default": 50,
               "title": "Limit"
-            }
+            },
+            "description": "本页最多返回的记录数。"
           },
           {
             "name": "offset",
@@ -1218,7 +1235,8 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
+            },
+            "description": "跳过的记录数，从 0 开始。"
           }
         ],
         "responses": {
@@ -1244,11 +1262,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "按创建时间从新到旧列出可见资产，包含最新版本 ID、版本数和格式。"
       }
     },
     "/api/model-lineage": {
@@ -1271,7 +1285,8 @@
                 }
               ],
               "title": "Version Id"
-            }
+            },
+            "description": "定位模型系列的模型或检查点版本 UUID。"
           }
         ],
         "responses": {
@@ -1297,11 +1312,7 @@
         "tags": [
           "模型血缘"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "列出模型系列及选中系列的节点。按实际输入、检查点和提升记录建立关系，未指定版本时选取最近更新的系列。"
       }
     },
     "/api/assets/{asset_id}": {
@@ -1317,7 +1328,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Asset Id"
-            }
+            },
+            "description": "资产集合的 UUID，可从资产列表获取。"
           },
           {
             "name": "limit",
@@ -1329,7 +1341,8 @@
               "minimum": 1,
               "default": 50,
               "title": "Limit"
-            }
+            },
+            "description": "本页最多返回的记录数。"
           },
           {
             "name": "offset",
@@ -1340,7 +1353,8 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
+            },
+            "description": "跳过的记录数，从 0 开始。"
           }
         ],
         "responses": {
@@ -1366,11 +1380,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "读取资产信息及分页版本列表。需要追踪具体输入或下游任务时，使用版本详情接口。"
       },
       "patch": {
         "summary": "Rename Asset",
@@ -1384,7 +1394,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Asset Id"
-            }
+            },
+            "description": "资产集合的 UUID，可从资产列表获取。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1397,7 +1408,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "requestBody": {
@@ -1433,11 +1445,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "资产所有者可修改资产显示名称，已有版本 ID 和任务引用保持不变。"
       }
     },
     "/api/asset-versions": {
@@ -1464,7 +1472,8 @@
                 }
               ],
               "title": "Kind"
-            }
+            },
+            "description": "按资产类型筛选，省略时返回所有可见类型。"
           },
           {
             "name": "format",
@@ -1488,7 +1497,8 @@
                 }
               ],
               "title": "Format"
-            }
+            },
+            "description": "按版本存储格式筛选，例如原始数据、已处理数据、模型或检查点。"
           },
           {
             "name": "limit",
@@ -1500,7 +1510,8 @@
               "minimum": 1,
               "default": 50,
               "title": "Limit"
-            }
+            },
+            "description": "本页最多返回的记录数。"
           },
           {
             "name": "offset",
@@ -1511,7 +1522,8 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
+            },
+            "description": "跳过的记录数，从 0 开始。"
           }
         ],
         "responses": {
@@ -1537,11 +1549,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "按资产类型和版本格式筛选可见版本，返回可直接用于任务输入的版本 ID。"
       }
     },
     "/api/asset-versions/{version_id}": {
@@ -1557,7 +1565,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Version Id"
-            }
+            },
+            "description": "资产版本的 UUID，可从版本列表获取。"
           }
         ],
         "responses": {
@@ -1583,11 +1592,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "查询版本元数据、生成该版本的任务输入和引用它的下游任务。"
       }
     },
     "/api/asset-versions/{version_id}/promote": {
@@ -1603,7 +1608,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Version Id"
-            }
+            },
+            "description": "资产版本的 UUID，可从版本列表获取。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1616,7 +1622,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "requestBody": {
@@ -1652,11 +1659,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "将本人检查点登记为命名模型，引用原快照并保留来源。新模型名称和已有目标资产 ID 只能选其一。"
       }
     },
     "/api/asset-versions/{version_id}/download": {
@@ -1672,7 +1675,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Version Id"
-            }
+            },
+            "description": "资产版本的 UUID，可从版本列表获取。"
           }
         ],
         "responses": {
@@ -1706,11 +1710,7 @@
         "tags": [
           "资产与版本"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "下载 JSON 评估报告或模型归档。模型和检查点只打包推理所需的权重、配置和分词器文件，不包含优化器状态。"
       }
     },
     "/api/experiments": {
@@ -1750,11 +1750,6 @@
         "tags": [
           "实验队列"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Request",
@@ -1767,9 +1762,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "description": "创建空的 FIFO 实验队列，使用返回的实验 ID 追加任务。"
       },
       "get": {
         "summary": "Experiments",
@@ -1793,7 +1790,8 @@
                 }
               ],
               "title": "Mode"
-            }
+            },
+            "description": "queue 表示 FIFO 队列，workflow 表示训练流水线。省略时返回两类实验。"
           },
           {
             "name": "limit",
@@ -1805,7 +1803,8 @@
               "minimum": 1,
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "本页最多返回的记录数。"
           },
           {
             "name": "offset",
@@ -1816,7 +1815,8 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
+            },
+            "description": "跳过的记录数，从 0 开始。"
           }
         ],
         "responses": {
@@ -1842,11 +1842,7 @@
         "tags": [
           "实验队列"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "列出当前账号可见的实验，可按模式筛选 FIFO 队列或阶段流水线。"
       }
     },
     "/api/experiments/{experiment_id}": {
@@ -1862,7 +1858,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Experiment Id"
-            }
+            },
+            "description": "实验的 UUID，由创建实验接口返回。"
           }
         ],
         "responses": {
@@ -1888,11 +1885,7 @@
         "tags": [
           "实验队列"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "查询实验及其按位置排列的任务，查看每项任务的阶段、状态和依赖。"
       }
     },
     "/api/tasks": {
@@ -1910,7 +1903,8 @@
               "minimum": 1,
               "default": 50,
               "title": "Limit"
-            }
+            },
+            "description": "本页最多返回的记录数。"
           },
           {
             "name": "offset",
@@ -1921,7 +1915,8 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
+            },
+            "description": "跳过的记录数，从 0 开始。"
           }
         ],
         "responses": {
@@ -1947,11 +1942,7 @@
         "tags": [
           "训练任务"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "分页列出可见任务，包含独立任务以及实验中的任务。"
       },
       "post": {
         "summary": "Create Task",
@@ -1989,11 +1980,6 @@
         "tags": [
           "训练任务"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Request",
@@ -2006,9 +1992,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "description": "提交独立任务并锁定输入版本。完整恢复时指定检查点，沿用原阶段、输入和配置。返回 202 表示已受理。"
       }
     },
     "/api/tasks/{task_id}": {
@@ -2024,7 +2012,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Task Id"
-            }
+            },
+            "description": "提交任务时返回的任务 UUID。"
           }
         ],
         "responses": {
@@ -2050,11 +2039,7 @@
         "tags": [
           "训练任务"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。"
       }
     },
     "/api/experiments/{experiment_id}/tasks": {
@@ -2070,7 +2055,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Experiment Id"
-            }
+            },
+            "description": "实验的 UUID，由创建实验接口返回。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2083,7 +2069,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "requestBody": {
@@ -2119,11 +2106,7 @@
         "tags": [
           "实验队列"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "向 FIFO 队列末尾追加任务。输入可指定资产版本，也可引用同一队列中已有的上游任务。返回队列位置和任务 ID。"
       }
     },
     "/api/overview": {
@@ -2143,11 +2126,7 @@
         "tags": [
           "工作台"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "汇总可见资产、版本、队列和任务数量，返回近期任务、资产及最近七天的活动。"
       }
     },
     "/api/admin/cluster": {
@@ -2167,12 +2146,7 @@
         "tags": [
           "账号与集群管理"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
-        "description": "仅管理员可用。 "
+        "description": "管理员可查看节点、工作负载、网络、存储、虚拟机和事件。部分数据源不可用时检查 status 和 sources。"
       }
     },
     "/api/imports/huggingface/model": {
@@ -2212,11 +2186,6 @@
         "tags": [
           "Hugging Face 导入"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Request",
@@ -2229,9 +2198,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "description": "提交 Hugging Face 模型导入任务。返回任务 ID 后可查询下载进度，导入完成后使用登记的模型版本。"
       }
     },
     "/api/imports/huggingface/dataset": {
@@ -2271,11 +2242,6 @@
         "tags": [
           "Hugging Face 导入"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Request",
@@ -2288,9 +2254,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "description": "按指定仓库、数据划分和字段映射提交数据集导入任务，返回可查询进度的任务 ID。"
       }
     },
     "/api/imports/{task_id}": {
@@ -2306,7 +2274,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Task Id"
-            }
+            },
+            "description": "提交任务时返回的任务 UUID。"
           }
         ],
         "responses": {
@@ -2332,11 +2301,7 @@
         "tags": [
           "Hugging Face 导入"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "查询导入任务及当前执行进度。执行器尚未写入进度时 progress 为 null。"
       }
     },
     "/api/training/config-schema/{stage}": {
@@ -2351,7 +2316,8 @@
             "schema": {
               "type": "string",
               "title": "Stage"
-            }
+            },
+            "description": "训练阶段，可选 pretrain、continue-pretrain、sft 或 grpo。"
           }
         ],
         "responses": {
@@ -2377,11 +2343,7 @@
         "tags": [
           "训练配置"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "查询指定阶段的训练参数 JSON Schema 和部署限制，供提交前校验及生成配置表单。"
       }
     },
     "/api/tasks/{task_id}/training-config": {
@@ -2397,7 +2359,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Task Id"
-            }
+            },
+            "description": "提交任务时返回的任务 UUID。"
           }
         ],
         "responses": {
@@ -2423,11 +2386,7 @@
         "tags": [
           "训练配置"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "对照任务提交的参数和当前执行尝试的实际配置。执行器尚未写入配置时 effective 为 null。"
       }
     },
     "/api/rewards": {
@@ -2467,11 +2426,6 @@
         "tags": [
           "奖励插件"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Request",
@@ -2484,10 +2438,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
-        "description": "仅管理员可用。 "
+        "description": "管理员上传 Python 奖励源码。服务检查语法和模块级函数，返回插件 ID、源码摘要和函数名。部署需开启 Python 奖励。"
       }
     },
     "/api/datasets": {
@@ -2511,7 +2466,8 @@
                 }
               ],
               "title": "Name"
-            }
+            },
+            "description": "新建资产时使用的显示名称。"
           },
           {
             "name": "collection_id",
@@ -2528,7 +2484,8 @@
                 }
               ],
               "title": "Collection Id"
-            }
+            },
+            "description": "追加版本的目标资产 UUID。目标须属于本人且类型匹配，省略时新建资产。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2541,7 +2498,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "responses": {
@@ -2567,11 +2525,6 @@
         "tags": [
           "数据与模型上传"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "requestBody": {
           "required": true,
           "description": "直接上传 JSONL 或 Parquet 文件，最大 16 MiB。",
@@ -2589,7 +2542,8 @@
               }
             }
           }
-        }
+        },
+        "description": "将 JSONL 或 Parquet 文件作为请求体上传，最大 16 MiB。返回原始数据版本及所属资产 ID，后续可提交数据准备任务。"
       }
     },
     "/api/models": {
@@ -2613,7 +2567,8 @@
                 }
               ],
               "title": "Name"
-            }
+            },
+            "description": "新建资产时使用的显示名称。"
           },
           {
             "name": "collection_id",
@@ -2630,7 +2585,8 @@
                 }
               ],
               "title": "Collection Id"
-            }
+            },
+            "description": "追加版本的目标资产 UUID。目标须属于本人且类型匹配，省略时新建资产。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2643,7 +2599,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "responses": {
@@ -2669,11 +2626,6 @@
         "tags": [
           "数据与模型上传"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "requestBody": {
           "required": true,
           "description": "直接上传 tar.gz 模型包，最大 512 MiB。",
@@ -2685,7 +2637,8 @@
               }
             }
           }
-        }
+        },
+        "description": "上传含配置和 safetensors 权重的 gzip 压缩 tar 包，最大 512 MiB。校验文件后登记模型版本并返回版本 ID。"
       }
     },
     "/healthz": {
@@ -2705,7 +2658,8 @@
         "tags": [
           "服务健康检查"
         ],
-        "description": "通过 API 服务直连端口访问，Web 网关仅转发 /api/。"
+        "description": "通过 API 服务直连端口访问，Web 网关仅转发 /api/。",
+        "security": []
       }
     },
     "/api/pipelines": {
@@ -2725,11 +2679,7 @@
         "tags": [
           "训练流水线"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "列出可见的实验记录。需要区分流水线和队列时，可使用实验列表的 mode 参数。"
       },
       "post": {
         "summary": "Submit Pipeline",
@@ -2767,11 +2717,6 @@
         "tags": [
           "训练流水线"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ],
         "parameters": [
           {
             "name": "X-TrainCloud-Request",
@@ -2784,9 +2729,11 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
-        ]
+        ],
+        "description": "按训练顺序一次提交一至七个不重复的阶段，返回流水线 ID。Hub 导入需单独提交。"
       }
     },
     "/api/pipelines/{pipeline_id}": {
@@ -2802,7 +2749,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Pipeline Id"
-            }
+            },
+            "description": "提交流水线时返回的 UUID。"
           }
         ],
         "responses": {
@@ -2828,11 +2776,7 @@
         "tags": [
           "训练流水线"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "读取流水线信息和按位置排列的运行记录，跟踪各阶段状态、尝试次数及产物。"
       }
     },
     "/api/runs/{run_id}/cancel": {
@@ -2848,7 +2792,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2861,7 +2806,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "responses": {
@@ -2887,11 +2833,7 @@
         "tags": [
           "运行记录（兼容接口）"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "请求取消尚未结束的任务。返回 canceling 表示已受理，可通过任务详情确认最终状态。 新客户端可使用 /api/tasks 下的同名操作。"
       }
     },
     "/api/tasks/{run_id}/cancel": {
@@ -2907,7 +2849,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2920,7 +2863,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "responses": {
@@ -2946,11 +2890,7 @@
         "tags": [
           "训练任务"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "请求取消尚未结束的任务。返回 canceling 表示已受理，可通过任务详情确认最终状态。"
       }
     },
     "/api/runs/{run_id}/retry": {
@@ -2966,7 +2906,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "resume",
@@ -2976,7 +2917,8 @@
               "type": "boolean",
               "default": true,
               "title": "Resume"
-            }
+            },
+            "description": "为 true 时尝试从完整检查点恢复，为 false 时从头执行。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2989,7 +2931,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "responses": {
@@ -3015,11 +2958,7 @@
         "tags": [
           "运行记录（兼容接口）"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "为失败或已取消的任务创建新一次执行。队列已推进或任务状态不允许重试时返回 409。 新客户端可使用 /api/tasks 下的同名操作。"
       }
     },
     "/api/tasks/{run_id}/retry": {
@@ -3035,7 +2974,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "resume",
@@ -3045,7 +2985,8 @@
               "type": "boolean",
               "default": true,
               "title": "Resume"
-            }
+            },
+            "description": "为 true 时尝试从完整检查点恢复，为 false 时从头执行。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -3058,7 +2999,8 @@
               ],
               "default": "1"
             },
-            "example": "1"
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
           }
         ],
         "responses": {
@@ -3084,11 +3026,7 @@
         "tags": [
           "训练任务"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "为失败或已取消的任务创建新一次执行。队列已推进或任务状态不允许重试时返回 409。"
       }
     },
     "/api/runs/{run_id}/metrics": {
@@ -3104,7 +3042,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "attempt",
@@ -3121,7 +3060,8 @@
                 }
               ],
               "title": "Attempt"
-            }
+            },
+            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
           },
           {
             "name": "after",
@@ -3138,7 +3078,8 @@
                 }
               ],
               "title": "After"
-            }
+            },
+            "description": "增量游标。传 0 从头读取，后续传上次的 next_cursor。省略时读取最新记录。"
           },
           {
             "name": "limit",
@@ -3150,7 +3091,8 @@
               "minimum": 1,
               "default": 500,
               "title": "Limit"
-            }
+            },
+            "description": "本次最多读取的原始指标记录数。"
           }
         ],
         "responses": {
@@ -3176,11 +3118,7 @@
         "tags": [
           "运行记录（兼容接口）"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "读取一次执行的原始指标。不传 after 时返回最近的记录，增量读取时使用上次返回的 next_cursor。 新客户端可使用 /api/tasks 下的同名操作。"
       }
     },
     "/api/tasks/{run_id}/metrics": {
@@ -3196,7 +3134,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "attempt",
@@ -3213,7 +3152,8 @@
                 }
               ],
               "title": "Attempt"
-            }
+            },
+            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
           },
           {
             "name": "after",
@@ -3230,7 +3170,8 @@
                 }
               ],
               "title": "After"
-            }
+            },
+            "description": "增量游标。传 0 从头读取，后续传上次的 next_cursor。省略时读取最新记录。"
           },
           {
             "name": "limit",
@@ -3242,7 +3183,8 @@
               "minimum": 1,
               "default": 500,
               "title": "Limit"
-            }
+            },
+            "description": "本次最多读取的原始指标记录数。"
           }
         ],
         "responses": {
@@ -3268,11 +3210,7 @@
         "tags": [
           "训练监测"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "读取一次执行的原始指标。不传 after 时返回最近的记录，增量读取时使用上次返回的 next_cursor。"
       }
     },
     "/api/runs/{run_id}/metrics/series": {
@@ -3288,7 +3226,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "attempt",
@@ -3305,7 +3244,8 @@
                 }
               ],
               "title": "Attempt"
-            }
+            },
+            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
           },
           {
             "name": "keys",
@@ -3322,7 +3262,8 @@
                 }
               ],
               "title": "Keys"
-            }
+            },
+            "description": "用英文逗号分隔的指标名，例如 loss,eval_loss。省略时自动发现数值指标。"
           },
           {
             "name": "max_points",
@@ -3334,7 +3275,8 @@
               "minimum": 4,
               "default": 1000,
               "title": "Max Points"
-            }
+            },
+            "description": "单条曲线最多返回的采样点数，不影响原始记录。"
           },
           {
             "name": "start_step",
@@ -3351,7 +3293,8 @@
                 }
               ],
               "title": "Start Step"
-            }
+            },
+            "description": "筛选起始训练步，包含该步。"
           },
           {
             "name": "end_step",
@@ -3368,7 +3311,8 @@
                 }
               ],
               "title": "End Step"
-            }
+            },
+            "description": "筛选结束训练步，包含该步，不能小于 start_step。"
           }
         ],
         "responses": {
@@ -3394,11 +3338,7 @@
         "tags": [
           "运行记录（兼容接口）"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "按训练步数筛选数值指标，返回曲线、单位和统计信息。点数超限时分桶保留极值与端点。 新客户端可使用 /api/tasks 下的同名操作。"
       }
     },
     "/api/tasks/{run_id}/metrics/series": {
@@ -3414,7 +3354,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "attempt",
@@ -3431,7 +3372,8 @@
                 }
               ],
               "title": "Attempt"
-            }
+            },
+            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
           },
           {
             "name": "keys",
@@ -3448,7 +3390,8 @@
                 }
               ],
               "title": "Keys"
-            }
+            },
+            "description": "用英文逗号分隔的指标名，例如 loss,eval_loss。省略时自动发现数值指标。"
           },
           {
             "name": "max_points",
@@ -3460,7 +3403,8 @@
               "minimum": 4,
               "default": 1000,
               "title": "Max Points"
-            }
+            },
+            "description": "单条曲线最多返回的采样点数，不影响原始记录。"
           },
           {
             "name": "start_step",
@@ -3477,7 +3421,8 @@
                 }
               ],
               "title": "Start Step"
-            }
+            },
+            "description": "筛选起始训练步，包含该步。"
           },
           {
             "name": "end_step",
@@ -3494,7 +3439,8 @@
                 }
               ],
               "title": "End Step"
-            }
+            },
+            "description": "筛选结束训练步，包含该步，不能小于 start_step。"
           }
         ],
         "responses": {
@@ -3520,11 +3466,7 @@
         "tags": [
           "训练监测"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "按训练步数筛选数值指标，返回曲线、单位和统计信息。点数超限时分桶保留极值与端点。"
       }
     },
     "/api/runs/{run_id}/observations": {
@@ -3540,7 +3482,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "attempt",
@@ -3557,7 +3500,8 @@
                 }
               ],
               "title": "Attempt"
-            }
+            },
+            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
           }
         ],
         "responses": {
@@ -3583,11 +3527,7 @@
         "tags": [
           "运行记录（兼容接口）"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "读取指定执行的日志末尾，最多 64 KiB。GRPO 任务还返回已记录的生成样例和奖励。 新客户端可使用 /api/tasks 下的同名操作。"
       }
     },
     "/api/tasks/{run_id}/observations": {
@@ -3603,7 +3543,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
             "name": "attempt",
@@ -3620,7 +3561,8 @@
                 }
               ],
               "title": "Attempt"
-            }
+            },
+            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
           }
         ],
         "responses": {
@@ -3646,11 +3588,7 @@
         "tags": [
           "训练监测"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "读取指定执行的日志末尾，最多 64 KiB。GRPO 任务还返回已记录的生成样例和奖励。"
       }
     },
     "/api/runs/{run_id}/export": {
@@ -3666,7 +3604,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           }
         ],
         "responses": {
@@ -3695,11 +3634,7 @@
         "tags": [
           "运行记录（兼容接口）"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "下载成功任务生成的模型压缩包。任务尚未成功、未生成导出文件或文件已失效时返回 404。 新客户端可使用 /api/tasks 下的同名操作。"
       }
     },
     "/api/tasks/{run_id}/export": {
@@ -3715,7 +3650,8 @@
               "type": "string",
               "format": "uuid",
               "title": "Run Id"
-            }
+            },
+            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           }
         ],
         "responses": {
@@ -3744,11 +3680,7 @@
         "tags": [
           "训练任务"
         ],
-        "security": [
-          {
-            "TrainCloudSession": []
-          }
-        ]
+        "description": "下载成功任务生成的模型压缩包。任务尚未成功、未生成导出文件或文件已失效时返回 404。"
       }
     }
   },
@@ -4475,49 +4407,64 @@
   },
   "tags": [
     {
-      "name": "登录与会话"
+      "name": "登录与会话",
+      "description": "注册、激活和登录账号，管理会话、用户名、邮箱和密码。"
     },
     {
-      "name": "账号与集群管理"
+      "name": "服务健康检查",
+      "description": "直连 API 服务检查进程和数据库连接。"
     },
     {
-      "name": "资产与版本"
+      "name": "工作台",
+      "description": "汇总当前账号可见的资产、任务和近期活动。"
     },
     {
-      "name": "模型血缘"
+      "name": "奖励插件",
+      "description": "管理员可在启用 Python 奖励的部署中上传自定义评分函数。"
     },
     {
-      "name": "实验队列"
+      "name": "模型血缘",
+      "description": "按实际输入版本展示模型、训练检查点和分支的来源关系。"
     },
     {
-      "name": "训练任务"
+      "name": "实验队列",
+      "description": "创建实验，按提交顺序组织任务，并引用同一队列的上游输出。"
     },
     {
-      "name": "工作台"
+      "name": "数据与模型上传",
+      "description": "上传原始数据文件或模型压缩包，创建资产或向已有资产追加版本。"
     },
     {
-      "name": "Hugging Face 导入"
+      "name": "训练监测",
+      "description": "查询任务的增量指标、曲线和日志，下载已生成的模型包。"
     },
     {
-      "name": "训练配置"
+      "name": "训练流水线",
+      "description": "一次提交有序的训练阶段，查询各阶段运行状态。"
     },
     {
-      "name": "奖励插件"
+      "name": "训练配置",
+      "description": "按训练阶段查询参数约束，对照请求配置和实际执行参数。"
     },
     {
-      "name": "数据与模型上传"
+      "name": "训练任务",
+      "description": "提交和查询独立任务，申请取消或重试已有任务。"
     },
     {
-      "name": "服务健康检查"
+      "name": "运行记录（兼容接口）",
+      "description": "保留 /api/runs 下的任务控制、指标、日志和模型导出接口。"
     },
     {
-      "name": "训练流水线"
+      "name": "账号与集群管理",
+      "description": "管理员可创建和查询账号，查看集群资源与采集状态。"
     },
     {
-      "name": "运行记录（兼容接口）"
+      "name": "资产与版本",
+      "description": "管理数据集、模型和报告，追踪版本来源、消费任务及下载内容。"
     },
     {
-      "name": "训练监测"
+      "name": "Hugging Face 导入",
+      "description": "提交模型或数据集导入任务并跟踪下载与校验进度。"
     }
   ]
 }
