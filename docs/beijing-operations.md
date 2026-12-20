@@ -22,7 +22,7 @@
 | TCP 80 | 平时没有网页监听。Certbot 的 HTTP-01 验证临时占用此端口，需保持公网可达 |
 
 - 普通用户从 `/` 登录或注册，管理员从 `/admin` 登录并访问 `/admin/users`。四个旧账号已在备份后直接写入互不重复的测试邮箱作为登录名，未验证收件能力。保留账号 ID、角色、密码及资产归属。建议通过「个人资料」换绑实际邮箱。初始凭据位于部署者 Windows 账户下的 `%USERPROFILE%\.traincloud\beijing-static-1220\login.txt`。改密后以现有账号为准。不要把密码、会话、私钥、入群令牌或 Secret 内容写入仓库、命令输出或聊天记录。
-- 自助注册使用 ALTCHA 和 30 分钟有效的激活链接。主节点已更新控制面镜像、`RUNTIME`、Nginx 注册限流及 API 的 `traincloud-registration` Secret 引用。发信配置与密钥在部署者本地 `%USERPROFILE%\.traincloud\registration\` 加密保存，主入口为邮件链接源地址。重新部署时检查注册、收信、激活、邮箱登录、角色隔离及测试账号清理。应用发布不会同步这些基础设施配置。
+- 自助注册时设置密码并完成 ALTCHA 验证，30 分钟内点击邮件链接即可激活。旧版本未设置密码的待激活申请需重新注册，已激活账号不受影响。主节点已更新控制面镜像、`RUNTIME`、Nginx 注册限流及 API 的 `traincloud-registration` Secret 引用。发信配置与密钥在部署者本地 `%USERPROFILE%\.traincloud\registration\` 加密保存，主入口为邮件链接源地址。重新部署时检查注册、收信、激活、邮箱登录、角色隔离及测试账号清理。应用发布不会同步这些基础设施配置。
 - Nginx 将 `/api/` 转发到 `traincloud-api:8000`，前端使用同源接口。`AUTH_COOKIE_SECURE=true`，登录与 API 调用直接使用 HTTPS。普通用户访问 `/api/admin/cluster` 应收到 403，未登录访问 `/api/auth/me` 返回 401 属于预期行为。
 
 ### 域名

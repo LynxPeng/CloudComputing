@@ -18,7 +18,7 @@
 
 普通用户从 `/` 登录，管理员从 `/admin` 登录。管理端的账号管理和工作台分别为 `/admin/users` 和 `/admin/workspace`。模型、数据集、任务和报告分别使用 `/models`、`/datasets`、`/tasks`、`/reports`，管理端在这些路径前加 `/admin`。刷新与重新登录保留所在分区和页面。
 
-登录请求仅提交 `email` 和 `password`，管理员创建用户时还须填写 `username`。用户从登录页进入注册，按需加载本地 ALTCHA 组件，通过 `GET /api/auth/registration-challenge` 获取两分钟有效的挑战，验证后的 `payload` 填入 `captcha_token`，发信后在 30 分钟内通过 `/#activate=…` 设置密码并激活。页面读取令牌后移除地址片段，提交表单时才消耗令牌。重新提交注册需重新验证。409 提示占用，410 提示重新申请，429 提示操作过于频繁，503 提示稍后重试。
+登录请求仅提交 `email` 和 `password`，管理员创建用户时还须填写 `username`。用户从登录页进入注册，按需加载本地 ALTCHA 组件，通过 `GET /api/auth/registration-challenge` 获取两分钟有效的挑战，验证后的 `payload` 填入 `captcha_token`，注册时提交 `email`、`password`、`captcha_token` 和可选的 `username`。确认密码仅在浏览器校验。30 分钟内点击 `/#activate=…` 后，页面读取令牌并移除地址片段，自动向 `POST /api/auth/activate` 提交 `token`，成功后回到登录页并预填邮箱。换绑邮箱仍需手动确认。重新提交注册需重新验证。409 提示占用，410 提示重新申请，429 提示操作过于频繁，503 提示稍后重试。
 
 右上角「个人资料」对应 `/profile` 或 `/admin/profile`。更新用户名后同步账号菜单。更换邮箱时验证当前密码，确认新邮箱或改密后重新登录。接口、邮件服务和历史账号处理见 [账户与登录 API](../README.md#账户与登录-api)。
 

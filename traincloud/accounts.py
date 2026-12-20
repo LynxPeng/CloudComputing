@@ -81,7 +81,11 @@ def hash_password(password: str) -> str:
 def reserve_identities(connection, email=None, username=None, owner=None):
     # Serialize the short cross-table check and write. No SMTP or hashing under the lock.
     connection.execute("SELECT pg_advisory_xact_lock(804196343)")
-    connection.execute("DELETE FROM auth_email_link WHERE expires_at <= clock_timestamp()")
+    # Pre-upgrade registrations had no password and cannot be activated by a token alone.
+    connection.execute(
+        """DELETE FROM auth_email_link WHERE expires_at <= clock_timestamp()
+           OR (account_id IS NULL AND password_hash IS NULL)"""
+    )
     if email is None and username is None:
         return
     if connection.execute(
@@ -126,14 +130,14 @@ class AccountStore:
                 raise ValueError("Account missing or already has an email")
             return Account(**row)
 
-    def request_link(self, email: str, username: str | None = None, *,
-                     account: Account | None = None, current: str = ""):
+    def request_link(self, email: str, password: str, *, username: str | None = None, account: Account | None = None):
         email = normalize_email(email)
         account_id = account.id if account else None
         if account:
-            password_hash = self.check_password(account, current)
+            password_hash = self.check_password(account, password)
         else:
             username = normalize_username(username) if username and username.strip() else "user_" + secrets.token_hex(8)
+            password_hash = hash_password(password)
         token = secrets.token_urlsafe(32)
         digest = token_digest(token)
         send_id = uuid4()
@@ -156,8 +160,9 @@ class AccountStore:
                     raise ValueError("Incorrect current password")
                 connection.execute("DELETE FROM auth_email_link WHERE account_id = %s", (account_id,))
             connection.execute(
-                "INSERT INTO auth_email_link (token_hash, email, username, account_id) VALUES (%s, %s, %s, %s)",
-                (digest, email, username, account_id),
+                """INSERT INTO auth_email_link (token_hash, email, username, account_id, password_hash)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (digest, email, username, account_id, None if account else password_hash),
             )
         try:
             registration.send_link(email, token, change=account is not None,
@@ -168,25 +173,17 @@ class AccountStore:
                 connection.execute("DELETE FROM auth_mail_send WHERE id = %s", (send_id,))
             raise
 
-    def activate(self, token: str, password: str) -> Account:
-        digest = token_digest(token)
-        # Do not spend Argon2 resources on arbitrary public tokens.
-        with self.db.connect() as connection:
-            if not connection.execute(
-                """SELECT 1 FROM auth_email_link WHERE token_hash = %s AND account_id IS NULL
-                   AND expires_at > clock_timestamp()""", (digest,),
-            ).fetchone():
-                raise InvalidLink
-        password_hash = hash_password(password)
+    def activate(self, token: str) -> Account:
         with self.db.connect() as connection:
             reserve_identities(connection)
             row = connection.execute(
                 """DELETE FROM auth_email_link WHERE token_hash = %s AND account_id IS NULL
-                   AND expires_at > clock_timestamp() RETURNING email, username""", (digest,),
+                   AND password_hash IS NOT NULL AND expires_at > clock_timestamp()
+                   RETURNING email, username, password_hash""", (token_digest(token),),
             ).fetchone()
             if not row:
                 raise InvalidLink
-            return self._insert(connection, row["username"], row["email"], password_hash, "user")
+            return self._insert(connection, row["username"], row["email"], row["password_hash"], "user")
 
     def confirm_email(self, token: str):
         with self.db.connect() as connection:

@@ -95,8 +95,8 @@ def send_link(email: str, token: str, *, change: bool, admin: bool = False) -> N
         message["From"] = os.environ["SMTP_FROM"]
         message["To"] = email
         message["Subject"] = f"TrainCloud · {action}"
-        instruction = "打开链接确认新的登录邮箱" if change else "打开链接，设置登录密码并激活账号"
-        message.set_content(f"请在 30 分钟内{instruction}。\n\n{link}\n\n链接仅可使用一次。如果你没有发起此操作，请忽略这封邮件。")
+        instruction = "打开链接确认新的登录邮箱" if change else "点击链接激活账号"
+        message.set_content(f"请在 30 分钟内{instruction}。若非本人操作，请勿点击。\n\n{link}\n\n链接仅可使用一次。")
         host = os.environ["SMTP_HOST"]
         port = int(os.getenv("SMTP_PORT", "587"))
         client = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP

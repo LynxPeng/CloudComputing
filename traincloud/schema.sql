@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS auth_email_link (
     expires_at TIMESTAMPTZ NOT NULL DEFAULT (clock_timestamp() + interval '30 minutes'),
     CHECK ((account_id IS NULL) <> (username IS NULL))
 );
+-- Only new registrations carry a password hash. Email changes keep this NULL.
+ALTER TABLE auth_email_link ADD COLUMN IF NOT EXISTS password_hash TEXT;
 CREATE INDEX IF NOT EXISTS auth_email_link_expiry ON auth_email_link (expires_at);
 
 CREATE TABLE IF NOT EXISTS auth_used_captcha (

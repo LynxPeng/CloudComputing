@@ -638,7 +638,7 @@
             }
           }
         },
-        "description": "仅创建普通用户的待激活申请。邮箱必填，用户名可选，留空时自动生成。captcha_token 是 ALTCHA 组件验证后返回的 Base64 payload。邮件链接 30 分钟内有效。",
+        "description": "注册时提交邮箱、15 至 128 个字符的密码和 ALTCHA 证明 captcha_token。用户名可选，留空时自动生成。确认密码仅在前端校验。激活链接 30 分钟内有效。",
         "tags": [
           "登录与会话"
         ],
@@ -667,7 +667,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Activation"
+                "$ref": "#/components/schemas/EmailLink"
               }
             }
           },
@@ -715,35 +715,17 @@
             }
           },
           "422": {
-            "description": "账号请求参数或当前密码无效",
+            "description": "激活请求格式无效",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccountError"
                 }
-              }
-            }
-          },
-          "429": {
-            "description": "操作过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountError"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer"
-                },
-                "description": "重试等待秒数"
               }
             }
           }
         },
-        "description": "提交邮件链接片段中的一次性 token 和新密码完成激活。成功后使用邮箱和密码登录。",
+        "description": "打开邮件链接时，网页自动提交链接片段中的一次性 token。激活成功后使用邮箱和注册时设置的密码登录。",
         "tags": [
           "登录与会话"
         ],
@@ -4059,31 +4041,6 @@
         ],
         "title": "ValidationError"
       },
-      "Activation": {
-        "properties": {
-          "token": {
-            "type": "string",
-            "pattern": "^[a-zA-Z0-9_-]{43}$",
-            "title": "Token",
-            "writeOnly": true
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 15,
-            "format": "password",
-            "title": "Password",
-            "writeOnly": true
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "token",
-          "password"
-        ],
-        "title": "Activation"
-      },
       "CreateUser": {
         "properties": {
           "email": {
@@ -4216,6 +4173,14 @@
             ],
             "title": "Username"
           },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 15,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          },
           "captcha_token": {
             "type": "string",
             "maxLength": 2048,
@@ -4229,6 +4194,7 @@
         "type": "object",
         "required": [
           "email",
+          "password",
           "captcha_token"
         ],
         "title": "Registration"

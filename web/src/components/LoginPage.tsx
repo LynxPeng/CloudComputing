@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Input } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import { api, ApiError, post } from '../api';
@@ -27,10 +27,32 @@ export function LoginPage({
   const [captcha, setCaptcha] = useState('');
   const [attempt, setAttempt] = useState(0);
 
+  // A mail link can be consumed only once, including under StrictMode effect re-runs.
+  const activationStarted = useRef(false);
+  useEffect(() => {
+    if (mode !== 'activate' || link?.mode !== 'activate') return;
+    const token = link.token;
+    function activateWhenVisible() {
+      if (document.hidden || activationStarted.current) return;
+      activationStarted.current = true;
+      void api<Account>('/auth/activate', post({ token })).then(created => {
+        setEmail(created.email ?? '');
+        switchTo('login', '账号已激活，请使用注册时设置的密码登录。');
+      }).catch(cause => {
+        setError(cause instanceof ApiError && [410, 422].includes(cause.status)
+          ? '激活链接无效、已过期或已使用。已激活的账号可直接登录。'
+          : '未能确认激活结果，请重新打开邮件链接或尝试登录。');
+      });
+    }
+    document.addEventListener('visibilitychange', activateWhenVisible);
+    activateWhenVisible();
+    return () => document.removeEventListener('visibilitychange', activateWhenVisible);
+  }, [link, mode]);
+
   const title = {
     login: portal === 'admin' ? '管理员登录' : '大模型训练云工作台',
     register: '注册工作台账号',
-    activate: '设置密码并激活账号',
+    activate: error ? '无法激活账号' : '正在激活账号…',
     'confirm-email': '确认更换登录邮箱',
     sent: '请查收激活邮件',
   }[mode];
@@ -49,13 +71,11 @@ export function LoginPage({
     setInfo('');
     try {
       if (mode === 'register') {
-        await api('/auth/register', post({ email: values.email, username: values.username || undefined, captcha_token: captcha }));
+        await api('/auth/register', post({
+          email: values.email, username: values.username || undefined, password: values.password, captcha_token: captcha,
+        }));
         setEmail(values.email);
         switchTo('sent');
-      } else if (mode === 'activate') {
-        const created = await api<Account>('/auth/activate', post({ token: link?.token, password: values.password }));
-        setEmail(created.email ?? '');
-        switchTo('login', '账号已激活，请使用邮箱和刚设置的密码登录。');
       } else if (mode === 'confirm-email') {
         await api('/auth/confirm-email', post({ token: link?.token }));
         if (typeof BroadcastChannel !== 'undefined') {
@@ -96,8 +116,8 @@ export function LoginPage({
           <p>{title}</p>
         </header>
         {(error || info) && <Alert type={error ? 'error' : 'info'} showIcon title={error || info} style={{ marginBottom: 20 }} />}
-        {mode === 'sent' ? (
-          <p className="auth-instruction">激活链接已发送至 <strong>{email}</strong>。请在 30 分钟内打开链接并设置密码。超时后需重新注册。</p>
+        {mode === 'activate' ? null : mode === 'sent' ? (
+          <p className="auth-instruction">激活链接已发送至 <strong>{email}</strong>。请在 30 分钟内点击链接激活账号。超时后需重新注册。</p>
         ) : (
           <Form<Values> key={mode} layout="vertical" size="large" requiredMark={false} disabled={busy}
             onFinish={submit} initialValues={{ email }} autoComplete="on">
@@ -110,24 +130,24 @@ export function LoginPage({
             {mode === 'register' && (
               <>
                 <UsernameField optional />
+                <NewPasswordFields label="密码" />
                 <Suspense fallback={<p className="auth-instruction">正在加载人机验证…</p>}>
                   <RegistrationCaptcha key={attempt} onToken={setCaptcha} />
                 </Suspense>
-                <p className="auth-instruction">激活链接 30 分钟内有效，打开后设置登录密码。</p>
+                <p className="auth-instruction">请在 30 分钟内点击邮件链接激活账号。</p>
               </>
             )}
-            {mode === 'activate' && <NewPasswordFields />}
             {mode === 'confirm-email' && <p className="auth-instruction">确认后所有设备会退出登录。若非本人操作，请直接关闭本页。</p>}
             <Button type="primary" htmlType="submit" loading={busy} disabled={mode === 'register' && !captcha} block>
-              {{ login: '登录', register: '发送激活邮件', activate: '激活账号', 'confirm-email': '确认更换' }[mode]}
+              {{ login: '登录', register: '发送激活邮件', 'confirm-email': '确认更换' }[mode]}
             </Button>
           </Form>
         )}
-        {(portal === 'user' || mode !== 'login') && (
+        {(mode !== 'activate' || error) && (portal === 'user' || mode !== 'login') && (
           <div className="auth-links">
             {mode === 'login' ? <>还没有账号？<Button type="link" disabled={busy} onClick={() => switchTo('register')}>注册账号</Button></>
               : <Button type="link" disabled={busy} onClick={() => switchTo('login')}>返回登录</Button>}
-            {(mode === 'sent' || (mode === 'activate' && error)) &&
+            {(mode === 'sent' || mode === 'activate') &&
               <Button type="link" disabled={busy} onClick={() => switchTo('register')}>重新注册</Button>}
           </div>
         )}

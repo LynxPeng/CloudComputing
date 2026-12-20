@@ -27,23 +27,23 @@ export function UsernameField({ optional = false }: { optional?: boolean }) {
   );
 }
 
-export function NewPasswordFields() {
+export function NewPasswordFields({ label = '新密码' }: { label?: string }) {
   return (
     <>
-      <Form.Item name="password" label="新密码" validateFirst rules={[
-        { required: true, message: '请输入新密码' },
+      <Form.Item name="password" label={label} validateFirst rules={[
+        { required: true, message: '请输入' + label },
         { min: 15, max: 128, message: '密码长度须为 15 至 128 个字符' },
       ]}>
         <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="15 至 128 个字符" maxLength={128} />
       </Form.Item>
       <Form.Item name="confirm" label="确认密码" dependencies={['password']} validateFirst rules={[
-        { required: true, message: '请再次输入新密码' },
+        { required: true, message: '请再次输入' + label },
         ({ getFieldValue }) => ({
           validator: (_, value) => value === getFieldValue('password')
             ? Promise.resolve() : Promise.reject(new Error('两次输入的密码不一致')),
         }),
       ]}>
-        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="再次输入新密码" maxLength={128} />
+        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder={'再次输入' + label} maxLength={128} />
       </Form.Item>
     </>
   );

@@ -46,15 +46,12 @@ class UserRow(Account):
 class Registration(AccountRequest):
     email: str = Field(max_length=254, json_schema_extra={"format": "email"})
     username: str | None = Field(default=None, max_length=64)
+    password: SecretStr = Field(min_length=15, max_length=128)
     captcha_token: SecretStr = Field(min_length=1, max_length=2048)
 
 
 class EmailLink(AccountRequest):
     token: str = Field(pattern=r"^[a-zA-Z0-9_-]{43}$", json_schema_extra={"writeOnly": True})
-
-
-class Activation(EmailLink):
-    password: SecretStr = Field(min_length=15, max_length=128)
 
 
 class ProfileUpdate(AccountRequest):
@@ -196,16 +193,16 @@ def register(data: Registration, request: Request):
         try:
             if not registration.verify_captcha(data.captcha_token.get_secret_value(), request.app.state.database):
                 raise HTTPException(400, "Captcha verification failed")
-            request.app.state.accounts.request_link(data.email, data.username)
+            request.app.state.accounts.request_link(data.email, data.password.get_secret_value(), username=data.username)
         finally:
             REGISTRATION_SLOTS.release()
 
 
 @router.post("/api/auth/activate", status_code=201, dependencies=[Depends(require_request_header)])
-def activate(data: Activation, request: Request, response: Response) -> Account:
+def activate(data: EmailLink, request: Request, response: Response) -> Account:
     response.headers["Cache-Control"] = "no-store"
     with account_errors():
-        return request.app.state.accounts.activate(data.token, data.password.get_secret_value())
+        return request.app.state.accounts.activate(data.token)
 
 
 @router.patch("/api/auth/me")
@@ -225,7 +222,7 @@ def change_password(data: PasswordChange, request: Request, account: SignedIn):
 def change_email(data: EmailChange, request: Request, account: SignedIn):
     with account_errors():
         store = request.app.state.accounts
-        store.request_link(data.email, account=account, current=data.current_password.get_secret_value())
+        store.request_link(data.email, data.current_password.get_secret_value(), account=account)
 
 
 @router.post("/api/auth/confirm-email", status_code=204, dependencies=[Depends(require_request_header)])

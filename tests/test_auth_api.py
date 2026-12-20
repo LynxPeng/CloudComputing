@@ -66,7 +66,7 @@ class AuthApiTests(unittest.TestCase):
         return response.json()
 
     def signup(self, email="New@Example.org", **fields):
-        return self.client.post("/api/auth/register", json={"email": email, "captcha_token": "proof", **fields})
+        return self.client.post("/api/auth/register", json={"email": email, "captcha_token": "proof", "password": PASSWORD, **fields})
 
     def test_registration_smtp_ssl_and_activation_from_message(self):
         config = {
@@ -104,6 +104,7 @@ class AuthApiTests(unittest.TestCase):
             transport.login.assert_called_with(config["SMTP_USER"], config["SMTP_PASSWORD"])
             transport.send_message.assert_called_once()
             message = transport.send_message.call_args.args[0]
+            self.assertNotIn(PASSWORD, message.get_content())
             self.assertEqual(message["To"], "new@example.org")
             self.assertEqual(message["From"], config["SMTP_FROM"])
             link, = re.findall(r"https://\S+", message.get_content())
@@ -111,7 +112,7 @@ class AuthApiTests(unittest.TestCase):
             self.assertEqual((url.netloc, url.path, url.query), ("test.example.org", "/", ""))
             self.assertRegex(url.fragment, r"^activate=[A-Za-z0-9_-]{43}$")
             token = url.fragment.split("=")[1]
-            body = {"token": token, "password": PASSWORD}
+            body = {"token": token}
             created = self.client.post("/api/auth/activate", json=body)
             self.assertEqual(created.status_code, 201)
             self.assertNotIn(token, created.text)
@@ -125,7 +126,7 @@ class AuthApiTests(unittest.TestCase):
         self.client.headers.pop("X-TrainCloud-Request")
         self.assertEqual(self.signup().status_code, 403)
         token = secrets.token_urlsafe(32)
-        for action, data in (("activate", {"token": token, "password": PASSWORD}), ("confirm-email", {"token": token})):
+        for action, data in (("activate", {"token": token}), ("confirm-email", {"token": token})):
             result = self.client.post("/api/auth/" + action, json=data)
             self.assertEqual(result.status_code, 403)
             self.assertNotIn(token, result.text)
@@ -197,7 +198,10 @@ class AuthApiTests(unittest.TestCase):
             for email in ("invalid", "wrong@a..org", "a@example.org\r\nBcc:b@example.org", "a..b@a.org"):
                 self.assertEqual(self.signup(email).status_code, 422)
             self.assertEqual(self.signup(role="admin").status_code, 422)
-            self.assertEqual(self.signup(password=PASSWORD).status_code, 422)
+            self.assertEqual(self.signup(password="short").status_code, 422)
+            self.assertEqual(self.signup(password="x" * 129).status_code, 422)
+            missing = self.client.post("/api/auth/register", json={"email": "new@example.org", "captcha_token": "proof"})
+            self.assertEqual(missing.status_code, 422)
             self.assertEqual(self.signup(captcha_token="").status_code, 422)
             self.assertEqual(self.signup(username="!bad").status_code, 422)
             send.assert_not_called()
@@ -227,14 +231,17 @@ class AuthApiTests(unittest.TestCase):
             ).fetchone()
             self.assertTrue(1790 < pending["remaining"] <= 1800)
             self.assertEqual(pending["token_hash"], token_digest(token))
+            self.assertTrue(pending["password_hash"].startswith("$argon2"))
+            self.assertNotIn(PASSWORD, pending["password_hash"])
             self.assertFalse(connection.execute("SELECT 1 FROM app_account WHERE email = %s", (email,)).fetchone())
         login = {"email": email, "password": PASSWORD}
         self.assertEqual(self.client.post("/api/auth/login", json=login).status_code, 401)
         self.assertEqual(self.client.post("/api/auth/login", json={"username": "admin", "password": PASSWORD}).status_code, 422)
-        activation = {"token": token, "password": PASSWORD}
-        rejected = self.client.post("/api/auth/activate", json={**activation, "password": "short"})
+        activation = {"token": token}
+        rejected = self.client.post("/api/auth/activate", json={**activation, "password": PASSWORD + " replaced"})
         self.assertEqual(rejected.status_code, 422)
         self.assertNotIn(token, rejected.text)
+        self.assertNotIn(PASSWORD, rejected.text)
         result = self.client.post("/api/auth/activate", json=activation)
         self.assertEqual(result.status_code, 201, result.text)
         self.assertEqual(result.json()["role"], "user")
@@ -253,7 +260,7 @@ class AuthApiTests(unittest.TestCase):
             self.assertEqual(self.client.post("/api/auth/email", json=change).status_code, 204)
             self.assertEqual(self.client.get("/api/auth/me").json()["email"], email)
             confirm = {"token": send.call_args.args[1]}
-            self.assertEqual(self.client.post("/api/auth/activate", json={**confirm, "password": PASSWORD}).status_code, 410)
+            self.assertEqual(self.client.post("/api/auth/activate", json=confirm).status_code, 410)
             self.assertEqual(self.client.post("/api/auth/confirm-email", json=confirm).status_code, 204)
             self.assertEqual(self.client.post("/api/auth/confirm-email", json=confirm).status_code, 410)
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
@@ -271,7 +278,7 @@ class AuthApiTests(unittest.TestCase):
         with patch("traincloud.registration.verify_captcha", return_value=True), \
                 patch("traincloud.registration.send_link") as send:
             self.assertEqual(self.signup(username="named").status_code, 204)
-            first = {"token": send.call_args.args[1], "password": PASSWORD}
+            first = {"token": send.call_args.args[1]}
             self.assertEqual(self.signup("other@example.org", username="NAMED").status_code, 409)
             self.bootstrap()
             self.login("admin")
@@ -283,8 +290,22 @@ class AuthApiTests(unittest.TestCase):
             self.assertEqual(self.client.post("/api/auth/activate", json=first).status_code, 410)
             self.assertEqual(self.signup(username="Named").status_code, 204)
             self.assertEqual(self.client.post("/api/auth/activate", json=first).status_code, 410)
-            second = {**first, "token": send.call_args.args[1]}
+            second = {"token": send.call_args.args[1]}
             self.assertEqual(self.client.post("/api/auth/activate", json=second).json()["username"], "named")
+
+    def test_legacy_pending_registration_cannot_activate_without_password(self):
+        from traincloud.accounts import token_digest
+
+        token = secrets.token_urlsafe(32)
+        with app.state.database.connect() as connection:
+            connection.execute(
+                "INSERT INTO auth_email_link (token_hash, email, username) VALUES (%s, %s, %s)",
+                (token_digest(token), "new@example.org", "legacy"),
+            )
+        self.assertEqual(self.client.post("/api/auth/activate", json={"token": token}).status_code, 410)
+        with patch("traincloud.registration.verify_captcha", return_value=True), \
+                patch("traincloud.registration.send_link"):
+            self.assertEqual(self.signup(username="legacy").status_code, 204)
 
     def test_bind_existing_account_once(self):
         from traincloud.accounts import AccountStore
@@ -319,10 +340,10 @@ class AuthApiTests(unittest.TestCase):
                 return [job.result(timeout=10) for job in jobs]
 
         with patch("traincloud.registration.send_link") as send:
-            self.assertCountEqual(race(lambda: store.request_link("same@example.org")), ["ok", "IdentityTaken"])
+            self.assertCountEqual(race(lambda: store.request_link("same@example.org", PASSWORD)), ["ok", "IdentityTaken"])
             send.assert_called_once()
             token = send.call_args.args[1]
-            self.assertCountEqual(race(lambda: store.activate(token, PASSWORD)), ["ok", "InvalidLink"])
+            self.assertCountEqual(race(lambda: store.activate(token)), ["ok", "InvalidLink"])
         self.assertEqual(len(store.users()), 1)
 
     def test_login_session_revocation_and_admin_boundary(self):
