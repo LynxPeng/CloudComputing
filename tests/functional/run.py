@@ -207,6 +207,10 @@ def registration_and_upload(root, origin, password):
         post("auth/email", 204, json={**changed, "current_password": password[:9]})
         post("auth/confirm-email", 204, json={"token": token("changed")})
         post("auth/login", 200, json={**changed, "password": password[:9]})
+        # Also cover this endpoint when running the existing remote scenario collection.
+        profiles = client.get("/api/container-profiles").raise_for_status().json()
+        if profiles["prepare-data"][0]["id"] != "standard":
+            raise RuntimeError("Missing default data preparation profile")
         uploaded = post("models", 201, headers={"Content-Type": "application/gzip"},
                         content=(root / "sample.tar.gz").read_bytes()).json()
         version = uploaded["asset_version_id"]

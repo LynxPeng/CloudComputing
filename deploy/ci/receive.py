@@ -1,4 +1,4 @@
-"""Fixed SSH receiver for the Beijing K3s installation. Runs from a root-owned copy."""
+"""Fixed SSH receiver for the cloud K3s cluster. Runs from a root-owned copy."""
 import copy
 import io
 import json
@@ -146,7 +146,7 @@ def deploy(sha, code, web):
             except Exception:
                 print("Manual rollback required for", service, file=sys.stderr)
         raise
-    print("Healthy Beijing release", sha, flush=True)
+    print("Healthy cloud release", sha, flush=True)
 
 
 def main():

@@ -26,6 +26,18 @@ export type JobState =
   | 'canceled'
   | 'blocked';
 
+export type ContainerProfile = {
+  id: string;
+  name: string;
+  cpu_request: string;
+  cpu_limit: string | null;
+  memory_request: string;
+  memory_limit: string;
+  gpu_resource: string | null;
+};
+
+export type ProfileCatalog = Record<Stage, ContainerProfile[]>;
+
 export type Run = {
   id: string;
   stage: Stage;
@@ -33,6 +45,7 @@ export type Run = {
   attempt: number;
   message?: string | null;
   job_uid?: string | null;
+  container_profile?: ContainerProfile | null;
   result?: Record<string, unknown> | null;
   config: Record<string, unknown>;
 };

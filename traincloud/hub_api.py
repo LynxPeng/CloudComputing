@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 from uuid import UUID
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from traincloud.auth_api import SignedIn
 from traincloud.asset_api import TaskRequest, submit_task, task_detail
 from traincloud.huggingface_import import ModelImport, DatasetImport
@@ -14,13 +14,17 @@ router = APIRouter(prefix='/api')
 
 
 @router.post('/imports/huggingface/model', status_code=202)
-def submit_model(payload: ModelImport, request: Request, account: SignedIn):
-    return submit_task(TaskRequest(stage='import-model',config=payload.model_dump()), request.app.state.database, account)
+def submit_model(payload: ModelImport, request: Request, account: SignedIn,
+                 container_profile: str = Query("standard", min_length=1, max_length=64)):
+    task = TaskRequest(stage="import-model", config=payload.model_dump(), container_profile=container_profile)
+    return submit_task(task, request.app.state.database, account)
 
 
 @router.post('/imports/huggingface/dataset', status_code=202)
-def submit_dataset(payload: DatasetImport, request: Request, account: SignedIn):
-    return submit_task(TaskRequest(stage='import-dataset',config=payload.model_dump()), request.app.state.database, account)
+def submit_dataset(payload: DatasetImport, request: Request, account: SignedIn,
+                   container_profile: str = Query("standard", min_length=1, max_length=64)):
+    task = TaskRequest(stage="import-dataset", config=payload.model_dump(), container_profile=container_profile)
+    return submit_task(task, request.app.state.database, account)
 
 
 @router.get('/imports/{task_id}')

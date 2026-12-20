@@ -51,6 +51,31 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(response.status_code, 202, response.text)
         return self.seed('checkpoint', run_id=UUID(response.json()['id']), step=step)
 
+    def test_container_profiles_queue_resume_and_workflow(self):
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, TRAIN_DEVICE="cpu", CONTAINER_PROFILES="standard,compute"):
+            profiles = self.client.get("/api/container-profiles").json()
+            self.assertEqual([p["id"] for p in profiles["sft"]], ["standard", "compute"])
+            self.assertEqual(profiles["prepare-data"][0]["memory_limit"], "1024Mi")
+            self.assertEqual(profiles["sft"][0]["memory_limit"], "1792Mi")
+            checkpoint = self.checkpoint()
+            queue = self.client.post("/api/experiments", json={"name": "queue"}).json()["id"]
+            path = f"/api/experiments/{queue}/tasks"
+            payload = {"stage": "sft", "resume_checkpoint_id": checkpoint}
+            for invalid in ("memory", "unknown", {"cpu": "100"}):
+                self.assertEqual(self.client.post(path, json={**payload, "container_profile": invalid}).status_code, 422)
+            task = self.client.post(path, json={**payload, "container_profile": "compute"})
+            self.assertEqual(task.status_code, 202, task.text)
+            detail = self.client.get("/api/tasks/" + task.json()["id"]).json()
+            self.assertEqual(detail["container_profile"], profiles["sft"][1])
+            self.assertEqual(detail["config"], {"steps": 10})
+            stages = [{"stage": "prepare-data"}, {"stage": "sft", "container_profile": "compute"}]
+            workflow = self.client.post("/api/pipelines", json={"name": "mixed", "stages": stages})
+            runs = self.client.get("/api/pipelines/" + workflow.json()["id"]).json()["runs"]
+            self.assertEqual([r["container_profile"] for r in runs], [profiles["prepare-data"][0], profiles["sft"][1]])
+
     def test_flat_versions_filter_pagination_and_isolation(self):
         first = self.seed('prepared_dataset')
         second = self.seed('prepared_dataset', asset_id=UUID(first))

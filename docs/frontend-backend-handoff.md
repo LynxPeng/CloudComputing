@@ -32,6 +32,18 @@
 
 下文保留各阶段交接记录。历史镜像和地址仅代表对应日期的验证环境。
 
+## 任务容器配置
+
+登录后请求 `GET /api/container-profiles`。响应按阶段名索引，每阶段的第一项是标准档。列表为空表示该阶段当前不可用。界面展示 `cpu_request`、`cpu_limit`、`memory_request` 和 `memory_limit`。CPU 上限为空表示未设限，`gpu_resource` 非空表示该阶段申请一个 GPU 额度。列表表示部署允许提交的规格，节点空闲量由调度器在执行时判断。
+
+| 提交入口 | 传参 |
+| --- | --- |
+| `POST /api/tasks` 与 `POST /api/experiments/{id}/tasks` | 请求体顶层传 `"container_profile": "compute"`，可与 `resume_checkpoint_id` 同用 |
+| `POST /api/pipelines` | 每个 `stages[]` 项单独传 `container_profile`，与 `config` 同级 |
+| `POST /api/imports/huggingface/model` 和 `dataset` | 查询参数 `?container_profile=memory`，导入请求体保持原样 |
+
+省略时使用 `standard`。后端按阶段验证 ID，不接受任意资源对象或未开放的档位。无效配置返回 422。提交时把解析后的资源快照单独存入 `run.container_profile`，任务详情及实验中的任务返回该对象，旧任务可能为 null。原任务重试沿用已有快照，新建断点续训任务可另选档位。已保存的 GPU 资源与新部署不匹配时，控制器在创建 Job 前将任务标为失败并说明原因。规格表见 [README](../README.md#容器配置)。
+
 ## 2026-12-12 前后端联调
 
 本机工作台为 [TrainCloud](http://127.0.0.1:18089/)，开发服务器默认代理到 18088。Web 镜像为 `unified-20261212-r2`，API、控制器和训练镜像为 `hf-20261205-r4`。

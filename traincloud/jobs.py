@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from pydantic import BaseModel
+
 
 IMPORT_STAGES = frozenset({'import-model', 'import-dataset'})
 CPU_STAGES = frozenset({"prepare-data", "prepare-model"}) | IMPORT_STAGES
@@ -43,7 +45,46 @@ class JobSettings:
                 raise ValueError("NFS requires a server and an absolute artifact path")
 
 
-def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) -> dict:
+class ContainerProfile(BaseModel):
+    id: str
+    name: str
+    cpu_request: str
+    cpu_limit: str | None
+    memory_request: str
+    memory_limit: str
+    gpu_resource: str | None
+
+
+def container_profiles(stage: str, device: str, gpu_resource: str,
+                       settings: JobSettings | None = None) -> list[ContainerProfile]:
+    """The first profile preserves the original Job defaults, including legacy runs."""
+    gpu = gpu_resource if device == "cuda" and stage in GPU_STAGES else None
+    if device == "cpu":
+        cpu, memory = ("800m", "1792Mi") if stage in GPU_STAGES | IMPORT_STAGES else ("400m", "1024Mi")
+        standard = ContainerProfile(id="standard", name="标准", cpu_request=cpu, cpu_limit="1",
+                                    memory_request=memory, memory_limit=memory, gpu_resource=None)
+    else:
+        defaults = settings or JobSettings
+        standard = ContainerProfile(id="standard", name="标准", cpu_request=defaults.cpu_request, cpu_limit=None,
+                                    memory_request=defaults.memory_request, memory_limit=defaults.memory_limit,
+                                    gpu_resource=gpu)
+    compute_memory = "3Gi" if device == "cpu" else "4Gi"
+    extra_memory = "4Gi" if device == "cpu" else "6Gi"
+    return [
+        standard,
+        ContainerProfile(id="compute", name="计算增强", cpu_request="1500m", cpu_limit="2",
+                         memory_request=compute_memory, memory_limit=compute_memory, gpu_resource=gpu),
+        ContainerProfile(id="memory", name="内存增强", cpu_request="1", cpu_limit="1",
+                         memory_request=extra_memory, memory_limit=extra_memory, gpu_resource=gpu),
+    ]
+
+
+def job_name(run_id: UUID, attempt: int) -> str:
+    return f"train-{run_id.hex}-a{attempt}"
+
+
+def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
+                 profile: ContainerProfile | None = None) -> dict:
     if stage not in CPU_STAGES | GPU_STAGES:
         raise ValueError(f"Unsupported training stage: {stage}")
     if not 1 <= attempt <= 999999:
@@ -53,6 +94,10 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
     gpu = stage in GPU_STAGES and not cpu_only
     if gpu and not settings.gpu_resource:
         raise ValueError("GPU stages require a configured Kubernetes resource name")
+    if profile is None:
+        profile = container_profiles(stage, settings.train_device, settings.gpu_resource, settings)[0]
+    if profile.gpu_resource != (settings.gpu_resource if gpu else None):
+        raise ValueError("The selected GPU resource is no longer available for this stage")
 
     labels = {
         "app.kubernetes.io/name": "traincloud-worker",
@@ -60,7 +105,9 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
         "traincloud.io/stage": stage,
         "traincloud.io/attempt": str(attempt),
     }
-    limits: dict[str, str | int] = {"memory": settings.memory_limit}
+    limits: dict[str, str | int] = {"memory": profile.memory_limit}
+    if profile.cpu_limit:
+        limits["cpu"] = profile.cpu_limit
     if gpu:
         limits[settings.gpu_resource] = 1
     container = {
@@ -71,7 +118,7 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
         "env": [{"name": "LOGNAME", "value": "traincloud"}, {"name": "HOME", "value": "/tmp"}],
         "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
         "resources": {
-            "requests": {"cpu": settings.cpu_request, "memory": settings.memory_request},
+            "requests": {"cpu": profile.cpu_request, "memory": profile.memory_request},
             "limits": limits,
         },
         "volumeMounts": [{"name": "artifacts", "mountPath": "/artifacts"}],
@@ -109,10 +156,6 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
         }}],
     }
     if cpu_only:
-        # Reserve capacity for the actual stage, including the interpreter and data loaders.
-        cpu, memory = ("800m", "1792Mi") if needs_trainer else ("400m", "1024Mi")
-        container["resources"] = {"requests": {"cpu": cpu, "memory": memory},
-                                  "limits": {"cpu": "1", "memory": memory}}
         container["env"].append({"name": "TRAIN_DEVICE", "value": "cpu"})
         if settings.nfs_server:
             pod["volumes"] = [{"name": "artifacts", "nfs": {"server": settings.nfs_server,
@@ -134,7 +177,7 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings) 
         "apiVersion": "batch/v1",
         "kind": "Job",
         "metadata": {
-            "name": f"train-{run_id.hex}-a{attempt}",
+            "name": job_name(run_id, attempt),
             "namespace": settings.namespace,
             "labels": labels,
         },

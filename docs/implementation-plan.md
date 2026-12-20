@@ -1,7 +1,7 @@
 # 大模型训练云平台：初步实现方案与技术路线
 
 - 确认日期：2026-12-04
-- 北京演示采用[固定 CPU 计算节点](../deploy/overlays/cpu-demo/README.md)。管理员维护服务器和节点成员。控制器为就绪任务创建 Job，由 Kubernetes 按标签和资源请求选择节点，等待原因回传任务页。任务退出释放容器占用的资源，节点继续留在集群。保留本机 GPU 路线。
+- 云端服务器采用[固定 CPU 计算节点](../deploy/overlays/cpu-demo/README.md)。管理员维护服务器和节点成员。控制器为就绪任务创建 Job，由 Kubernetes 按标签和资源请求选择节点，等待原因回传任务页。任务退出释放容器占用的资源，节点继续留在集群。保留本机 GPU 路线。
 - 状态：方案已确认，实施已开始。实测结果与当前入口见 [实施进度](implementation-progress.md)。
 - 本地参考部署为 WSL2 + K3s。平台使用标准 Kubernetes API，交付同时覆盖独立 Linux 或云主机 Kubernetes 集群的部署路径。
 - 规划简报：[WSL 大模型训练云服务 Demo 实现方案](https://chatgpt.com/space/page_fc3b35bbe5208191abc03988731b7257)

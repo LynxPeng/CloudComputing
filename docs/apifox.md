@@ -4,17 +4,17 @@
 
 ## 第一次联调
 
-Specs 的 API Overview 列出本机直连、WSL 和北京演示三个服务器，本机直连排在首位。调试时仍须核对当前环境的前置 URL。全局安全认证使用登录返回的 Cookie，受保护接口默认继承。健康检查、注册挑战、注册、重发、激活、确认换绑、登录和退出显式使用 `security: []`。这些操作仍会检查各自的请求头、证明或一次性令牌。
+Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器三个入口，本机直连排在首位。调试时仍须核对当前环境的前置 URL。全局安全认证使用登录返回的 Cookie，受保护接口默认继承。健康检查、注册挑战、注册、重发、激活、确认换绑、登录和退出显式使用 `security: []`。这些操作仍会检查各自的请求头、证明或一次性令牌。
 
 1. 打开 CloudComputing，在左上角分支选择器选 **main**。进入「接口管理」，在「文档」阅读使用说明，在「TrainCloud」按业务目录选择接口。需要查看规范原文时打开左侧「Specs」。
 2. 在右上角选择下表中已配置的环境。接口路径自带 `/api`，前置 URL 无需追加路径。选择本地环境前先启动对应服务和端口转发。默认的 Mock 环境适合查看模拟结果，验证登录和权限要用真实服务。
 3. 在所选环境中创建 `email`、`password`，只填写个人本地值。使用 TrainCloud 的测试账号。Apifox 登录凭据仅供访问 Apifox 项目。
 
-| 环境 | 前置 URL | 使用条件 |
+| 连接目标 | 前置 URL | 使用条件 |
 | --- | --- | --- |
 | WSL 本地部署 | `http://127.0.0.1:18088` | 已运行 [本机启动脚本](../deploy/local/start-project.ps1)，18089 是工作台页面端口 |
 | 手动转发 API | `http://127.0.0.1:8000` | 在本地集群运行 `kubectl -n traincloud port-forward svc/traincloud-api 8000:8000` 并保持终端打开 |
-| 北京演示 | `https://101.200.144.116` | 使用 [运维交接中的当前 HTTPS 入口](beijing-operations.md#访问与证书)，先做只读检查 |
+| 云端服务器 | `https://101.200.144.116` | 使用 [运维交接中的当前 HTTPS 入口](cloud-operations.md#访问与证书)，先做只读检查 |
 
 在「TrainCloud → 登录与会话」打开 `Login`，发送 `POST /api/auth/login`。选择 JSON 请求体，检查请求头 `X-TrainCloud-Request: 1`。登录、退出和其余写请求都需要这个头。
 
@@ -36,7 +36,7 @@ Specs 的 API Overview 列出本机直连、WSL 和北京演示三个服务器�
 | `GET /api/tasks` | 200，返回有权查看的任务，空列表也有效 |
 | `POST /api/auth/logout` | 204，随后再次请求 `/api/auth/me` 应返回 401 |
 
-遇到 401 时，检查是否混用了 `localhost` 和 `127.0.0.1`、是否将 Secure Cookie 发往 HTTP，以及实际发出的 Cookie 中有无未解析的 `{{apiKey}}`。若鉴权模板重复注入 Cookie，在当前调试请求中关闭该项，保留 Cookie 管理器自动发送的会话。遇到 403 时，先读 `detail`，区分缺少请求头与账号权限不足。北京 Web 网关仅转发 `/api/`，检查 FastAPI 的 `/docs`、`/openapi.json` 或 `/healthz` 请直连 API 服务。
+遇到 401 时，检查是否混用了 `localhost` 和 `127.0.0.1`、是否将 Secure Cookie 发往 HTTP，以及实际发出的 Cookie 中有无未解析的 `{{apiKey}}`。若鉴权模板重复注入 Cookie，在当前调试请求中关闭该项，保留 Cookie 管理器自动发送的会话。遇到 403 时，先读 `detail`，区分缺少请求头与账号权限不足。云端服务器的 Web 网关仅转发 `/api/`，检查 FastAPI 的 `/docs`、`/openapi.json` 或 `/healthz` 请直连 API 服务。
 
 ## 注册与个人资料联调
 
@@ -54,14 +54,14 @@ Specs 的 API Overview 列出本机直连、WSL 和北京演示三个服务器�
 
 1. 在开发分支修改实现和规范。用本地 FastAPI 的 `/openapi.json` 比对变更，保留仓库规范中的中文业务分组、Cookie 鉴权、写请求头及二进制上传下载格式。部分响应的 Schema 仍为空，补充字段时对照实现与真实响应。
 2. 运行相关测试，检查 `git diff -- reference/TrainCloud.openapi.json docs/`。将实现、规范和说明一起提交评审。当前 CI 不会重新生成规范，直接覆盖为 FastAPI 原始输出会丢失上述补充信息。
-3. 合入 `main` 后，Git Webhook 通知 Apifox 拉取规范和文档。无须再执行 `apifox import` 或为每个开发分支建立跟踪。GitHub Actions 同时执行[测试与北京发布](../deploy/ci/README.md)，两条流程独立。只改文档也会触发发布。
+3. 合入 `main` 后，Git Webhook 通知 Apifox 拉取规范和文档。无须再执行 `apifox import` 或为每个开发分支建立跟踪。GitHub Actions 同时执行[测试与云端服务器发布](../deploy/ci/README.md)，两条流程独立。只改文档也会触发发布。
 4. 在「项目设置 → Git & Branches」核对仓库、Webhook 状态和 `main` 的提交。点该行「… → 查看日志」，分别检查 OpenAPI 和 Markdown。再打开变更的接口及文档核对实际内容。若提交落后，在确认远端已有目标文件后选择「重新同步」。
 
 ## 自动回归
 
 在 CloudComputing 的 `main` 分支，打开「接口管理 → 具体接口 → 测试用例」查看单个请求、输入参数和断言。在「自动化测试 → 测试场景」查找“后端 01”至“后端 08”，按业务流程执行。保存用例不会自动启动测试。
 
-**运行前请选「手动转发 API」环境**，地址为 `http://127.0.0.1:8000`。使用测试库和专用用户。场景会创建资产、任务与用户，场景 07 会修改密码。请勿选择北京演示或生产环境。Mock 只返回示例，不能验证数据库写入、权限和状态变化。
+**运行前请选「手动转发 API」环境**，地址为 `http://127.0.0.1:8000`。使用测试库和专用用户。场景会创建资产、任务与用户，场景 07 会修改密码。请勿连接云端服务器或生产环境。Mock 只返回示例，不能验证数据库写入、权限和状态变化。
 
 | 场景及 ID | 验证内容 | 运行条件 |
 | --- | --- | --- |

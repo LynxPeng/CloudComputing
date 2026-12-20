@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ProfileSummary } from './ContainerProfiles';
 import {
   Alert,
   App as AntdApp,
@@ -340,6 +341,7 @@ export function TasksWorkbench({
           label: '概览与资产血缘',
           children: (
             <div className="overview-stack">
+              {taskDetail.container_profile && <ProfileSummary profile={taskDetail.container_profile} />}
               {(Object.keys(taskDetail.inputs ?? {}).length > 0 ||
                 Object.keys(taskDetail.input_tasks ?? {}).length > 0 ||
                 (taskDetail.outputs ?? []).length > 0) && (

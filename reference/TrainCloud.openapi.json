@@ -25,7 +25,7 @@
     },
     {
       "url": "https://101.200.144.116",
-      "description": "北京演示环境，写操作会修改线上数据。Web 网关只转发 /api/ 路径。"
+      "description": "云端服务器，写操作会修改线上数据。Web 网关只转发 /api/ 路径。"
     }
   ],
   "security": [
@@ -2051,6 +2051,60 @@
         "description": "查询实验及其按位置排列的任务，查看每项任务的阶段、状态和依赖。"
       }
     },
+    "/api/container-profiles": {
+      "get": {
+        "summary": "List Container Profiles",
+        "operationId": "list_container_profiles_api_container_profiles_get",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ContainerProfile"
+                    }
+                  },
+                  "title": "Response List Container Profiles Api Container Profiles Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "训练任务"
+        ],
+        "description": "按阶段列出当前部署开放的容器配置，第一项为默认值。空列表表示阶段不可用。资源请求用于调度，实际空闲量以调度结果为准。"
+      }
+    },
     "/api/tasks": {
       "get": {
         "summary": "List Tasks",
@@ -2185,7 +2239,7 @@
             }
           }
         ],
-        "description": "提交独立任务并锁定输入版本。完整恢复时指定检查点，沿用原阶段、输入和配置。返回 202 表示已受理。"
+        "description": "提交独立任务并锁定输入版本。完整恢复时指定检查点，沿用原阶段、输入和配置。返回 202 表示已受理。 每个阶段可用 container_profile 指定容器规格 ID，默认 standard。"
       }
     },
     "/api/tasks/{task_id}": {
@@ -2241,7 +2295,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。"
+        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。 container_profile 为提交时锁定的资源配置，旧记录可为空。"
       }
     },
     "/api/experiments/{experiment_id}/tasks": {
@@ -2321,7 +2375,7 @@
         "tags": [
           "实验队列"
         ],
-        "description": "向 FIFO 队列末尾追加任务。输入可指定资产版本，也可引用同一队列中已有的上游任务。返回队列位置和任务 ID。"
+        "description": "向 FIFO 队列末尾追加任务。输入可指定资产版本，也可引用同一队列中已有的上游任务。返回队列位置和任务 ID。 每个阶段可用 container_profile 指定容器规格 ID，默认 standard。"
       }
     },
     "/api/overview": {
@@ -2433,6 +2487,19 @@
         ],
         "parameters": [
           {
+            "name": "container_profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "standard",
+              "title": "Container Profile"
+            },
+            "description": "对应导入阶段可选的容器规格 ID，省略时使用标准配置。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -2501,6 +2568,19 @@
           "Hugging Face 导入"
         ],
         "parameters": [
+          {
+            "name": "container_profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "standard",
+              "title": "Container Profile"
+            },
+            "description": "对应导入阶段可选的容器规格 ID，省略时使用标准配置。"
+          },
           {
             "name": "X-TrainCloud-Request",
             "in": "header",
@@ -3110,7 +3190,7 @@
             }
           }
         ],
-        "description": "按训练顺序一次提交一至七个不重复的阶段，返回流水线 ID。Hub 导入需单独提交。"
+        "description": "按训练顺序一次提交一至七个不重复的阶段，返回流水线 ID。Hub 导入需单独提交。 每个阶段可用 container_profile 指定容器规格 ID，默认 standard。"
       }
     },
     "/api/pipelines/{pipeline_id}": {
@@ -4552,6 +4632,14 @@
             ],
             "title": "Stage"
           },
+          "container_profile": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Container Profile",
+            "description": "从 /api/container-profiles 选择该阶段可用的容器规格 ID",
+            "default": "standard"
+          },
           "config": {
             "additionalProperties": true,
             "type": "object",
@@ -4596,6 +4684,14 @@
               "import-dataset"
             ],
             "title": "Stage"
+          },
+          "container_profile": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Container Profile",
+            "description": "从 /api/container-profiles 选择该阶段可用的容器规格 ID",
+            "default": "standard"
           },
           "config": {
             "additionalProperties": true,
@@ -4988,6 +5084,63 @@
           "email"
         ],
         "title": "ResendRegistration"
+      },
+      "ContainerProfile": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cpu_request": {
+            "type": "string",
+            "title": "Cpu Request"
+          },
+          "cpu_limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Limit"
+          },
+          "memory_request": {
+            "type": "string",
+            "title": "Memory Request"
+          },
+          "memory_limit": {
+            "type": "string",
+            "title": "Memory Limit"
+          },
+          "gpu_resource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Resource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "cpu_request",
+          "cpu_limit",
+          "memory_request",
+          "memory_limit",
+          "gpu_resource"
+        ],
+        "title": "ContainerProfile"
       }
     },
     "securitySchemes": {

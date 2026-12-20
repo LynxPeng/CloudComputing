@@ -3,6 +3,7 @@ import { TrainingFields } from './TrainingFields';
 import React, { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, ApiError, post } from '../api';
 import { Composer } from './Composer';
+import { ContainerProfiles } from './ContainerProfiles';
 import {
   ASSET_FORMAT_META,
   formatParameters,
@@ -19,6 +20,7 @@ import {
   type Experiment,
   type ExperimentDetail,
   type LaunchPreset,
+  type ProfileCatalog,
   type Stage,
 } from '../types';
 
@@ -190,6 +192,23 @@ export function TaskLauncher({
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [profiles, setProfiles] = useState<ProfileCatalog | null>(null);
+  const [profileIds, setProfileIds] = useState<Partial<Record<Stage, string>>>({});
+  const [profilesFailed, setProfilesFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let obsolete = false;
+    setProfilesFailed(false);
+    api<ProfileCatalog>('/container-profiles').then((data) => {
+      if (!obsolete) setProfiles(data);
+    }).catch((cause) => {
+      if (obsolete) return;
+      if (cause instanceof ApiError && cause.status === 401) onUnauthorized();
+      else setProfilesFailed(true);
+    });
+    return () => { obsolete = true; };
+  }, [reload, onUnauthorized]);
 
   // Load all user assets, versions, and experiments for dropdown pickers
   useEffect(() => {
@@ -307,11 +326,18 @@ export function TaskLauncher({
   const resumeTotalSteps = selectedCheckpoint?.source_total_steps;
   const resumeAtEnd = selectedCheckpoint?.can_full_resume === false;
   const activeStage = forkMode === 'resume' && resumeSourceTask ? resumeSourceTask.stage : stage;
+  const profileId = profileIds[activeStage] ?? 'standard';
+  const profileReady = profiles?.[activeStage]?.some((profile) => profile.id === profileId);
+  const profilePicker = profiles && (
+    <ContainerProfiles stage={activeStage} options={profiles[activeStage] ?? []} value={profileId}
+      onChange={(id) => setProfileIds((current) => ({ ...current, [activeStage]: id }))} />
+  );
   const outputKind = STAGE_OUTPUT_KIND[activeStage];
   const matchingOutputAssets = useMemo(() => assets.filter((a) => a.kind === outputKind), [assets, outputKind]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!profileReady) return;
     setSubmitting(true);
     setError('');
     try {
@@ -372,13 +398,13 @@ export function TaskLauncher({
       const directImport =
         !targetExperimentId && !outputAssetId && forkMode !== 'resume' && stage.startsWith('import-');
       const endpoint = directImport
-        ? '/imports/huggingface/' + stage.slice(7)
+        ? '/imports/huggingface/' + stage.slice(7) + '?container_profile=' + encodeURIComponent(profileId)
         : targetExperimentId
           ? `/experiments/${targetExperimentId}/tasks`
           : '/tasks';
       const result = await api<{ id: string; experiment_id?: string | null }>(
         endpoint,
-        post(directImport ? body.config : body),
+        post(directImport ? body.config : { ...body, container_profile: profileId }),
       );
       onTaskCreated(result.id, result.experiment_id ?? targetExperimentId);
     } catch (cause) {
@@ -421,8 +447,15 @@ export function TaskLauncher({
         </div>
       </div>
 
+      {profilesFailed && (
+        <div className="alert alert-danger" role="alert">
+          无法加载可用容器配置。<button type="button" className="btn-secondary btn-xs"
+            onClick={() => setReload((current) => current + 1)}>重新加载</button>
+        </div>
+      )}
+      {!profiles && !profilesFailed && <p role="status">正在加载容器配置…</p>}
       {launcherMode === 'pipeline' ? (
-        <Composer isAdmin={isAdmin} onClose={onClose} onCreated={onPipelineCreated} />
+        <Composer profiles={profiles} isAdmin={isAdmin} onClose={onClose} onCreated={onPipelineCreated} />
       ) : (
         <form className="composer-page" onSubmit={handleSubmit}>
           <section className="panel">
@@ -459,7 +492,7 @@ export function TaskLauncher({
                 />
                 <div>
                   <strong>断点续训</strong>
-                  <p className="muted text-xs">沿用原数据与配置，恢复优化器动量、调度器、随机状态和步数。</p>
+                  <p className="muted text-xs">沿用原数据与训练参数，恢复优化器动量、调度器、随机状态和步数。可重新选择容器配置。</p>
                 </div>
               </label>
             </div>
@@ -523,7 +556,7 @@ export function TaskLauncher({
 
           {forkMode === 'resume' ? (
             <section className="panel">
-              <h2 className="panel-title">3. 选择要恢复的检查点</h2>
+              <h2 className="panel-title">3. 选择检查点与容器配置</h2>
               <label className="form-field">
                 <span>已登记的检查点版本</span>
                 <select value={resumeCheckpointId} onChange={(e) => setResumeCheckpointId(e.target.value)}>
@@ -562,11 +595,12 @@ export function TaskLauncher({
                   )}
                 </div>
               )}
+              {resumeSourceTask && profilePicker}
             </section>
           ) : (
             <>
               <section className="panel">
-                <h2 className="panel-title">3. 选择阶段与输入资产版本</h2>
+                <h2 className="panel-title">3. 选择阶段、输入资产与容器配置</h2>
                 <div className="stage-pills-bar" role="radiogroup" aria-label="选择任务阶段">
                   {[...STAGES, ...IMPORTS].map((s) => (
                     <button
@@ -630,6 +664,7 @@ export function TaskLauncher({
                     );
                   })}
                 </div>
+                {profilePicker}
               </section>
 
               <section className="panel">
@@ -699,7 +734,7 @@ export function TaskLauncher({
             <button
               type="submit"
               className="btn-primary"
-              disabled={submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)}
+              disabled={!profileReady || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)}
             >
               {submitting
                 ? '正在提交任务…'

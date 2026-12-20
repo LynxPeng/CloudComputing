@@ -1,4 +1,5 @@
 import { TrainingFields } from './TrainingFields';
+import { ContainerProfiles } from './ContainerProfiles';
 import React, { useState, type FormEvent } from 'react';
 import { api, post } from '../api';
 import {
@@ -8,6 +9,7 @@ import {
   STAGES,
   stageMeta,
   type Experiment,
+  type ProfileCatalog,
   type PipelineStage as Stage,
 } from '../types';
 
@@ -120,16 +122,21 @@ function cleanEmptyStrings(obj: Record<string, unknown>): Record<string, unknown
 }
 
 export function Composer({
+  profiles,
   isAdmin,
   onClose,
   onCreated,
 }: {
+  profiles: ProfileCatalog | null;
   isAdmin: boolean;
   onClose: () => void;
   onCreated: (item: Experiment) => void;
 }) {
   const [name, setName] = useState('');
   const [steps, setSteps] = useState<DraftStage[]>([makeDraft('prepare-data')]);
+  const [profileIds, setProfileIds] = useState<Partial<Record<Stage, string>>>({});
+  const profilesReady = steps.every(({ stage }) =>
+    profiles?.[stage]?.some((profile) => profile.id === (profileIds[stage] ?? 'standard')));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [dataset, setDataset] = useState<UploadedDataset | null>(null);
@@ -234,18 +241,20 @@ export function Composer({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!profilesReady) return;
     setBusy(true);
     setError('');
     try {
       const payloadStages = steps.map((step) => {
+        const container_profile = profileIds[step.stage] ?? 'standard';
         if (step.jsonMode) {
           const parsed = JSON.parse(step.rawJson);
           if (!isRecord(parsed)) {
             throw new Error(`「${stageMeta(step.stage).label}」配置必须是 JSON 对象`);
           }
-          return { stage: step.stage, config: parsed };
+          return { stage: step.stage, config: parsed, container_profile };
         }
-        return { stage: step.stage, config: cleanEmptyStrings(step.config) };
+        return { stage: step.stage, config: cleanEmptyStrings(step.config), container_profile };
       });
       const item = await api<{ id: string }>('/pipelines', post({ name: name.trim(), stages: payloadStages }));
       onCreated({ id: item.id, name: name.trim(), created_at: new Date().toISOString() });
@@ -415,6 +424,11 @@ export function Composer({
                   </div>
                 </div>
 
+                {profiles && (
+                  <ContainerProfiles stage={step.stage} options={profiles[step.stage] ?? []}
+                    value={profileIds[step.stage] ?? 'standard'}
+                    onChange={(id) => setProfileIds((current) => ({ ...current, [step.stage]: id }))} />
+                )}
                 {step.jsonError && (
                   <div className="alert alert-danger" role="alert">
                     {step.jsonError}
@@ -467,7 +481,7 @@ export function Composer({
         <button type="button" className="btn-secondary" onClick={onClose}>
           取消
         </button>
-        <button type="submit" className="btn-primary" disabled={busy || !steps.length || !name.trim()}>
+        <button type="submit" className="btn-primary" disabled={busy || !profilesReady || !steps.length || !name.trim()}>
           {busy ? '正在提交…' : `提交训练实验（共 ${steps.length} 个阶段）`}
         </button>
       </div>

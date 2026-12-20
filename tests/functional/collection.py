@@ -161,6 +161,7 @@ def build_collection(origin, password, data, contract, live):
     get("model-lineage", f"b.families.length === 1 && b.root_id === '{data['model']}'"
         f" && b.nodes.some(n => n.id === '{checkpoint}') && b.nodes.some(n => n.relation === 'promotion')")
 
+    get("container-profiles", "b.sft[0].id === 'standard' && b['import-model'][0].gpu_resource === null")
     post("experiments", {"name": "FIFO"}, 201, save=("queue", "id"))
     get("experiments?mode=queue", "b.length === 1 && b[0].name === 'FIFO'")
     post("experiments/{{queue}}/tasks", {"stage": "prepare-data", "inputs": {"source": "{{raw}}"}},
@@ -174,8 +175,10 @@ def build_collection(origin, password, data, contract, live):
     post("tasks", {"stage": "sft", "inputs": {**inputs, "dataset": "{{raw}}"}}, 422)
     post("tasks", {"stage": "sft", "inputs": inputs, "resume_checkpoint_id": checkpoint}, 422)
     post("tasks", {"stage": "sft", "inputs": inputs}, 202, "b.status === 'waiting'", save=("task", "id"))
-    post("tasks", {"stage": "sft", "resume_checkpoint_id": checkpoint}, 202, save=("resumed", "id"))
-    get("tasks/{{resumed}}", f"b.inputs.resume.id === '{checkpoint}' && b.config.steps === 10")
+    post("tasks", {"stage": "sft", "resume_checkpoint_id": checkpoint, "container_profile": "compute"},
+         202, save=("resumed", "id"))
+    get("tasks/{{resumed}}", f"b.inputs.resume.id === '{checkpoint}' && b.config.steps === 10"
+        " && b.container_profile.id === 'compute'")
     get("tasks", "b.some(t => t.id === pm.environment.get('task'))")
     stages = ["prepare-data", "prepare-model", "pretrain", "continue-pretrain", "sft", "grpo", "evaluate"]
     for stage in stages[2:6]:

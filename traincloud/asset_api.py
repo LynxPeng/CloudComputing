@@ -16,7 +16,8 @@ from traincloud import catalog, model_lineage
 from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
 from traincloud.model_import import MODEL_FILE
-from traincloud.workflow import StageRequest, uses_python_reward
+from traincloud.jobs import ContainerProfile, GPU_STAGES, container_profiles
+from traincloud.workflow import STAGE_ORDER, StageRequest, uses_python_reward
 
 
 router = APIRouter(prefix="/api")
@@ -48,6 +49,30 @@ class TaskRequest(StageRequest):
     inputs: dict[Slot, UUID | TaskOutput] = Field(default_factory=dict)
     output_asset_id: UUID | None = None
     resume_checkpoint_id: UUID | None = None
+
+
+def available_profiles(stage: str) -> list[ContainerProfile]:
+    device = os.getenv("TRAIN_DEVICE", "cuda")
+    gpu = os.getenv("GPU_RESOURCE", "nvidia.com/gpu")
+    enabled = os.getenv("ENABLED_STAGES")
+    if enabled is not None and stage not in enabled.split(","):
+        return []
+    if device not in {"cpu", "cuda"} or (device == "cuda" and stage in GPU_STAGES and not gpu):
+        return []
+    allowed = {item.strip() for item in os.getenv("CONTAINER_PROFILES", "compute,memory").split(",")}
+    return [p for p in container_profiles(stage, device, gpu) if p.id == "standard" or p.id in allowed]
+
+
+def resolve_profile(step: StageRequest) -> dict:
+    for profile in available_profiles(step.stage):
+        if profile.id == step.container_profile:
+            return profile.model_dump()
+    raise HTTPException(422, f"{step.stage} 当前不支持所选容器配置，请刷新后重新选择")
+
+
+@router.get("/container-profiles")
+def list_container_profiles(account: SignedIn) -> dict[str, list[ContainerProfile]]:
+    return {stage: available_profiles(stage) for stage in STAGE_ORDER}
 
 
 @router.get("/assets")
@@ -270,6 +295,7 @@ def enqueue_task(experiment_id: UUID, payload: TaskRequest, request: Request, ac
 
 
 def submit_task(payload, db, account, experiment_id=None):
+    profile = resolve_profile(payload)
     with db.connect() as connection:
         if experiment_id is not None and db.lock_queue(connection, experiment_id, account.id) is None:
             raise HTTPException(404, "Writable experiment queue not found")
@@ -288,7 +314,8 @@ def submit_task(payload, db, account, experiment_id=None):
         if account.role != "admin" and uses_python_reward(StageRequest(stage=payload.stage, config=config)):
             raise HTTPException(403, "Python reward execution requires administrator access")
         return db.insert_task(connection, experiment_id=experiment_id, owner_id=account.id, stage=payload.stage,
-                              config=config, inputs=inputs, upstream=upstream, output_asset_id=payload.output_asset_id)
+                              config=config, inputs=inputs, upstream=upstream, output_asset_id=payload.output_asset_id,
+                              container_profile=profile)
 
 
 def resolve_inputs(connection, db, payload, owner_id, experiment_id):

@@ -21,7 +21,7 @@ from traincloud.database import Database
 from traincloud.dashboard_api import router as dashboard_router
 from traincloud.hub_api import router as hub_router
 from traincloud.accounts import AccountStore
-from traincloud.asset_api import authorize_upload_collection, router as asset_router
+from traincloud.asset_api import authorize_upload_collection, resolve_profile, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
 from traincloud.artifacts import run_directory
 from traincloud.prepare_data import MAX_UPLOAD_BYTES, PARQUET_MEDIA_TYPE
@@ -181,7 +181,9 @@ def submit_pipeline(payload: PipelineRequest, request: Request, account: SignedI
     if account.owner_scope is not None:
         for step in payload.stages:
             authorize_stage_inputs(db, step, account.id)
-    pipeline_id = db.submit(payload.name, [(item.stage, item.config) for item in payload.stages], account.id)
+    profiles = {item.stage: resolve_profile(item) for item in payload.stages}
+    pipeline_id = db.submit(payload.name, [(item.stage, item.config) for item in payload.stages], account.id,
+                            profiles=profiles)
     return {"id": pipeline_id}
 
 

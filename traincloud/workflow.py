@@ -13,6 +13,8 @@ STAGE_ORDER = {stage: position for position, stage in enumerate(Stage.__args__)}
 class StageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stage: Stage
+    container_profile: str = Field(default="standard", min_length=1, max_length=64,
+                                   description="从 /api/container-profiles 选择该阶段可用的容器规格 ID")
     config: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode='after')
@@ -27,6 +29,8 @@ class StageRequest(BaseModel):
     @field_validator("config")
     @classmethod
     def validate_config(cls, config):
+        if "container_profile" in config:
+            raise ValueError("Specify container_profile alongside config")
         try:
             encoded = json.dumps(config, allow_nan=False)
         except (OverflowError, ValueError) as error:

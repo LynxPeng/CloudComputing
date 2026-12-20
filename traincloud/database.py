@@ -23,16 +23,18 @@ class Database:
             connection.execute("SELECT pg_advisory_xact_lock(804196342)")
             connection.execute(schema)
 
-    def submit(self, name: str, stages: list[tuple[str, dict]], owner_id: UUID) -> UUID:
+    def submit(self, name: str, stages: list[tuple[str, dict]], owner_id: UUID,
+               *, profiles: dict[str, dict] | None = None) -> UUID:
         pipeline_id = uuid4()
         with self.connect() as connection:
             connection.execute("INSERT INTO pipeline (id, name, owner_id) VALUES (%s, %s, %s)",
                                (pipeline_id, name, owner_id))
             with connection.cursor() as cursor:
                 cursor.executemany(
-                    """INSERT INTO run (id, pipeline_id, position, stage, config, owner_id, publish_checkpoints)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-                    [(uuid4(), pipeline_id, index, stage, Jsonb(config), owner_id, stage in catalog.TRAINING_STAGES)
+                    """INSERT INTO run (id, pipeline_id, position, stage, config, owner_id, publish_checkpoints,
+                                        container_profile) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                    [(uuid4(), pipeline_id, index, stage, Jsonb(config), owner_id, stage in catalog.TRAINING_STAGES,
+                      Jsonb(profiles[stage]) if profiles is not None else None)
                      for index, (stage, config) in enumerate(stages)],
                 )
         return pipeline_id
@@ -58,16 +60,18 @@ class Database:
             (experiment_id, owner_id, owner_id),
         ).fetchone()
 
-    def insert_task(self, connection, *, experiment_id, owner_id, stage, config, inputs, upstream, output_asset_id):
+    def insert_task(self, connection, *, experiment_id, owner_id, stage, config, inputs, upstream, output_asset_id,
+                    container_profile=None):
         position = 0
         if experiment_id is not None:
             position = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 AS next FROM run WHERE pipeline_id = %s",
                                           (experiment_id,)).fetchone()["next"]
         run_id = uuid4()
         connection.execute(
-            """INSERT INTO run (id, pipeline_id, position, stage, config, owner_id, publish_checkpoints, output_asset_id)
-               VALUES (%s, %s, %s, %s, %s, %s, true, %s)""",
-            (run_id, experiment_id, position, stage, Jsonb(config), owner_id, output_asset_id),
+            """INSERT INTO run (id, pipeline_id, position, stage, config, owner_id, publish_checkpoints, output_asset_id,
+                                container_profile) VALUES (%s, %s, %s, %s, %s, %s, true, %s, %s)""",
+            (run_id, experiment_id, position, stage, Jsonb(config), owner_id, output_asset_id,
+             Jsonb(container_profile) if container_profile is not None else None),
         )
         catalog.attach_inputs(connection, run_id, inputs)
         with connection.cursor() as cursor:

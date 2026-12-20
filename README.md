@@ -6,19 +6,19 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 
 后端支持将公开 Hugging Face 模型、数据集导入为可复用资产版本，并按阶段配置详细训练参数。参数使用严格白名单校验，实际采用的 Trainer 与优化器配置可查询。接口示例、支持范围、网络出口配置与前端待办见 [Hugging Face 训练接口](docs/huggingface-training-api.md) 和 [前后端交接](docs/frontend-backend-handoff.md)。
 
-北京 CPU 演示使用[固定计算节点](deploy/overlays/cpu-demo/README.md)。管理员预先将计算节点加入 K3s。任务提交后由 Kubernetes 选择已有节点，资源不足时等待，任务结束后节点留在集群中。默认本地部署保留原 GPU 调度。
+云端服务器使用[固定 CPU 计算节点](deploy/overlays/cpu-demo/README.md)。管理员预先将计算节点加入 K3s。任务提交后由 Kubernetes 选择已有节点，资源不足时等待，任务结束后节点留在集群中。默认本地部署保留原 GPU 调度。
 
-维护现有北京环境请先看[北京演示集群运维交接](docs/beijing-operations.md)，其中列出访问入口、证书续期、节点与存储、线上配置差异和只读检查命令。
+维护现有部署前请先看[云端服务器运维交接](docs/cloud-operations.md)，其中列出访问入口、证书续期、节点与存储、线上配置差异和只读检查命令。
 
 ## 用 Apifox 查接口和联调
 
-打开 Apifox 的 **CloudComputing** 项目（`9165743`），确认左上角为默认分支 **`main`**。选择「北京演示」或已启动的「WSL 本地部署」环境，填写个人本地变量 `email` 和 `password`，在「接口管理 → TrainCloud → 登录与会话」依次运行 `Login` 和 `Me`。
+打开 Apifox 的 **CloudComputing** 项目（`9165743`），确认左上角为默认分支 **`main`**。按前置 URL 选择云端服务器，或选择已启动的「WSL 本地部署」环境，填写个人本地变量 `email` 和 `password`，在「接口管理 → TrainCloud → 登录与会话」依次运行 `Login` 和 `Me`。
 
 见 [Apifox 使用与同步指南](docs/apifox.md)，包括环境、Cookie、CLI 和同步排查。没有团队权限时，仍可直接查阅 [OpenAPI 文件](reference/TrainCloud.openapi.json) 和 [前后端交接](docs/frontend-backend-handoff.md)。
 
 ## 提交与部署
 
-接口变更时，把后端实现、`reference/TrainCloud.openapi.json` 和相关 `docs/*.md` 放在同一次评审中。合入 `main` 后，Apifox 通过 Git Webhook 同步文件，GitHub Actions 独立执行测试和北京发布。仅修改文档也会触发这条发布流程。
+接口变更时，把后端实现、`reference/TrainCloud.openapi.json` 和相关 `docs/*.md` 放在同一次评审中。合入 `main` 后，Apifox 通过 Git Webhook 同步文件，GitHub Actions 独立执行测试并发布到云端服务器。仅修改文档也会触发这条发布流程。
 
 运行 `./deploy/ci/publish.ps1 -Message "描述本次改动"` 会提交全部已跟踪改动及已暂存文件，再推送当前分支。新文件先用 `git add -- 文件名` 指定。只想提交部分改动时，单独选择文件或改动块并使用普通 Git 命令。见 [发布与回滚](deploy/ci/README.md) 和 [GitHub Actions](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml)。
 
@@ -94,7 +94,7 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 本地参考配置允许管理员上传和运行 Python 奖励插件。插件在训练容器内执行，并与训练作业共享所挂载的产物卷。普通用户可选择内置奖励。云集群的示例默认禁用上传 Python 代码。只有在管理员和作业代码可信时，由部署管理员同时为 API 和训练作业启用 `ALLOW_PYTHON_REWARDS`。
 
-### 本地前端连接北京演示服务
+### 本地前端连接云端服务器
 
 在 `web/.env.development.local` 写入下面一行，保存后重启 Vite。该文件不参与 Git 提交和镜像构建。
 
@@ -102,7 +102,7 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 TRAINCLOUD_API=https://101.200.144.116
 ```
 
-从项目根目录运行 `npm --prefix web run dev`，按终端打印的 `[TrainCloud] /api` 确认目标服务。用终端显示的 `http://localhost:<端口>/` 打开用户入口，管理入口为同一地址下的 `/admin`。**远程模式的注册、上传、训练和删除均会操作北京演示环境。** 本地与线上站点各自登录，邮件验证链接仍打开线上站点。
+从项目根目录运行 `npm --prefix web run dev`，按终端打印的 `[TrainCloud] /api` 确认目标服务。用终端显示的 `http://localhost:<端口>/` 打开用户入口，管理入口为同一地址下的 `/admin`。**远程模式的注册、上传、训练和删除均会修改云端服务器上的数据。** 本地与线上站点各自登录，邮件验证链接仍打开线上站点。
 
 浏览器只请求同源的 `/api/…`，由 Vite 转发到目标服务并校验证书。目标地址只填站点根地址，无需追加 `/api` 或开放后端跨域。仅在本机运行开发服务器。未登录时访问本地 `/api/auth/me` 应返回 401。
 
@@ -216,6 +216,7 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | 下载模型版本、检查点权重包或评估报告 | `GET /api/asset-versions/{id}/download` |
 | 上传数据或模型 | `POST /api/datasets` 或 `POST /api/models`。传 `collection_id` 可在现有资产下追加版本，响应含 `asset_version_id` |
 | 查看、提交独立任务 | `GET` 或 `POST /api/tasks`，`GET /api/tasks/{id}` |
+| 查看当前部署按阶段开放的容器配置 | `GET /api/container-profiles`，详见[容器配置](#容器配置) |
 | 创建实验队列并追加任务 | `POST /api/experiments`，`POST /api/experiments/{id}/tasks` |
 | 查看队列与排序后的任务 | `GET /api/experiments`，`GET /api/experiments/{id}` |
 | 取消、重试和查看任务结果 | `/api/tasks/{id}/cancel`、`retry`、`metrics`、`observations`、`export` |
@@ -241,6 +242,20 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 通过本机工作台或 API 端口转发，可运行 `python tests/verify_asset_queue.py http://127.0.0.1:8080` 验证队列、运行中的检查点分叉、跨实验复用和评估。
 
 版本列表及详情直接提供 `source_stage`、`source_total_steps` 和 `can_full_resume`；模型提升保留 `metadata.promoted_from_version_id`，引用同一检查点快照。下载的模型包只包含权重、配置与 Tokenizer，完整训练状态恢复仍使用平台内的检查点 ID。实验列表支持 `mode=queue` 筛选，包含 `task_count` 和 `succeeded_count`。具体字段、状态码、权限边界及前端替换兼容逻辑的入口见 [前后端交接文档](docs/frontend-backend-handoff.md#后端落实与前端接入契约2026-12-05)。
+
+### 容器配置
+
+在「发起任务」选择阶段或续训检查点后，按 CPU、内存请求和上限选择容器。训练流水线可逐阶段选配。标准档沿用原有配置。请求量影响调度，资源不足时任务会等待，选择更高上限可能延长等待时间。
+
+| 部署与档位 | CPU 请求 / 上限（核） | 内存请求 / 上限 |
+| --- | --- | --- |
+| CPU 标准 `standard`，数据和模型准备 | 0.4 / 1 | 1024 MiB / 1024 MiB |
+| CPU 标准 `standard`，导入、训练、评估 | 0.8 / 1 | 1792 MiB / 1792 MiB |
+| GPU 部署标准 `standard` | 0.25 / 未设 | 512 MiB / 4 GiB |
+| 计算增强 `compute` | 1.5 / 2 | CPU 部署 3 GiB，GPU 部署 4 GiB，请求等于上限 |
+| 内存增强 `memory` | 1 / 1 | CPU 部署 4 GiB，GPU 部署 6 GiB，请求等于上限 |
+
+GPU 部署中只有训练和评估阶段申请一个 GPU 额度。共享额度不保证独占显存。镜像、设备、节点选择和训练参数准入限制由部署管理。管理员可在 `traincloud-execution` 中用 `CONTAINER_PROFILES` 控制新任务可选的增强档，默认 `compute,memory`，空字符串仅开放标准档。按单节点可分配资源选择开放范围，更新后重启 API 使环境变量生效。API 和控制器应使用一致的设备、GPU 资源名和启用阶段配置。
 
 ## 模型分支图
 

@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from traincloud.artifacts import run_directory, write_json
 from traincloud import catalog
 from traincloud.database import Database
-from traincloud.jobs import CPU_STAGES, GPU_STAGES, JobSettings, training_job
+from traincloud.jobs import CPU_STAGES, GPU_STAGES, ContainerProfile, JobSettings, job_name, training_job
 
 
 log = logging.getLogger(__name__)
@@ -87,8 +87,7 @@ class Controller:
                     return
 
             namespace = self.settings.namespace
-            job_spec = training_job(run_id, run["attempt"], run["stage"], self.settings)
-            name = job_spec["metadata"]["name"]
+            name = job_name(run_id, run["attempt"])
             directory = run_directory(self.root, run_id, run["attempt"])
             try:
                 job = self.batch.read_namespaced_job(name, namespace, _request_timeout=10)
@@ -97,6 +96,13 @@ class Controller:
                     raise
                 if run["job_uid"] is not None:
                     self.update(connection, run_id, "failed", message="The Kubernetes Job is missing")
+                    return
+                try:
+                    saved = run.get("container_profile")
+                    profile = ContainerProfile.model_validate(saved) if saved is not None else None
+                    job_spec = training_job(run_id, run["attempt"], run["stage"], self.settings, profile)
+                except ValueError as exc:
+                    self.update(connection, run_id, "failed", message=str(exc))
                     return
                 if candidate["mode"] == "workflow":
                     # Preserve the workflow worker's existing run-based request and result contract.
@@ -149,7 +155,7 @@ class Controller:
 
     def cancel(self, connection, run):
         run_id = run["id"]
-        name = f"train-{run_id.hex}-a{run['attempt']}"
+        name = job_name(run_id, run["attempt"])
         namespace = self.settings.namespace
         try:
             job = self.batch.read_namespaced_job(name, namespace, _request_timeout=10)
