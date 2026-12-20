@@ -76,6 +76,8 @@ Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器�
 
 ### 运行完整后端回归
 
+仓库集合会从 `GET /api/examples` 提取模型版本摘要，调用 `POST /api/examples/{example_id}/use` 并核对资产来源。两种运行模式还会在隔离库登记 Tiny Shakespeare，验证数据版本和摘要。详见[示例接口](frontend-backend-handoff.md#官方示例)。
+
 在项目根目录激活项目 Conda 环境，使用 Node.js 24、可创建 schema 的本机 PostgreSQL 测试库。连接串仅设置在本机。以下是 PowerShell 示例。
 
 ```powershell

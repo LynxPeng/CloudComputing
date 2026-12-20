@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, ApiError, post } from '../api';
 import { Composer } from './Composer';
 import { ContainerProfiles } from './ContainerProfiles';
+import { registerExample } from './OfficialExamples';
+import { registeredExample, supportsExample, type OfficialExample } from '../officialExamples';
 import {
   ASSET_FORMAT_META,
   formatParameters,
@@ -166,7 +168,7 @@ export function TaskLauncher({
   const [selectedExperimentId, setSelectedExperimentId] = useState(preset?.experimentId ?? '');
   const [newQueueName, setNewQueueName] = useState('');
 
-  // Inputs map: value is either "ver:<uuid>" or "task:<uuid>"
+  // Inputs refer to a registered version, queue task or server example.
   const [inputs, setInputs] = useState<Partial<Record<SlotKey, string>>>(() => {
     const initial: Partial<Record<SlotKey, string>> = {};
     if (preset?.inputs) {
@@ -185,6 +187,8 @@ export function TaskLauncher({
 
   const [assets, setAssets] = useState<AssetSummary[]>([]);
   const [versions, setVersions] = useState<IndexedVersion[]>([]);
+  const [examples, setExamples] = useState<OfficialExample[]>([]);
+  const [examplesFailed, setExamplesFailed] = useState(false);
   const [experiments, setExperiments] = useState<Experiment[]>([]);
   const [queueTasks, setQueueTasks] = useState<Array<{ id: string; stage: Stage; position: number; status: string }>>(
     [],
@@ -215,6 +219,16 @@ export function TaskLauncher({
     if (launcherMode !== 'task') return;
     let obsolete = false;
     setLoadingCatalog(true);
+    api<OfficialExample[]>('/examples').then((items) => {
+      if (!obsolete) {
+        setExamples(items);
+        setExamplesFailed(false);
+      }
+    }).catch((cause) => {
+      if (obsolete) return;
+      if (cause instanceof ApiError && cause.status === 401) return onUnauthorized();
+      setExamplesFailed(true);
+    });
     async function allPages<T>(path: string): Promise<T[]> {
       const result: T[] = [];
       for (let offset = 0; !obsolete; offset += 100) {
@@ -287,6 +301,11 @@ export function TaskLauncher({
     [checkpointVersions, resumeCheckpointId, preset?.resumeCheckpoint],
   );
 
+  function exampleFor(value?: string) {
+    const version = versions.find((v) => 'ver:' + v.id === value);
+    return version ? registeredExample(version, examples) : examples.find((e) => 'example:' + e.id === value);
+  }
+
   function handleStageChange(nextStage: Stage) {
     setStage(nextStage);
     setError('');
@@ -294,6 +313,8 @@ export function TaskLauncher({
       Object.fromEntries(
         requiredSlotsFor(nextStage).flatMap(({ slot, formats }) => {
           const selected = current[slot];
+          const example = exampleFor(selected);
+          if (example) return supportsExample(example, slot, nextStage) ? [[slot, selected]] : [];
           const format = selected?.startsWith('ver:')
             ? versions.find((v) => 'ver:' + v.id === selected)?.format
             : queueTasks
@@ -347,6 +368,7 @@ export function TaskLauncher({
         targetExperimentId = selectedExperimentId;
       }
 
+      if (targetQueueMode === 'new' && !newQueueName.trim()) throw new Error('请输入新实验队列名称');
       let body: Record<string, unknown>;
       if (forkMode === 'resume') {
         if (!resumeCheckpointId) throw new Error('请选择要恢复的检查点版本');
@@ -363,21 +385,30 @@ export function TaskLauncher({
         const parsedConfig = jsonMode ? JSON.parse(rawJson) : config;
         if (!isRecord(parsedConfig)) throw new Error('配置必须是 JSON 对象');
         const resolvedInputs: Record<string, string | { task_id: string }> = {};
+        const selections = new Map<SlotKey, OfficialExample>();
         for (const spec of requiredSlotsFor(stage)) {
           const val = inputs[spec.slot];
           if (!val) {
             if (spec.required) throw new Error(`请选择「${SLOT_LABELS[spec.slot] ?? spec.slot}」`);
             continue;
           }
+          const item = exampleFor(val);
+          if (item && !supportsExample(item, spec.slot, stage, parsedConfig.metric))
+            throw new Error('请重新选择与任务匹配的官方示例');
           if (val.startsWith('task:')) {
             if (!queueTasks.some((t) => 'task:' + t.id === val) || targetQueueMode !== 'existing')
               throw new Error('请重新选择当前队列的上游任务');
             resolvedInputs[spec.slot] = { task_id: val.slice(5) };
           } else if (val.startsWith('ver:')) {
             resolvedInputs[spec.slot] = val.slice(4);
+          } else if (item) {
+            selections.set(spec.slot, item);
           } else {
-            resolvedInputs[spec.slot] = val;
+            throw new Error('请重新选择任务输入');
           }
+        }
+        for (const [slot, item] of selections) {
+          resolvedInputs[slot] = (await registerExample(item)).id;
         }
         body = {
           stage,
@@ -388,7 +419,6 @@ export function TaskLauncher({
       }
 
       if (targetQueueMode === 'new') {
-        if (!newQueueName.trim()) throw new Error('请输入新实验队列名称');
         const created = await api<Experiment>('/experiments', post({ name: newQueueName.trim() }));
         targetExperimentId = created.id;
         setExperiments((prev) => [created, ...prev]);
@@ -614,9 +644,17 @@ export function TaskLauncher({
                   ))}
                 </div>
 
+                {examplesFailed && <p role="status">官方示例加载失败，仍可选择已登记资产。</p>}
                 <div className="form-grid-2" style={{ marginTop: '1rem' }}>
                   {requiredSlotsFor(stage).map((spec) => {
-                    const compatibleVersions = versions.filter((v) => spec.formats.includes(v.format));
+                    const options = examples.filter((item) => supportsExample(item, spec.slot, stage, config.metric));
+                    const selected = exampleFor(inputs[spec.slot]);
+                    const compatibleVersions = versions.filter((v) => {
+                      if (!spec.formats.includes(v.format)) return false;
+                      const item = registeredExample(v, examples);
+                      return !item || (options.includes(item) &&
+                        (isAdmin || 'ver:' + v.id === inputs[spec.slot] || v.assetName !== item.name));
+                    });
                     const compatibleQueueTasks = queueTasks.filter((t) =>
                       spec.formats.includes(STAGE_OUTPUT_FORMAT[t.stage]),
                     );
@@ -637,6 +675,16 @@ export function TaskLauncher({
                                 ? `请选择${SLOT_LABELS[spec.slot] ?? spec.slot}…`
                                 : '不选择'}
                           </option>
+                          {selected && !options.includes(selected) && (
+                            <option disabled value={inputs[spec.slot]}>请重新选择与任务匹配的示例</option>
+                          )}
+                          {options.length > 0 && (
+                            <optgroup label="官方示例">
+                              {options.map((item) => (
+                                <option key={item.id} value={'example:' + item.id}>{item.name}</option>
+                              ))}
+                            </optgroup>
+                          )}
                           {compatibleQueueTasks.length > 0 && (
                             <optgroup label="同队列上游任务产出（自动锁定）">
                               {compatibleQueueTasks.map((t) => (
@@ -654,7 +702,8 @@ export function TaskLauncher({
                             ))}
                           </optgroup>
                         </select>
-                        {compatibleVersions.length === 0 && !loadingCatalog && (
+                        {selected && <span className="field-hint muted">{selected.description}</span>}
+                        {!options.length && !compatibleVersions.length && !compatibleQueueTasks.length && !loadingCatalog && (
                           <span className="field-hint muted">
                             暂无兼容版本（需要：{spec.formats.map((f) => ASSET_FORMAT_META[f]?.label ?? f).join(' / ')}
                             ）

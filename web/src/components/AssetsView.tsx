@@ -16,6 +16,7 @@ import {
 import { api, ApiError, post } from '../api';
 import { downloadUrl } from '../portal';
 import { ModelTreeView, ModelViewSwitch } from './ModelTreeView';
+import { OfficialExamples } from './OfficialExamples';
 import {
   asNumber,
   asString,
@@ -170,7 +171,7 @@ function VersionLineagePanel({
           <h5 className="lineage-col-title">上游输入版本（{upstreamEntries.length}）</h5>
           {upstreamEntries.length === 0 ? (
             <Text type="secondary" style={{ fontSize: 12 }}>
-              直接上传或无上游资产记录
+              无上游资产记录
             </Text>
           ) : (
             <div className="lineage-node-list">
@@ -215,7 +216,9 @@ function VersionLineagePanel({
               </Button>
             ) : (
               <Text type="secondary" style={{ fontSize: 12 }}>
-                来源：用户直接上传
+                {isRecord(detail.metadata?.source) && detail.metadata.source.provider === 'traincloud'
+                  ? '来源为 TrainCloud 官方示例'
+                  : '由用户上传或导入'}
               </Text>
             )}
           </div>
@@ -555,6 +558,17 @@ export function AssetsView({
             )}
 
             {kind !== 'report' && (
+              <OfficialExamples key={kind} kind={kind} onUnauthorized={onUnauthorized}
+                onSelect={async ({ asset_id, id }) => {
+                  setSearch('');
+                  await loadAssets();
+                  setSelectedId(asset_id);
+                  setExpandedVersionId(id);
+                  if (selectedId === asset_id) await loadDetail(asset_id, id);
+                }} />
+            )}
+
+            {kind !== 'report' && (
               <Button
                 icon={<UploadOutlined />}
                 block
@@ -888,7 +902,10 @@ export function AssetsView({
                                     onClick={() =>
                                       onLaunch({
                                         mode: 'task',
-                                        stage: 'pretrain',
+                                        stage: isRecord(version.metadata?.source) && version.metadata.source.provider === 'traincloud'
+                                          ? (Array.isArray(version.metadata.fields) && version.metadata.fields.includes('completion')
+                                            ? 'sft' : 'continue-pretrain')
+                                          : 'pretrain',
                                         inputs: { dataset: version.id },
                                       })
                                     }

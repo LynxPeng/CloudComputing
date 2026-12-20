@@ -161,6 +161,10 @@ def build_collection(origin, password, data, contract, live):
     get("model-lineage", f"b.families.length === 1 && b.root_id === '{data['model']}'"
         f" && b.nodes.some(n => n.id === '{checkpoint}') && b.nodes.some(n => n.relation === 'promotion')")
 
+    get("examples", "b.some(x => x.kind === 'model') && b.some(x => x.kind === 'dataset')",
+        save=("example_revision", "find(x => x.id === 'nano-gpt').revision"))
+    post("examples/nano-gpt/use?revision={{example_revision}}", None, 200, save=("official_model", "id"))
+    get("asset-versions/{{official_model}}", "b.format === 'model' && b.metadata.source.example_id === 'nano-gpt'")
     get("container-profiles", "b.sft[0].id === 'standard' && b['import-model'][0].gpu_resource === null")
     post("experiments", {"name": "FIFO"}, 201, save=("queue", "id"))
     get("experiments?mode=queue", "b.length === 1 && b[0].name === 'FIFO'")

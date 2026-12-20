@@ -8,3 +8,4 @@ web/node_modules/
 web/dist/
 debug.log
 tests/functional/node_modules/
+traincloud/_example_data.py

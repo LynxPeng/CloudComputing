@@ -17,6 +17,7 @@ import {
   UploadOutlined,
 } from '@ant-design/icons';
 import { api, ApiError } from '../api';
+import { OfficialExamples } from './OfficialExamples';
 import { downloadUrl } from '../portal';
 import { type ModelNode, type ModelTreeData, type ModelFamily } from '../modelTree';
 import {
@@ -308,6 +309,12 @@ export function ModelTreeView({ initialAssetId, initialVersionId, onUpload, onUn
           <h2>模型与检查点</h2>
         </div>
         <ModelViewSwitch tree onChange={() => actions.onList(selected)} />
+        <OfficialExamples kind="model" onUnauthorized={onUnauthorized} onSelect={({ id }) => {
+          setSearch('');
+          setFocus(id);
+          setTarget(id);
+          setRefresh((value) => value + 1);
+        }} />
         <div className="mt-import">
           <Button icon={<UploadOutlined />} onClick={onUpload}>
             导入模型

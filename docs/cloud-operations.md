@@ -99,6 +99,10 @@ NFS 导出配置位于 `/etc/exports.d/traincloud.exports`，仅允许 `172.29.4
 
 ### 集群配置与离线镜像
 
+仓库的[官方示例](../README.md#官方测试示例)尚未在云端发布验证。镜像构建复制 `traincloud/fixtures`，应用发布时 [pack_examples.py](../deploy/ci/pack_examples.py) 将示例编码到同一版本 ConfigMap 的 `_example_data.py`。CI 打包后调用接收程序的 `unpack` 检查 8 MiB 压缩包与 900,000 字节代码上限。新增示例前应检查剩余空间。
+
+首次选用将完整文件原子发布到 `/artifacts/examples/<示例 ID>/<内容摘要>/`，数据库按账号登记。历史版本可能仍被任务引用，迁移或备份须保留。上线后可登录查看目录，重复选用同一示例核对版本 ID，再检查模型下载和数据分集。仅查看示例不会创建训练任务。
+
 **不要用仓库的通用清单直接覆盖云端服务器的现有配置。** 线上基础目录为 `/opt/traincloud/static-1220`。其中的 `deploy/overlays/cpu-demo/kustomization.yaml` 额外设置了 `ARTIFACT_NFS_SERVER=172.29.4.27` 与 `ARTIFACT_NFS_PATH=/srv/traincloud/artifacts`。漏掉任一项都会影响跨节点作业。重应用基础清单时还要核对版本挂载，必要时按发布说明重跑当前 `main`。
 
 | 变更范围 | 维护方式 |

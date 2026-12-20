@@ -14,6 +14,7 @@ _QUERY = """
            CASE WHEN r.config ? 'steps' THEN jsonb_build_object('steps', r.config->'steps') END AS source_config,
            model.version_id IS NOT NULL AND data.version_id IS NOT NULL AS registered_inputs,
            v.metadata #>> '{source,repo_id}' AS repo_id, v.metadata->>'architecture' AS architecture,
+           v.metadata #>> '{source,example_id}' AS example_id,
            v.metadata->'parameters' AS parameters,
            v.metadata->>'promoted_from_version_id' AS promoted,
            v.metadata->'input_versions' AS inputs, v.storage_path,
@@ -112,7 +113,7 @@ def _family_roots(nodes):
 
 
 def _public_node(row):
-    fields = ("id", "name", "asset_id", "owner_id", "version", "format", "step", "created_at", "repo_id",
+    fields = ("id", "name", "asset_id", "owner_id", "version", "format", "step", "created_at", "repo_id", "example_id",
               "source_run_id", "source_stage", "source_attempt", "source_status", "experiment_id", "experiment_name",
               "parent_id", "relation", "start_mode", "source_config", "registered_inputs")
     node = {key: row.get(key) for key in fields}

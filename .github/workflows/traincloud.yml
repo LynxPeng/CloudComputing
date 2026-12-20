@@ -70,9 +70,11 @@ jobs:
       - run: npm --prefix web run build
       - name: Package this revision
         run: |
+          python3 deploy/ci/pack_examples.py
           printf '%s\n' "$GITHUB_SHA" > REVISION
           sha256sum requirements*.txt > RUNTIME
-          zip -q release.zip REVISION RUNTIME traincloud/*.py traincloud/*.sql web/dist/index.html web/dist/assets/*
+          zip -q -X -9 release.zip REVISION RUNTIME traincloud/*.py traincloud/*.sql web/dist/index.html web/dist/assets/*
+          python3 -c "from pathlib import Path; from deploy.ci.receive import unpack; unpack(Path('release.zip').read_bytes(), Path('RUNTIME').read_bytes())"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ github.sha }}
