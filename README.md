@@ -6,6 +6,8 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 
 北京 CPU 演示使用[固定计算节点](deploy/overlays/cpu-demo/README.md)。管理员预先将计算节点加入 K3s。任务提交后由 Kubernetes 选择已有节点，资源不足时等待，任务结束后节点留在集群中。默认本地部署保留原 GPU 调度。
 
+维护现有北京环境请先看[北京演示集群运维交接](docs/beijing-operations.md)，其中列出访问入口、证书续期、节点与存储、线上配置差异和只读检查命令。
+
 ## 提交与部署
 
 运行 `./deploy/ci/publish.ps1 -Message "描述本次改动"` 提交和推送。首次添加的文件请先用 `git add -- 文件名` 指定。推送到 main 会自动测试并部署到北京，其他分支的 PR 仅运行检查。见 [发布与回滚](deploy/ci/README.md) 和 [GitHub Actions](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml)。

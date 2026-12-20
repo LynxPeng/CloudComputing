@@ -51,6 +51,12 @@ patches:
                   - name: https
                     containerPort: 8443
                     hostPort: 443
+                  - name: https-alt
+                    containerPort: 7443
+                    hostPort: 7443
+                  - name: redirect-alt
+                    containerPort: 7080
+                    hostPort: 7080
                 volumeMounts:
                   - name: https
                     mountPath: /etc/traincloud/tls

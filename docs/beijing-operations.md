@@ -1,0 +1,144 @@
+# 北京演示集群运维交接
+
+核对日期为 2026-12-20（北京时间）。本文只描述华北 2 的 TrainCloud 实例。更换服务器、证书方案或发布流程后，直接修订对应章节。IP、版本和资源量以操作前的查询结果为准。
+
+| 要做的事 | 先看这里 |
+|---|---|
+| 访问演示、确认账号或处理浏览器警告 | [访问与证书](#访问与证书) |
+| 登录服务器、核对安全组或更换节点 | [服务器与网络](#服务器与网络) |
+| 排查任务等待、内存不足或文件不可见 | [任务调度与存储](#任务调度与存储) |
+| 修改代码、更新镜像或恢复发布 | [部署与发布](#部署与发布) |
+| 确认线上是否正常 | [只读检查](#只读检查) · [验收范围](#验收范围) |
+
+## 访问与证书
+
+### 站点和账号
+
+| 入口 | 行为 |
+|---|---|
+| [主入口](https://101.200.144.116/) | 主节点 TCP 443 → Web Pod 8443 |
+| [备用入口](https://101.200.144.116:7443/) | 主节点 TCP 7443 → Web Pod 7443，与主入口共用站点和证书 |
+| [HTTP 跳转](http://101.200.144.116:7080/) | 7080 返回 308，保留路径和查询参数，转到同一主机的 HTTPS 7443 |
+| TCP 80 | 平时没有网页监听。Certbot 的 HTTP-01 验证临时占用此端口，需保持公网可达 |
+
+- 同一登录页按角色分流。`admin` 进入集群管理，`demo` 进入用户工作台。初始凭据位于部署者 Windows 账户下的 `%USERPROFILE%\.traincloud\beijing-static-1220\login.txt`。改密后以现有账号为准。不要把密码、会话、私钥、入群令牌或 Secret 内容写入仓库、命令输出或聊天记录。
+- Nginx 将 `/api/` 转发到 `traincloud-api:8000`，前端使用同源接口。`AUTH_COOKIE_SECURE=true`，登录与 API 调用直接使用 HTTPS。普通用户访问 `/api/admin/cluster` 应收到 403，未登录访问 `/api/auth/me` 返回 401 属于预期行为。
+
+### 域名
+
+`王菁芃大作业.site` 的 ASCII 名为 `xn--vhq83a48sdq1apwprwb.site`。阿里云已启用根记录 `@ A 101.200.144.116`，TTL 600 秒。`dns3.hichina.com`、`dns4.hichina.com` 均已返回此 IP。未配置 `www`。
+
+用户已反馈完成实名操作。核对时注册商接口仍返回 `NONAUDIT`，注册局显示 `clientHold`，公共 DNS 返回 `NXDOMAIN`。先复查[注册局状态](https://rdap.radix.host/rdap/domain/xn--vhq83a48sdq1apwprwb.site)和公共解析，避免重复添加 A 记录。锁定解除、ICP 备案和域名证书分别确认。北京节点尚未确认完成备案，非标准端口同样适用[阿里云备案要求](https://help.aliyun.com/zh/icp-filing/basic-icp-service/user-guide/icp-filing-server-access-information-check)。现有证书仅覆盖公网 IPv4。
+
+### IP 证书与自动续期
+
+当前使用 [Let’s Encrypt 短期 IP 证书](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)。签发和续期在主节点完成。证书约六天有效，续期后指纹会改变，使用系统信任库验证。旧的本机 `beijing.crt` 属于自签名阶段，不再用作验证依据。
+
+| 主节点位置 | 用途 |
+|---|---|
+| `/opt/traincloud/ip-tls/env/bin/certbot` | 独立安装的 Certbot 5.12.1，证书名 `traincloud-ip`，配置 `shortlived`、`standalone` |
+| `/etc/letsencrypt/renewal/traincloud-ip.conf`、`/etc/letsencrypt/live/traincloud-ip/` | 续期配置、证书链和私钥。仅在主机上处理私钥 |
+| `/etc/systemd/system/traincloud-ip-tls.timer` 和同名 `.service` | 定时器已启用。主机时间每天 02:10 和 14:10 起随机延后最多 45 分钟检查一次 |
+| `/opt/traincloud/ip-tls/apply` | 续期检查成功后校验 IP 和证书链，按需更新 `traincloud/traincloud-tls`，等待 Pod 内 `/etc/traincloud/tls` 同步，校验 Nginx 配置、热加载并验证两个端口 |
+
+- 若证书即将过期，先检查定时器、服务日志、80 端口占用和公网可达性。若磁盘证书已更新而线上仍旧，依次比较磁盘、Secret 的公开证书、Pod 挂载和公网证书。更换 IP 时同步更新证书申请和 `apply` 内的目标地址。新增域名证书时注意定时任务会维护当前 Secret，避免互相覆盖。
+- 原 Chrome 会话曾在拿到新证书后仍显示红色警告，原因尚未确认。独立 Chrome 会话、Windows 和 Node.js 均验证通过。再遇到时对照浏览器证书、全新会话、直连和代理路径，在警告解除前不要输入凭据。保留证书校验。
+
+## 服务器与网络
+
+三台阿里云 ECS 均位于 `cn-beijing-f`，经济型 e、按量付费 `PostPaid`、非抢占 `NoSpot`。固定使用这三台机器，任务结束不会释放 ECS，空闲仍会计费。平台只调度 Kubernetes Job。没有按任务购买或回收服务器的服务。
+
+| K3s 节点 | 规格 | ECS 实例 ID | 私网 IP | 公网 IP |
+|---|---|---|---|---|
+| `traincloud-master` | 2 核 4 GiB · `ecs.e-c1m2.large` | `i-2ze5odpg1mqt9sqpwo0v` | `172.29.4.27` | `101.200.144.116` |
+| `worker-01` | 2 核 8 GiB · `ecs.e-c1m4.large` | `i-2ze2gpoussht5cyo9avj` | `172.29.4.29` | `101.201.69.166` |
+| `worker-02` | 4 核 8 GiB · `ecs.e-c1m2.xlarge` | `i-2ze63eb81bve3qiqk3c9` | `172.29.4.28` | `112.125.88.62` |
+
+- VPC `vpc-2zes81vm42ei03j5vqm3a`，交换机 `vsw-2zegq9w4p4mhu0eq449hh`。集群节点、数据库和共享文件通信走内网。计算节点通过 `https://172.29.4.27:6443` 入群。
+- 共享安全组 `sg-2zehbju6z3uz5t6j7e52` 覆盖三台 ECS。当前公网 IPv4 入站允许 TCP 22、80、443、3389 和 ICMP。主节点另绑定 `sg-2zed9irfrwuumizhewgk`，仅为 7080、7443 放行 `0.0.0.0/0`。规则允许和服务实际监听要分别查。变更共享组会影响两台计算节点及 SSH 发布通道。
+- Ubuntu 24.04.5 LTS amd64，K3s `v1.37.3+k3s1`，containerd `2.3.7-k3s1`。主节点启用 `k3s`、`nfs-server`，计算节点启用 `k3s-agent`。配置在 `/etc/rancher/k3s/config.yaml`，其中可能含凭据。主节点启用 Secret 加密并禁用 Traefik 和 ServiceLB，网页直接使用 `hostPort`。
+- 本机已配置 Workbench CLI 的 `default` 配置。使用 `alibabacloud-workbench-cli` 技能，先核对地域、实例 ID 和目标路径。`worker-01` 核对时存在 `/var/run/reboot-required`，未重启，维护前重新检查节点上是否有运行任务。
+
+## 任务调度与存储
+
+### 调度规则
+
+主节点承载网页、API、任务控制器、PostgreSQL 和共享存储。`traincloud` 命名空间的 `traincloud-execution` ConfigMap 选择 `TRAIN_DEVICE=cpu`。两台计算节点使用标签 `traincloud.io/worker=cpu` 和同名 `NoSchedule` 污点，控制器通过 `CPU_NODE_SELECTOR`、`CPU_TOLERATIONS` 生成工作 Pod。
+
+每个 Job 的 Pod 只能放到一台计算节点，同一节点可以运行多个 Pod。两台机器各为系统预留 350m CPU 和 650 MiB 内存，核对时可分配 CPU 分别为 1650m、3650m。判断任务能否放下时，按单个节点的可分配量扣除已调度请求，并查看 Pod 调度事件。
+
+| 每个 Pod | CPU 请求 / 上限 | 内存请求及上限 |
+|---|---|---|
+| 数据准备、分词与模型准备 | 400m / 1 核 | 1024 MiB |
+| 模型或数据集导入、各训练阶段、评估 | 800m / 1 核 | 1792 MiB |
+
+- 资源值由 [jobs.py](../traincloud/jobs.py) 固定，用户自选 CPU 与内存仍是待实现需求。资源不足时等待，可取消。Job 默认期限 14400 秒，包含调度等待时间。
+- 北京配置上限为 `MAX_MODEL_PARAMETERS=15000000`、`MAX_TRAIN_BATCH_SIZE=4`、`MAX_SEQUENCE_LENGTH=256`。这些上限不保证所有组合都能在内存限制内运行。`ALLOW_PYTHON_REWARDS=false`，未配置 GPU 和外部 MLflow 跟踪地址。
+- [controller.py](../traincloud/controller.py) 负责读取环境并协调 Job。修改 CPU 资源规则时同步检查 [静态调度测试](../tests/test_static_cpu.py)，保留 [WSL 本地 GPU 配置](../deploy/overlays/local/kustomization.yaml) 的独立行为。
+
+### 持久化与恢复边界
+
+| 数据 | 主节点实现 | 恢复时注意 |
+|---|---|---|
+| 账号、会话、任务状态、资产登记 | `traincloud-postgres` StatefulSet，`postgres:17.7-bookworm`，Secret `traincloud-database`，PVC `database-traincloud-postgres-0`，5 GiB | 本机 `local-path` 卷，回收策略 `Delete`。删除 PVC 可能同时删除数据库数据 |
+| 数据文件、检查点、模型和日志 | PVC `traincloud-artifacts` → 本地 PV `traincloud-static-artifacts`，10 GiB，`/srv/traincloud/artifacts`，回收策略 `Retain` | API 与控制器挂载 PVC，计算 Pod 通过内网 NFS 访问同一目录，容器内统一映射为 `/artifacts` |
+
+NFS 导出配置位于 `/etc/exports.d/traincloud.exports`，仅允许 `172.29.4.29` 和 `172.29.4.28`，使用 `all_squash` 和 UID/GID 10001。计算节点安装了 `nfs-common`。新增或替换节点要同步核对导出名单、主机地址、挂载权限、标签、污点和本地镜像。
+
+数据库和产物都依赖单台主节点的磁盘。当前环境使用新建数据库，未迁入旧环境记录。迁机或释放主节点前先检查在途任务，一致地备份 PostgreSQL 和产物目录，核实可恢复性。GitHub 发布包不包含这些数据。
+
+## 部署与发布
+
+### 代码和线上版本
+
+- Windows 工作区为 `D:\Projects\CloudComputing`，私有仓库 [LynxPeng/CloudComputing](https://github.com/LynxPeng/CloudComputing)。确认线上版本时，核对 API、控制器和网页三个 Deployment 的 `traincloud.io/revision`，应与 [最近一次成功部署到北京的提交](https://github.com/LynxPeng/CloudComputing/actions/workflows/traincloud.yml?query=branch%3Amain) 一致。只看本地 HEAD 无法确认线上版本。
+- [GitHub Actions](../.github/workflows/traincloud.yml) 对 `main`、`codex/**` 推送和 PR 执行测试。推送或手动运行 `main` 会在检查通过后更新北京应用。`beijing` 环境通过 `BEIJING_HOST`、`BEIJING_KNOWN_HOSTS` 和密钥 `BEIJING_DEPLOY_KEY` 连接受限账户 `tc-release`。更换主节点要先核验 SSH 主机身份。
+- 主机接收程序 `/usr/local/sbin/traincloud-receive` 对应 [receive.py](../deploy/ci/receive.py)。运行时清单为 `/opt/traincloud/releases/RUNTIME`。后台代码挂载自不可变 ConfigMap `tc-code-<完整 SHA>`，控制器通过 `TRAINCLOUD_CODE_MAP` 传给新 Job。网页挂载 `/opt/traincloud/releases/<完整 SHA>`。发布失败会尝试恢复 Pod 模板，数据库和产物不随之回滚。详见[发布说明](../deploy/ci/README.md)。
+
+### 集群配置与离线镜像
+
+**不要把仓库通用清单直接覆盖到北京。** 线上基础目录为 `/opt/traincloud/static-1220`。其中的 `deploy/overlays/cpu-demo/kustomization.yaml` 额外设置了 `ARTIFACT_NFS_SERVER=172.29.4.27` 与 `ARTIFACT_NFS_PATH=/srv/traincloud/artifacts`。漏掉任一项都会影响跨节点作业。重应用基础清单时还要核对版本挂载，必要时按发布说明重跑当前 `main`。
+
+| 变更范围 | 维护方式 |
+|---|---|
+| 应用 Python、SQL、前端构建产物 | 通过发布工作流更新。单副本网页切换期间可能短暂中断 |
+| 监听端口、Nginx 配置、K3s 清单、NFS、安全组、证书、接收程序 | 单独维护，GitHub 应用发布不下发这些配置。7080 / 7443 已在线生效，对应配置见 [default.conf](../deploy/overlays/cpu-demo/default.conf) 和 [kustomization.yaml](../deploy/overlays/cpu-demo/kustomization.yaml) |
+| Python 依赖与基础镜像 | 按 [CPU 部署说明](../deploy/overlays/cpu-demo/README.md) 构建、验证并导入相应节点，核实后更新 `RUNTIME`。仅更改 requirements 会被接收程序拒绝 |
+
+主节点使用 `traincloud/control-plane:static-cpu-v1` 与 `traincloud/web:static-cpu-v1`，计算节点的 `WORKER_IMAGE` 和 `TRAINING_IMAGE` 均为 `traincloud/training-worker:static-cpu-v1`。K3s 离线归档目录为 `/var/lib/rancher/k3s/agent/images/`。主节点有 `core.tar`、`base.tar`，计算节点有 `core.tar`、`worker.tar`。重建节点前核对归档和 `k3s ctr images ls -q` 的实际标签。
+
+## 只读检查
+
+在 Windows PowerShell 中执行。首条命令核对实例归属，后续命令指定北京主节点，避免误用本机 WSL 的 Kubernetes 上下文。
+
+```powershell
+workbench list ecs --region cn-beijing
+$master = 'i-2ze5odpg1mqt9sqpwo0v'
+$check = @'
+kubectl get nodes -L traincloud.io/worker
+kubectl top nodes
+kubectl -n traincloud get deploy,sts,pods,jobs,pvc -o wide
+kubectl -n traincloud get deploy -o custom-columns='NAME:.metadata.name,REV:.spec.template.metadata.annotations.traincloud\.io/revision,READY:.status.readyReplicas'
+kubectl -n traincloud get events --field-selector type=Warning --sort-by=.lastTimestamp | tail -10
+systemctl list-timers traincloud-ip-tls.timer --no-pager
+journalctl -u traincloud-ip-tls.service -n 8 --no-pager
+'@
+workbench exec -i $master -r cn-beijing --timeout 60 -c $check
+```
+
+从本机检查地址、跳转和公共证书信任。`verify=0` 且最终返回 200 表示 curl 完成了证书校验并取得首页。
+
+```powershell
+foreach ($url in 'https://101.200.144.116/', 'https://101.200.144.116:7443/', 'http://101.200.144.116:7080/') {
+    curl.exe -fsSL --max-time 12 -o NUL -w 'HTTP %{http_code} verify=%{ssl_verify_result} %{url_effective}\n' $url
+}
+Resolve-DnsName xn--vhq83a48sdq1apwprwb.site -Type A -Server dns3.hichina.com
+Resolve-DnsName xn--vhq83a48sdq1apwprwb.site -Type A -Server 223.5.5.5
+```
+
+## 验收范围
+
+- 三节点 Ready，网页、API、控制器和数据库各一份就绪。已验证两类账号、权限隔离、跨节点文件读写、两个 HTTPS 入口、7080 跳转和模拟续期。真实的下一次自动续期仍需通过定时器日志核对。
+- 两台工作节点都已加载 PyTorch `2.10.0+cpu`、Transformers `4.57.6`、TRL `0.24.0`、Datasets `4.4.1` 和 PyArrow `26.0.1`，检查覆盖 Trainer 与 GRPOTrainer 导入和 CPU 张量运算。
+- `demo` 的 `K3s deployment check` 数据准备任务 `a0a860a0-8946-467e-a2fe-545049c8ade0` 由调度器放到 `worker-02`，20 条样本划分为训练 12、验证 4、测试 4，已登记产物。历史任务查平台数据库，Kubernetes 中完成的 Job 可能已清理。
+- 北京集群未执行实际模型训练，尚无北京七阶段训练、双任务并发、峰值内存或训练速度的实测结论。用户此前要求部署时不跑训练。其他环境的证据见[实施进度](implementation-progress.md)。
