@@ -214,10 +214,10 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | 按种类和格式直接分页查询版本 | `GET /api/asset-versions?kind=model&format=checkpoint&limit=100&offset=0` |
 | 将检查点登记为命名模型 | `POST /api/asset-versions/{id}/promote`，传 `name` 新建模型资产，或传 `target_asset_id` 向自己的模型资产追加版本 |
 | 下载模型版本、检查点权重包或评估报告 | `GET /api/asset-versions/{id}/download` |
-| 上传数据或模型 | `POST /api/datasets` 或 `POST /api/models`。传 `collection_id` 可在现有资产下追加版本，响应含 `asset_version_id` |
+| 上传数据或模型 | `POST /api/datasets` 或 `POST /api/models`。传 `collection_id` 可在现有资产下追加版本，响应统一含 `asset_id` 与 `version_id` |
 | 查看、提交独立任务 | `GET` 或 `POST /api/tasks`，`GET /api/tasks/{id}` |
 | 查看各阶段的单节点资源容量 | `GET /api/container-capacity`，详见[容器配置](#容器配置) |
-| 创建实验队列并追加任务 | `POST /api/experiments`，`POST /api/experiments/{id}/tasks` |
+| 创建实验队列（支持原子批量编排）并追加任务 | `POST /api/experiments`（可附带 `tasks` 数组，通过 `{"task_index": i}` 引用本批前置阶段输出），`POST /api/experiments/{id}/tasks` |
 | 查看队列与排序后的任务 | `GET /api/experiments`，`GET /api/experiments/{id}` |
 | 取消、重试和查看任务结果 | `/api/tasks/{id}/cancel`、`retry`、`metrics`、`observations`、`export` |
 | 查询训练曲线与指标说明 | `/api/tasks/{id}/metrics/series`；支持选指标、步数区间、历史 attempt 和降采样，详见 [训练监测接口](docs/training-metrics-api.md) |
@@ -237,11 +237,11 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 - 需要使用同一队列中较早任务的产出时，可将输入写成 `{"task_id": "上游任务 ID"}`。任务准备就绪后，控制器将它锁定为实际产出的版本。较早任务失败或取消后，后续独立任务可以继续，依赖其产出的任务会受阻。
 - 使用 `resume_checkpoint_id` 完整续跑时，提交原训练阶段。服务端沿用原配置及已锁定的输入，检查点须位于原训练计划结束前。要改用新数据或新配置，可以用上例的 `inputs.model` 从该检查点的权重开始。
-- 新任务发布的检查点会保留独立快照。存储用量随保留版本增加，可通过 `save_steps` 控制保存频率。升级时登记已有归属记录的上传及仍在卷上的历史产出和完整检查点，历史工作流仍可通过 `/api/pipelines` 使用。
+- 所有训练任务发布的检查点均保留独立快照。存储用量随保留版本增加，可通过 `save_steps` 控制保存频率。多阶段流水线通过 `POST /api/experiments` 传入 `tasks` 原子创建，与实验队列使用同一套任务、输入槽位和血缘模型。
 
 通过本机工作台或 API 端口转发，可运行 `python tests/verify_asset_queue.py http://127.0.0.1:8080` 验证队列、运行中的检查点分叉、跨实验复用和评估。
 
-版本列表及详情直接提供 `source_stage`、`source_total_steps` 和 `can_full_resume`；模型提升保留 `metadata.promoted_from_version_id`，引用同一检查点快照。下载的模型包只包含权重、配置与 Tokenizer，完整训练状态恢复仍使用平台内的检查点 ID。实验列表支持 `mode=queue` 筛选，包含 `task_count` 和 `succeeded_count`。具体字段、状态码、权限边界及前端替换兼容逻辑的入口见 [前后端交接文档](docs/frontend-backend-handoff.md#后端落实与前端接入契约2026-12-05)。
+版本列表及详情直接提供 `name`、`kind`、`source_stage`、`source_total_steps` 和 `can_full_resume`；模型提升保留 `metadata.promoted_from_version_id`，引用同一检查点快照。下载的模型包只包含权重、配置与 Tokenizer，完整训练状态恢复仍使用平台内的检查点 ID。实验列表统一由 `GET /api/experiments` 返回，包含 `task_count` 和 `succeeded_count`。具体字段、状态码与权限边界见 [前后端交接文档](docs/frontend-backend-handoff.md#后端落实与前端接入契约2026-12-05)。
 
 ### 容器配置
 
@@ -255,7 +255,7 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 自定义任务将三项的请求和上限分别设为输入值。三项必须同时放进同一台节点，资源暂时被占用时允许排队。容量检查按节点标签、GPU 资源和可分配总量进行初筛，实际调度还要满足污点、存储和当前占用等条件。参见 [Kubernetes 容器资源管理](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)。
 
-接口字段和估算方法见[任务容器配置](docs/frontend-backend-handoff.md#任务容器配置)。旧客户端仍可使用 `GET /api/container-profiles` 和原规格 ID。`CONTAINER_PROFILES` 只控制旧接口的增强档，默认 `compute,memory`，不限制自定义输入。
+接口字段和估算方法见[任务容器配置](docs/frontend-backend-handoff.md#任务容器配置)。所有任务统一使用 `resources`（`cpu_cores`、`memory_mib`、`disk_mib`），缺省时按阶段默认值填充。
 
 ## 模型分支图
 
@@ -274,8 +274,8 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 ## 使用训练工作台
 
-1. 新建实验并上传 JSONL 或 Parquet。数据准备结果包含清洗统计、划分和样本预览。后续阶段可从上游自动取得数据，也可通过 `dataset_run_id` 选择另一份已经准备好的数据。基础语言模型使用 `text`，指令训练使用 `prompt` 与 `completion`，GRPO 使用 `prompt` 和评分函数需要的附加字段。
-2. 选择要运行的阶段。分词与模型准备阶段生成 GPT-2 配置、参数量及分词预检查报告，并缓存指定 `sequence_length` 的预训练样本。预训练在数据版本、文本字段和序列长度都匹配时读取缓存。已有模型可导入平台导出的 `tar.gz` 或同样结构的 Hugging Face safetensors 包，将返回的 `model_asset_id` 填入所选阶段。`model_run_id` 可选择其它实验的模型结果。
+1. 新建实验并上传 JSONL 或 Parquet，或直接选择已登记资产版本。数据准备结果包含清洗统计、划分和样本预览。后续阶段通过显式 `inputs` 槽位引用前置阶段产出（`task_index` / `task_id`）或任意已登记数据版本。基础语言模型使用 `text`，指令训练使用 `prompt` 与 `completion`，GRPO 使用 `prompt` 和评分函数需要的附加字段。
+2. 选择要运行的阶段。分词与模型准备阶段生成 GPT-2 配置、参数量及分词预检查报告，并缓存指定 `sequence_length` 的预训练样本。预训练在数据版本、文本字段和序列长度都匹配时读取缓存。已有模型可导入平台导出的 `tar.gz` 或同样结构的 Hugging Face safetensors 包，在 `inputs.model` 中引用返回的 `version_id` 或任意已登记模型/检查点版本。
 3. 在阶段配置中设置训练步数 `steps`、检查点间隔 `save_steps`、`batch_size`、`sequence_length`、学习率和随机种子。GRPO 另可指定 `num_generations`、`max_prompt_length`、`max_completion_length`、`beta` 和奖励权重。训练版本、父模型和产物位置会显示于结果中。
 4. 在任务页查看训练进度、损失、奖励、用量和作业日志。GRPO 会为每次执行保留最多 16 条实际生成样例及分项奖励，可在工作台展开查看。失败或取消后，可从最近一次完整检查点恢复，或创建新尝试。评估阶段完成后可下载模型和报告。
 

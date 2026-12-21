@@ -23,22 +23,22 @@ def main():
     rows = [" Alpha ", "Alpha", "Beta", "Gamma", "Delta", ""]
     raw = "\n".join(json.dumps({"source": item}) for item in rows).encode()
     asset = call("/api/datasets", raw, content_type="application/x-ndjson")
-    workflow = {
+    experiment = {
         "name": "Data Job verification",
-        "stages": [{"stage": "prepare-data", "config": {
-            "asset_id": asset["asset_id"], "fields": {"text": "source"},
+        "tasks": [{"stage": "prepare-data", "inputs": {"source": asset["version_id"]}, "config": {
+            "fields": {"text": "source"},
             "validation_fraction": 0.25, "test_fraction": 0.25, "seed": 7,
         }}],
     }
     if verify_model:
-        workflow["stages"].append({"stage": "prepare-model", "config": {
+        experiment["tasks"].append({"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}, "config": {
             "gpt2": {"n_layer": 2, "n_embd": 128, "n_head": 4, "n_positions": 64},
             "vocab_size": 512,
         }})
-    pipeline = call("/api/pipelines", json.dumps(workflow).encode())
+    created = call("/api/experiments", json.dumps(experiment).encode())
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
-        runs = call("/api/pipelines/" + pipeline["id"])["runs"]
+        runs = call("/api/experiments/" + created["id"])["tasks"]
         if all(item["status"] == "succeeded" for item in runs):
             break
         if any(item["status"] in {"failed", "canceled", "blocked"} for item in runs):
@@ -57,7 +57,7 @@ def main():
         assert model["result"]["architecture"] == "gpt2", model
         assert model["result"]["context_length"] == 64, model
         assert 260 <= model["result"]["vocab_size"] <= 512, model
-    print(json.dumps({"pipeline": pipeline["id"], "run": run["id"], "job_uid": run["job_uid"],
+    print(json.dumps({"experiment": created["id"], "task": run["id"], "job_uid": run["job_uid"],
                       "status": run["status"], "result": run["result"],
                       "model": runs[1]["result"] if verify_model else None}))
 

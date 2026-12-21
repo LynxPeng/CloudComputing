@@ -22,22 +22,26 @@ class MetricsApiTests(unittest.TestCase):
         self.login('owner')
 
     def test_series_paging_attempt_and_owner(self):
-        raw = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['asset_version_id']
-        task = self.client.post('/api/tasks', json={'stage':'prepare-data', 'inputs':{'source':raw}}).json()
+        raw = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['version_id']
+        task = self.client.post('/api/tasks', json={'stage': 'prepare-data', 'inputs': {'source': raw}}).json()
         run_id = task['id']
         directory = run_directory(Path(os.environ['ARTIFACT_ROOT']), run_id, 1)
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / 'metrics.jsonl').write_text(''.join(json.dumps({'step':i,'loss':i})+'\n' for i in range(600)))
+        lines = [json.dumps({'step': i, 'loss': i}) for i in range(600)]
+        lines.append(json.dumps({'step': 600, 'loss': None, 'invalid_metrics': ['loss']}))
+        (directory / 'metrics.jsonl').write_text('\n'.join(lines) + '\n')
         endpoint = f'/api/tasks/{run_id}/metrics'
         legacy = self.client.get(endpoint).json()
         self.assertEqual(len(legacy['metrics']), 500)
-        first = self.client.get(endpoint+'?after=0&limit=10&attempt=1').json()
+        first = self.client.get(endpoint + '?after=0&limit=10&attempt=1').json()
         self.assertEqual(first['next_cursor'], 10)
         self.assertEqual(first['metrics'][0]['step'], 0)
-        series = self.client.get(endpoint+'/series?keys=loss&max_points=20').json()
+        series = self.client.get(endpoint + '/series?keys=loss&max_points=20').json()
         self.assertEqual(series['series']['loss']['count'], 600)
         self.assertEqual(series['series']['loss']['points'][0]['step'], 0)
-        self.assertEqual(self.client.get(endpoint+'?attempt=2').status_code, 404)
-        self.assertEqual(self.client.get(endpoint+'/series?start_step=4&end_step=2').status_code, 422)
+        self.assertEqual(series['series']['loss']['invalid_steps'], [600])
+        self.assertEqual(series['invalid_metrics'], {'loss': [600]})
+        self.assertEqual(self.client.get(endpoint + '?attempt=2').status_code, 404)
+        self.assertEqual(self.client.get(endpoint + '/series?start_step=4&end_step=2').status_code, 422)
         self.login('other')
-        self.assertEqual(self.client.get(endpoint+'/series').status_code, 404)
+        self.assertEqual(self.client.get(endpoint + '/series').status_code, 404)

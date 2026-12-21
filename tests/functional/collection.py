@@ -146,8 +146,8 @@ def build_collection(origin, password, data, contract, live):
 
     # Asset IDs are captured from real responses for subsequent queue and ownership checks.
     post("datasets?name=examples", '{"text":"one"}' + "\n", 201,
-         "b.bytes === 15 && b.asset_version_id === b.collection_id",
-         content_type="application/x-ndjson", save=("raw", "asset_version_id"))
+         "b.bytes === 15 && b.version_id === b.asset_id",
+         content_type="application/x-ndjson", save=("raw", "version_id"))
     post("models", "invalid", 422, content_type="application/gzip")
     get("assets?kind=dataset", "b.length === 2 && b.every(a => a.kind === 'dataset')")
     request("PATCH", "/api/assets/{{raw}}", 200, "b.name === 'corpus'", {"name": "corpus"})
@@ -161,10 +161,9 @@ def build_collection(origin, password, data, contract, live):
     get("model-lineage", f"b.families.length === 1 && b.root_id === '{data['model']}'"
         f" && b.nodes.some(n => n.id === '{checkpoint}') && b.nodes.some(n => n.relation === 'promotion')")
 
-    get("container-profiles", "b.sft[0].id === 'standard' && b['import-model'][0].gpu_resource === null")
     get("container-capacity", "b['prepare-data'].gpu_resource === null && 'capacities' in b.sft")
     post("experiments", {"name": "FIFO"}, 201, save=("queue", "id"))
-    get("experiments?mode=queue", "b.length === 1 && b[0].name === 'FIFO'")
+    get("experiments", "b.length === 1 && b[0].name === 'FIFO'")
     post("experiments/{{queue}}/tasks", {"stage": "prepare-data", "inputs": {"source": "{{raw}}"}},
          202, "b.position === 0", save=("first", "id"))
     post("experiments/{{queue}}/tasks", {"stage": "prepare-model", "inputs": {"dataset": {"task_id": "{{first}}"}}},
@@ -179,35 +178,44 @@ def build_collection(origin, password, data, contract, live):
     post("tasks", {"stage": "sft", "inputs": inputs, "resources": {**resources, "cpu_cores": 1.5}}, 422)
     post("tasks", {"stage": "sft", "inputs": inputs, "resources": resources}, 202,
          "b.status === 'waiting'", save=("task", "id"))
-    get("tasks/{{task}}", "b.container_profile.cpu_request === '2' && b.container_profile.disk_mib === 5120")
-    post("tasks", {"stage": "sft", "resume_checkpoint_id": checkpoint, "container_profile": "compute"},
+    get("tasks/{{task}}", "b.resources.cpu_cores === 2 && b.resources.disk_mib === 5120")
+    post("tasks", {"stage": "sft", "resume_checkpoint_id": checkpoint, "resources": resources},
          202, save=("resumed", "id"))
     get("tasks/{{resumed}}", f"b.inputs.resume.id === '{checkpoint}' && b.config.steps === 10"
-        " && b.container_profile.id === 'compute'")
+        " && b.resources.memory_mib === 3584")
     get("tasks", "b.some(t => t.id === pm.environment.get('task'))")
     stages = ["prepare-data", "prepare-model", "pretrain", "continue-pretrain", "sft", "grpo", "evaluate"]
     for stage in stages[2:6]:
         get("training/config-schema/" + stage, f"b.stage === '{stage}' && b.schema.additionalProperties === false")
     get(f"tasks/{run}/training-config", "b.effective.trainer_arguments.max_steps === 10 && b.requested.steps === 10")
-    post("pipelines", {"name": "invalid", "stages": [{"stage": "sft"}, {"stage": "pretrain"}]}, 422)
-    post("pipelines", {"name": "seven", "stages": [{"stage": s} for s in stages]}, 202, save=("pipeline", "id"))
-    get("pipelines", "b.some(p => p.name === 'seven')")
-    get("pipelines/{{pipeline}}", f"b.runs.map(r => r.stage).join(',') === '{','.join(stages)}'")
+    post("experiments", {"name": "invalid", "tasks": [{"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}}]}, 422)
+    post("experiments", {
+        "name": "seven",
+        "tasks": [
+            {"stage": "prepare-data", "inputs": {"source": "{{raw}}"}},
+            {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}},
+            {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}}},
+            {"stage": "continue-pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 2}}},
+            {"stage": "sft", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 3}}},
+            {"stage": "grpo", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 4}}},
+            {"stage": "evaluate", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 5}, "baseline": {"task_index": 2}}},
+        ],
+    }, 201, f"b.tasks.map(t => t.stage).join(',') === '{','.join(stages)}'", save=("batch", "id"))
+    get("experiments/{{batch}}", f"b.tasks.map(t => t.stage).join(',') === '{','.join(stages)}'")
     for kind, extra in [("model", {}), ("dataset", {"fields": {"prompt": "question"}, "splits": {"train": "train"}})]:
         post("imports/huggingface/" + kind, {"repo_id": "owner/" + kind, **extra}, 202, save=("imp", "id"))
         get("imports/{{imp}}", f"b.stage === 'import-{kind}' && b.progress === null")
 
-    for i, resource in enumerate(("runs", "tasks")):
-        base = f"{resource}/{run}/"
-        get(base + "metrics?after=0&limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 2.5 && b.next_cursor > 0")
-        get(base + "metrics?limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 1.5")
-        get(base + "metrics/series?keys=loss", "b.series.loss.count === 2")
-        get(base + "observations", "b.log.includes('epoch 1') && !b.log_truncated")
-        get(base + "export", "pm.response.headers.get('Content-Type').includes('application/gzip')")
-        post(base + "retry", None, 409)
-        post(f"{resource}/{data['failed'][i]}/retry?resume=false", None, 202, "b.attempt === 2 && !b.resume")
-        post(resource + "/" + ("{{task}}" if i == 0 else "{{resumed}}") + "/cancel", None, 202,
-             "b.status === 'canceling'")
+    base = f"tasks/{run}/"
+    get(base + "metrics?after=0&limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 2.5 && b.next_cursor > 0")
+    get(base + "metrics?limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 1.5")
+    get(base + "metrics/series?keys=loss", "b.series.loss.count === 2 && 'invalid_metrics' in b")
+    get(base + "observations", "b.log.includes('epoch 1') && !b.log_truncated")
+    get(base + "export", "pm.response.headers.get('Content-Type').includes('application/gzip')")
+    post(base + "retry", None, 409)
+    post(f"tasks/{data['failed'][0]}/retry?resume=false", None, 202, "b.attempt === 2 && !b.resume")
+    post("tasks/{{task}}/cancel", None, 202, "b.status === 'canceling'")
+    post("tasks/{{resumed}}/cancel", None, 202, "b.status === 'canceling'")
     post("auth/password", {"current_password": password, "password": password + "2"}, 204)
     request("GET", "/api/auth/me", 401)
     post("auth/login", credentials("alice"), 401)
@@ -217,7 +225,7 @@ def build_collection(origin, password, data, contract, live):
 
     login("bob")
     for path in ("assets/{{raw}}", "asset-versions/{{raw}}", "tasks/{{first}}", "experiments/{{queue}}",
-                 "pipelines/{{pipeline}}", f"runs/{run}/export", f"tasks/{run}/metrics"):
+                 "experiments/{{batch}}", f"tasks/{run}/export", f"tasks/{run}/metrics"):
         request("GET", "/api/" + path, 404)
     post("tasks", {"stage": "sft", "inputs": inputs}, 404)
     post("tasks/{{first}}/cancel", None, 404)

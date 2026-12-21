@@ -18,10 +18,7 @@ _QUERY = """
            v.metadata->>'promoted_from_version_id' AS promoted,
            v.metadata->'input_versions' AS inputs, v.storage_path,
            model.version_id AS model_id, resume.version_id AS resume_id,
-           CASE WHEN r.attempt = v.source_attempt THEN r.resume_checkpoint ELSE old.resume_checkpoint END AS retry_path,
-           CASE WHEN r.attempt = v.source_attempt THEN r.result ELSE old.result END ->> 'parent_model_run_id' AS legacy_parent,
-           r.config->>'model_run_id' AS legacy_run, r.config->>'model_attempt' AS legacy_attempt,
-           r.config->>'model_asset_id' AS legacy_asset
+           CASE WHEN r.attempt = v.source_attempt THEN r.resume_checkpoint ELSE old.resume_checkpoint END AS retry_path
     FROM asset_version v JOIN asset a ON v.asset_id = a.id
     LEFT JOIN run r ON r.id = v.source_run_id
     LEFT JOIN pipeline p ON p.id = r.pipeline_id
@@ -34,7 +31,7 @@ _QUERY = """
 """
 
 
-def _training_parent(row, versions, snapshots, outputs):
+def _training_parent(row, versions, snapshots):
     """A full restore also references the original model. Its checkpoint takes precedence."""
     inputs = row["inputs"]
     if row["retry_path"]:
@@ -44,14 +41,7 @@ def _training_parent(row, versions, snapshots, outputs):
     if resume:
         return versions.get(str(resume)), "resume"
     model = inputs.get("model") if inputs is not None else row["model_id"]
-    if model:
-        parent = versions.get(str(model))
-    elif row["legacy_run"]:
-        parent = outputs.get((row["legacy_run"], row["legacy_attempt"] or "1"))
-    else:
-        # Earlier workflow workers recorded either a version UUID or the producing run.
-        ref = row["legacy_asset"] or row["legacy_parent"]
-        parent = versions.get(ref) or outputs.get((ref, None))
+    parent = versions.get(str(model)) if model else None
     if not parent:
         return None, "unknown"
     return parent, "initialize" if parent["format"] == "model_config" else "weights"
@@ -60,16 +50,11 @@ def _training_parent(row, versions, snapshots, outputs):
 def _connect(rows):
     versions = {str(row["id"]): row for row in rows}
     snapshots = {}
-    outputs = {}
     attempts = defaultdict(list)
     for row in rows:
         run_id = row["source_run_id"]
         if row["format"] == "checkpoint":
             snapshots[run_id, row["storage_path"]] = row
-        elif run_id and not row["promoted"]:
-            outputs[str(run_id), str(row["source_attempt"])] = row
-            if row["source_status"] == "succeeded":
-                outputs[str(run_id), None] = row
         if row["promoted"]:
             ref = versions.get(row["promoted"])
             row.update(parent_id=ref["id"] if ref else None, relation="promotion" if ref else "unknown")
@@ -81,7 +66,7 @@ def _connect(rows):
     for chain in attempts.values():
         # A promoted model shares its source run and step but never interrupts this sequence.
         chain.sort(key=lambda item: (item["format"] != "checkpoint", item["step"] or 0))
-        parent, mode = _training_parent(chain[0], versions, snapshots, outputs)
+        parent, mode = _training_parent(chain[0], versions, snapshots)
         for index, row in enumerate(chain):
             relation = mode if parent else "unknown"
             if index:

@@ -13,12 +13,8 @@
 .section-tabs .nav-indicator { height: 2px; }
 .detail-loading { padding: 24px; text-align: center; }
 
-@keyframes page-in {
-  from { opacity: .48; translate: 0 6px; }
-}
-
-@keyframes panel-in {
-  from { opacity: .42; translate: 0 3px; }
+@keyframes content-in {
+  from { opacity: .65; }
 }
 
 @keyframes fade-in {
@@ -38,7 +34,7 @@
   /* Mount only. Data polling leaves the page and selected detail in place. */
   .app-shell > :is(.overview-page, .admin-shell, .profile-page, .workspace),
   .login-surface {
-    animation: page-in 220ms var(--ease-enter);
+    animation: content-in 160ms ease-out;
   }
 
   .auth-checking, .detail-loading, .hero-empty-card {
@@ -47,12 +43,14 @@
 
   .login-surface > :is(.ant-form, .auth-instruction, .ant-alert),
   .profile-page :is(.ant-form-item, .ant-alert),
-  .launcher-page > .composer-page,
+  .stage-pills-bar + .form-grid-2 > .form-field,
+  .stage-description,
+  .stage-params > :not([aria-busy="true"]),
   .infrastructure-page > .section-tabs ~ :is(.panel, .overview-columns),
   .task-detail,
   .asset-detail:not(:empty),
   .mt-info {
-    animation: panel-in 180ms var(--ease-enter);
+    animation: content-in 140ms ease-out;
   }
 
   .login-header p, .task-details-tabs .ant-tabs-tabpane-active,
@@ -60,7 +58,7 @@
     animation: fade-in 160ms ease-out;
   }
 
-  .console-nav a, .section-tabs button, .segmented button, .recent-assets strong,
+  .console-nav a, .section-tabs button, .segmented button, .stage-pill-btn, .recent-assets strong,
   button.overview-total, .task-entry, .mt-source button {
     transition: color var(--feedback), background-color var(--feedback);
   }

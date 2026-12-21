@@ -34,8 +34,8 @@ class StaticCpuTests(unittest.TestCase):
                 self.assertEqual(pod["volumes"][0]["persistentVolumeClaim"]["claimName"], "shared")
                 worker = pod["containers"][0]
                 self.assertIn({"name": "TRAIN_DEVICE", "value": "cpu"}, worker["env"])
-                self.assertEqual(set(worker["resources"]["limits"]), {"cpu", "memory"})
-                self.assertGreater(len(worker["resources"]["requests"]), 0)
+                self.assertEqual(set(worker["resources"]["limits"]), {"cpu", "memory", "ephemeral-storage"})
+                self.assertEqual(worker["resources"]["requests"], worker["resources"]["limits"])
 
     def test_shared_export_and_pinned_release(self):
         os.environ.update(ARTIFACT_NFS_SERVER="master", ARTIFACT_NFS_PATH="/shared",
@@ -56,9 +56,9 @@ class StaticCpuTests(unittest.TestCase):
         run_id = uuid4()
         db = MagicMock()
         conn = db.connect.return_value.__enter__.return_value
-        run = dict(id=run_id, stage="pretrain", status="submitted", publish_checkpoints=False,
+        run = dict(id=run_id, stage="pretrain", status="submitted",
                    pipeline_id=None, position=0, attempt=1, job_uid="uid")
-        conn.execute.return_value.fetchone.side_effect = [{"mode": None}, run]
+        conn.execute.return_value.fetchone.side_effect = [{"pipeline_id": None}, run]
         conn.execute.return_value.fetchall.return_value = []
         controller = Controller(db, Mock(), Mock(), job_settings(), Path("."), ["pretrain"])
         controller.update = Mock()

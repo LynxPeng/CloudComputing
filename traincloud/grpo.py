@@ -16,7 +16,7 @@ def run_grpo(root, output, request):
     from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
     from trl import GRPOConfig, GRPOTrainer
 
-    options, upstream = request["config"], request["upstream"]
+    options = request["config"]
     from traincloud.training_config import validate_training, trainer_options
     from traincloud.training import record_effective_config
     validate_training('grpo', options)
@@ -26,7 +26,7 @@ def run_grpo(root, output, request):
     seed = dimension(options, "seed", 42, 0, 2**31 - 1)
     set_seed(seed)
     inputs = request.get("inputs", {})
-    model_path, _, parent = select_model(root, options, upstream, asset=inputs.get("model"))
+    model_path, _, parent = select_model(root, inputs.get("model"))
     model = AutoModelForCausalLM.from_pretrained(model_path, local_files_only=True, trust_remote_code=False)
     budget("MAX_MODEL_PARAMETERS", model.num_parameters())
     tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True, trust_remote_code=False)
@@ -40,7 +40,7 @@ def run_grpo(root, output, request):
     model.config.pad_token_id = tokenizer.pad_token_id
     model.generation_config.pad_token_id = tokenizer.pad_token_id
 
-    dataset_dir = dataset_for(root, options, upstream, inputs.get("dataset"))
+    dataset_dir = dataset_for(root, inputs.get("dataset"))
     prompt_field = options.get("prompt_field", "prompt")
     rows = []
     for number, row in enumerate(load_rows(dataset_dir / "train.jsonl"), 1):
@@ -102,7 +102,7 @@ def run_grpo(root, output, request):
     checkpoint = complete_checkpoint(checkpoints)
     if checkpoint is None:
         raise RuntimeError("GRPO finished without a complete checkpoint")
-    return {"model": bundle.relative_to(root).as_posix(), "parent_model_run_id": parent,
+    return {"model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
             "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
             "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),

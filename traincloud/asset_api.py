@@ -1,4 +1,4 @@
-"""Asset versions, independent tasks and experiment queues."""
+"""Asset versions, independent tasks and unified experiment queues."""
 
 from typing import Literal
 from uuid import UUID, uuid4
@@ -17,7 +17,7 @@ from traincloud import catalog, infrastructure, model_lineage
 from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
 from traincloud.model_import import MODEL_FILE
-from traincloud.jobs import ContainerProfile, ContainerResources, GPU_STAGES, container_profiles
+from traincloud.jobs import ContainerResources, GPU_STAGES, TaskResources, default_resources
 from traincloud.workflow import STAGE_ORDER, StageRequest, uses_python_reward
 
 
@@ -26,8 +26,6 @@ Slot = Literal["source", "dataset", "model", "baseline"]
 MODEL_FORMATS = {"model", "checkpoint"}
 INPUT_FORMATS = {"source": {"raw_dataset"}, "dataset": {"prepared_dataset"},
                  "model": MODEL_FORMATS, "baseline": MODEL_FORMATS}
-LEGACY_REFERENCES = {"asset_id", "dataset_run_id", "dataset_attempt", "model_asset_id", "model_run_id",
-                     "model_attempt", "baseline_model_run_id", "baseline_model_attempt", "resume_checkpoint"}
 
 
 class Name(BaseModel):
@@ -46,22 +44,38 @@ class TaskOutput(BaseModel):
     task_id: UUID
 
 
+class ExperimentTaskRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_index: int = Field(ge=0)
+
+
 class TaskRequest(StageRequest):
     inputs: dict[Slot, UUID | TaskOutput] = Field(default_factory=dict)
     output_asset_id: UUID | None = None
     resume_checkpoint_id: UUID | None = None
 
 
-def available_profiles(stage: str) -> list[ContainerProfile]:
+class ExperimentTaskItem(StageRequest):
+    inputs: dict[Slot, UUID | ExperimentTaskRef] = Field(default_factory=dict)
+    output_asset_id: UUID | None = None
+    resume_checkpoint_id: UUID | None = None
+
+
+class CreateExperimentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=128)
+    tasks: list[ExperimentTaskItem] = Field(default_factory=list, max_length=32)
+
+
+def stage_gpu_resource(stage: str) -> tuple[bool, str | None]:
     device = os.getenv("TRAIN_DEVICE", "cuda")
     gpu = os.getenv("GPU_RESOURCE", "nvidia.com/gpu")
     enabled = os.getenv("ENABLED_STAGES")
     if enabled is not None and stage not in enabled.split(","):
-        return []
+        return False, None
     if device not in {"cpu", "cuda"} or (device == "cuda" and stage in GPU_STAGES and not gpu):
-        return []
-    allowed = {item.strip() for item in os.getenv("CONTAINER_PROFILES", "compute,memory").split(",")}
-    return [p for p in container_profiles(stage, device, gpu) if p.id == "standard" or p.id in allowed]
+        return False, None
+    return True, (gpu if device == "cuda" and stage in GPU_STAGES else None)
 
 
 class StageCapacity(BaseModel):
@@ -100,27 +114,25 @@ def stage_capacity(gpu: str | None) -> StageCapacity:
 
 @router.get("/container-capacity")
 def container_capacity(account: SignedIn) -> dict[str, StageCapacity]:
-    return {stage: stage_capacity(profiles[0].gpu_resource)
-            for stage in STAGE_ORDER if (profiles := available_profiles(stage))}
+    result = {}
+    for stage in STAGE_ORDER:
+        enabled, gpu = stage_gpu_resource(stage)
+        if enabled:
+            result[stage] = stage_capacity(gpu)
+    return result
 
 
-def resolve_profile(step: StageRequest) -> dict:
-    profiles = available_profiles(step.stage)
-    if step.resources is not None and profiles:
-        gpu = profiles[0].gpu_resource
+def resolve_resources(step: StageRequest) -> dict:
+    enabled, gpu = stage_gpu_resource(step.stage)
+    if not enabled:
+        raise HTTPException(422, f"{step.stage} 当前在集群中不可用，请刷新后重试")
+    device = os.getenv("TRAIN_DEVICE", "cuda")
+    requested = step.resources or default_resources(step.stage, device)
+    if step.resources is not None:
         capacities = stage_capacity(gpu).capacities
-        if capacities is not None and not any(step.resources.fits(cap) for cap in capacities):
+        if capacities is not None and not any(requested.fits(cap) for cap in capacities):
             raise HTTPException(422, f"{step.stage} 没有单个计算节点能同时满足所选 CPU、内存和临时磁盘，请调整资源")
-        return ContainerProfile.custom(step.resources, gpu).model_dump()
-    for profile in profiles:
-        if profile.id == step.container_profile:
-            return profile.model_dump()
-    raise HTTPException(422, f"{step.stage} 当前不支持所选容器配置，请刷新后重新选择")
-
-
-@router.get("/container-profiles")
-def list_container_profiles(account: SignedIn) -> dict[str, list[ContainerProfile]]:
-    return {stage: available_profiles(stage) for stage in STAGE_ORDER}
+    return TaskResources(**requested.model_dump(), gpu_resource=gpu).model_dump()
 
 
 @router.get("/assets")
@@ -285,23 +297,28 @@ def download_version(version_id: UUID, request: Request, account: DownloadAccoun
 
 
 @router.post("/experiments", status_code=201)
-def create_experiment(payload: Name, request: Request, account: SignedIn):
-    return request.app.state.database.create_experiment(payload.name, account.id)
+def create_experiment(payload: CreateExperimentRequest, request: Request, account: SignedIn):
+    db = request.app.state.database
+    with db.connect() as connection:
+        experiment = db.create_experiment_row(connection, payload.name, account.id)
+        created = []
+        for item in payload.tasks:
+            created.append(_insert_validated_task(connection, db, item, account, experiment["id"], prior_tasks=created))
+        return {**experiment, "tasks": created}
 
 
 @router.get("/experiments")
-def experiments(request: Request, account: SignedIn, mode: Literal["queue", "workflow"] | None = None,
-                limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0)):
-    return request.app.state.database.list_pipelines(account.owner_scope, mode, limit, offset)
+def experiments(request: Request, account: SignedIn, limit: int = Query(100, ge=1, le=100),
+                offset: int = Query(0, ge=0)):
+    return request.app.state.database.list_experiments(account.owner_scope, limit, offset)
 
 
 @router.get("/experiments/{experiment_id}")
 def experiment(experiment_id: UUID, request: Request, account: SignedIn):
-    queue = request.app.state.database.pipeline(experiment_id, account.owner_scope)
-    if queue is None:
+    exp = request.app.state.database.experiment(experiment_id, account.owner_scope)
+    if exp is None:
         raise HTTPException(404, "Experiment not found")
-    queue["tasks"] = queue.pop("runs")
-    return queue
+    return exp
 
 
 @router.get("/tasks")
@@ -343,30 +360,32 @@ def enqueue_task(experiment_id: UUID, payload: TaskRequest, request: Request, ac
 
 
 def submit_task(payload, db, account, experiment_id=None):
-    profile = resolve_profile(payload)
     with db.connect() as connection:
-        if experiment_id is not None and db.lock_queue(connection, experiment_id, account.id) is None:
+        if experiment_id is not None and db.lock_experiment(connection, experiment_id, account.id) is None:
             raise HTTPException(404, "Writable experiment queue not found")
-        if payload.output_asset_id:
-            asset = get_asset(connection, payload.output_asset_id, account.id)
-            if asset["kind"] != catalog.OUTPUTS[payload.stage][0]:
-                raise HTTPException(422, "Output asset kind does not match the stage")
-        if payload.resume_checkpoint_id:
-            config, inputs = resume_inputs(connection, db, payload, account)
-            upstream = {}
-        else:
-            config = payload.config
-            if LEGACY_REFERENCES & config.keys():
-                raise HTTPException(422, "Specify input versions in inputs")
-            inputs, upstream = resolve_inputs(connection, db, payload, account.owner_scope, experiment_id)
-        if account.role != "admin" and uses_python_reward(StageRequest(stage=payload.stage, config=config)):
-            raise HTTPException(403, "Python reward execution requires administrator access")
-        return db.insert_task(connection, experiment_id=experiment_id, owner_id=account.id, stage=payload.stage,
-                              config=config, inputs=inputs, upstream=upstream, output_asset_id=payload.output_asset_id,
-                              container_profile=profile)
+        return _insert_validated_task(connection, db, payload, account, experiment_id)
 
 
-def resolve_inputs(connection, db, payload, owner_id, experiment_id):
+def _insert_validated_task(connection, db, payload, account, experiment_id=None, *, prior_tasks=None):
+    resources = resolve_resources(payload)
+    if payload.output_asset_id:
+        asset = get_asset(connection, payload.output_asset_id, account.id)
+        if asset["kind"] != catalog.OUTPUTS[payload.stage][0]:
+            raise HTTPException(422, "Output asset kind does not match the stage")
+    if payload.resume_checkpoint_id:
+        config, inputs = resume_inputs(connection, db, payload, account)
+        upstream = {}
+    else:
+        config = payload.config
+        inputs, upstream = resolve_inputs(connection, db, payload, account.owner_scope, experiment_id, prior_tasks)
+    if account.role != "admin" and uses_python_reward(StageRequest(stage=payload.stage, config=config)):
+        raise HTTPException(403, "Python reward execution requires administrator access")
+    return db.insert_task(connection, experiment_id=experiment_id, owner_id=account.id, stage=payload.stage,
+                          config=config, inputs=inputs, upstream=upstream, output_asset_id=payload.output_asset_id,
+                          resources=resources)
+
+
+def resolve_inputs(connection, db, payload, owner_id, experiment_id, prior_tasks=None):
     if payload.stage.startswith('import-'):
         if payload.inputs or payload.resume_checkpoint_id:
             raise HTTPException(422, 'Hub imports do not accept input assets or checkpoints')
@@ -380,7 +399,13 @@ def resolve_inputs(connection, db, payload, owner_id, experiment_id):
     versions, upstream = {}, {}
     for slot, reference in payload.inputs.items():
         valid_formats = INPUT_FORMATS[slot] | ({"model_config"} if slot == "model" and payload.stage == "pretrain" else set())
-        if isinstance(reference, TaskOutput):
+        if isinstance(reference, ExperimentTaskRef):
+            if prior_tasks is None or not 0 <= reference.task_index < len(prior_tasks):
+                raise HTTPException(422, f"Referenced task_index for {slot} must point to an earlier task in this experiment")
+            source_task = prior_tasks[reference.task_index]
+            format = catalog.OUTPUTS[source_task["stage"]][1]
+            upstream[slot] = source_task["id"]
+        elif isinstance(reference, TaskOutput):
             row = db._scoped_run(connection, reference.task_id, owner_id)
             if not row or experiment_id is None or row["pipeline_id"] != experiment_id:
                 raise HTTPException(404, "Upstream task not found in this queue")

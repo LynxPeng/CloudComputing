@@ -19,11 +19,10 @@ function apiProxy(mode) {
         const portal = request.headers['x-traincloud-portal'] ?? (download ? url.searchParams.get('portal') : null);
         const cookies = request.headers.cookie?.split(/;\s*/) ?? [];
         const findCookie = name => cookies.find(cookie => cookie.startsWith(name + '='));
-        // A pre-upgrade API issues only the legacy cookie. Keep its original name
-        // so a portal-aware API will never accept it as a web session.
-        const session = portal === 'admin' || portal === 'user' ? findCookie(`traincloud_${portal}_session`) : undefined;
-        const credential = url.pathname === '/api/auth/resend' ? findCookie('traincloud_resend')
-          : session ?? findCookie('traincloud_session');
+        const session = portal === 'admin' || portal === 'user'
+          ? findCookie(`traincloud_${portal}_session`)
+          : findCookie('traincloud_session');
+        const credential = url.pathname === '/api/auth/resend' ? findCookie('traincloud_resend') : session;
         if (credential) outgoing.setHeader('cookie', credential);
         else outgoing.removeHeader('cookie');
       });
@@ -32,8 +31,26 @@ function apiProxy(mode) {
 }
 
 export default defineConfig(({ mode }) => ({
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   server: {
     proxy: { '/api/': apiProxy(mode) },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
+    clearMocks: true,
+    restoreMocks: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/main.tsx'],
+    },
   },
   build: {
     chunkSizeWarningLimit: 900,

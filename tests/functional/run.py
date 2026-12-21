@@ -207,14 +207,10 @@ def registration_and_upload(root, origin, password):
         post("auth/email", 204, json={**changed, "current_password": password[:9]})
         post("auth/confirm-email", 204, json={"token": token("changed")})
         post("auth/login", 200, json={**changed, "password": password[:9]})
-        # Also cover this endpoint when running the existing remote scenario collection.
-        profiles = client.get("/api/container-profiles").raise_for_status().json()
-        if profiles["prepare-data"][0]["id"] != "standard":
-            raise RuntimeError("Missing default data preparation profile")
         client.get("/api/container-capacity").raise_for_status()
         uploaded = post("models", 201, headers={"Content-Type": "application/gzip"},
                         content=(root / "sample.tar.gz").read_bytes()).json()
-        version = uploaded["asset_version_id"]
+        version = uploaded["version_id"]
         row = client.get(f"/api/asset-versions/{version}").raise_for_status().json()
         if row["format"] != "model" or row["id"] != version:
             raise RuntimeError("Uploaded version was not registered as a model")
@@ -222,7 +218,7 @@ def registration_and_upload(root, origin, password):
 
 
 # Scenario IDs in CloudComputing/main, with the minimum expected request count.
-SCENARIOS = {9186891: 8, 9186889: 14, 9186890: 21, 9186892: 30, 9186893: 10,
+SCENARIOS = {9186891: 8, 9186889: 14, 9186890: 21, 9186892: 22, 9186893: 11,
              9186896: 8, 9186897: 10, 9186898: 10}
 ENVIRONMENT = "51204095"  # 手动转发 API, loopback only
 

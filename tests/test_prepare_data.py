@@ -19,11 +19,12 @@ class PrepareDataTests(unittest.TestCase):
             (uploads / f"{asset}.jsonl").write_text(
                 "\n".join(json.dumps({"input": value}) for value in entries), encoding="utf-8"
             )
-            options = {"asset_id": str(asset), "fields": {"text": "input"},
+            source = {"id": str(asset), "format": "raw_dataset", "path": f"uploads/{asset}.jsonl"}
+            options = {"fields": {"text": "input"},
                        "validation_fraction": 0.25, "test_fraction": 0.25, "seed": 7}
             prepared = root / "prepared"
             prepared.mkdir()
-            report = prepare_data(root, prepared, options)
+            report = prepare_data(root, prepared, options, source)
             self.assertEqual(report["counts"], {"train": 2, "validation": 1, "test": 1})
             datasets = {
                 split: [json.loads(line)["text"] for line in
@@ -32,7 +33,7 @@ class PrepareDataTests(unittest.TestCase):
             }
             self.assertCountEqual(sum(datasets.values(), []), ["Alpha", "Beta", "Gamma", "Delta"])
             self.assertEqual(report["removed"], {"duplicates": 1, "empty": 1})
-            self.assertEqual(prepare_data(root, prepared, options)["source_sha256"], report["source_sha256"])
+            self.assertEqual(prepare_data(root, prepared, options, source)["source_sha256"], report["source_sha256"])
 
     @unittest.skipUnless(find_spec("pyarrow"), "PyArrow is installed in the data worker")
     def test_parquet_ingest_preserves_nested_fields_and_reports_preview(self):
@@ -49,7 +50,8 @@ class PrepareDataTests(unittest.TestCase):
                            uploads / f"{asset}.parquet")
             prepared = root / "prepared"
             prepared.mkdir()
-            result = prepare_data(root, prepared, {"asset_id": str(asset), "fields": {"messages": "dialogue"}})
+            source = {"id": str(asset), "format": "raw_dataset", "path": f"uploads/{asset}.parquet"}
+            result = prepare_data(root, prepared, {"fields": {"messages": "dialogue"}}, source)
             self.assertEqual(result["source_format"], "parquet")
             self.assertEqual(result["removed"]["duplicates"], 1)
             self.assertEqual(result["preview"], [{"messages": dialogue}])

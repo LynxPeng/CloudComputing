@@ -15,16 +15,16 @@ def evaluate(root, output, request):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    options, upstream = request["config"], request["upstream"]
+    options = request["config"]
     inputs = request.get("inputs", {})
-    dataset = dataset_for(root, options, upstream, inputs.get("dataset"))
+    dataset = dataset_for(root, inputs.get("dataset"))
     split = options.get("split", "test")
     if split not in {"train", "validation", "test"}:
         raise ValueError("split must be train, validation or test")
     rows = list(load_rows(dataset / f"{split}.jsonl"))
     if not rows:
         raise ValueError(f"The selected {split} split is empty")
-    model_path, _, model_run = select_model(root, options, upstream, asset=inputs.get("model"))
+    model_path, _, model_id = select_model(root, inputs.get("model"))
     device = "cpu" if os.getenv("TRAIN_DEVICE") == "cpu" else "cuda"
     metric = options.get("metric", "perplexity")
     if metric not in {"perplexity", "exact_match"}:
@@ -74,14 +74,10 @@ def evaluate(root, output, request):
             return {"exact_match": correct / len(rows), "correct": correct, "samples": len(rows)}
 
     summary = {"metric": metric, "split": split, "dataset": dataset.relative_to(root).as_posix(),
-               "model_run_id": model_run, "metrics": score(model_path)}
+               "model_version_id": model_id, "metrics": score(model_path)}
     if "baseline" in inputs:
-        baseline_path, _, baseline_id = select_model(root, {}, [], asset=inputs["baseline"])
-        summary["baseline"] = {"model_run_id": baseline_id, "metrics": score(baseline_path)}
-    elif "baseline_model_run_id" in options:
-        baseline_path, _, baseline_run = select_model(root, {"model_run_id": options["baseline_model_run_id"],
-                                                             "model_attempt": options.get("baseline_model_attempt", 1)}, [])
-        summary["baseline"] = {"model_run_id": baseline_run, "metrics": score(baseline_path)}
+        baseline_path, _, baseline_id = select_model(root, inputs["baseline"])
+        summary["baseline"] = {"model_version_id": baseline_id, "metrics": score(baseline_path)}
     report = output / "report.json"
     write_json(report, summary)
     package = output / "model.tar.gz"

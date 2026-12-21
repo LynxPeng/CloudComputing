@@ -1846,7 +1846,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Name"
+                "$ref": "#/components/schemas/CreateExperimentRequest"
               }
             }
           }
@@ -1903,33 +1903,12 @@
             }
           }
         ],
-        "description": "创建空的 FIFO 实验队列，使用返回的实验 ID 追加任务。"
+        "description": "创建实验队列。仅传 `name` 时创建空队列；同时传入 `tasks` 时在同一数据库事务中原子创建多个任务，后序任务可通过 `{\"task_index\": i}` 引用本批次前置任务的输出，实现端到端多阶段编排。"
       },
       "get": {
         "summary": "Experiments",
         "operationId": "experiments_api_experiments_get",
         "parameters": [
-          {
-            "name": "mode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "queue",
-                    "workflow"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Mode"
-            },
-            "description": "queue 表示 FIFO 队列，workflow 表示训练流水线。省略时返回两类实验。"
-          },
           {
             "name": "limit",
             "in": "query",
@@ -1992,7 +1971,7 @@
         "tags": [
           "实验队列"
         ],
-        "description": "列出当前账号可见的实验，可按模式筛选 FIFO 队列或阶段流水线。"
+        "description": "列出当前账号可见的实验队列（按创建时间倒序），返回各实验的任务总数与已完成数量。"
       }
     },
     "/api/experiments/{experiment_id}": {
@@ -2100,60 +2079,6 @@
           "训练任务"
         ],
         "description": "按可用阶段查询单节点容量。各项为可分配总量，不扣除在途任务。CPU 取整核，内存和临时磁盘按 MiB 计。缺少阶段表示未开放，capacities 为空数组表示无符合规格的节点，null 表示容量未知。"
-      }
-    },
-    "/api/container-profiles": {
-      "get": {
-        "summary": "List Container Profiles",
-        "operationId": "list_container_profiles_api_container_profiles_get",
-        "parameters": [
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/ContainerProfile"
-                    }
-                  },
-                  "title": "Response List Container Profiles Api Container Profiles Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "训练任务"
-        ],
-        "description": "按阶段列出当前部署开放的容器配置，第一项为默认值。空列表表示阶段不可用。资源请求用于调度，实际空闲量以调度结果为准。"
       }
     },
     "/api/tasks": {
@@ -2538,25 +2463,6 @@
         ],
         "parameters": [
           {
-            "name": "container_profile",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Container Profile"
-            },
-            "description": "旧版规格 ID。填写 resources 后请省略此参数。"
-          },
-          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -2625,25 +2531,6 @@
           "Hugging Face 导入"
         ],
         "parameters": [
-          {
-            "name": "container_profile",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Container Profile"
-            },
-            "description": "旧版规格 ID。填写 resources 后请省略此参数。"
-          },
           {
             "name": "X-TrainCloud-Request",
             "in": "header",
@@ -3154,247 +3041,19 @@
         "security": []
       }
     },
-    "/api/pipelines": {
-      "get": {
-        "summary": "Pipelines",
-        "operationId": "pipelines_api_pipelines_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        },
-        "tags": [
-          "训练流水线"
-        ],
-        "parameters": [
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "description": "列出可见的实验记录。需要区分流水线和队列时，可使用实验列表的 mode 参数。"
-      },
-      "post": {
-        "summary": "Submit Pipeline",
-        "operationId": "submit_pipeline_api_pipelines_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PipelineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "训练流水线"
-        ],
-        "parameters": [
-          {
-            "name": "X-TrainCloud-Request",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1"
-              ],
-              "default": "1"
-            },
-            "example": "1",
-            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "description": "按训练顺序一次提交一至七个不重复的阶段，返回流水线 ID。Hub 导入需单独提交。 每个阶段可在 config 同级传 resources，指定 cpu_cores、memory_mib 和 disk_mib。与旧版 container_profile 互斥，均省略时沿用标准档。"
-      }
-    },
-    "/api/pipelines/{pipeline_id}": {
-      "get": {
-        "summary": "Pipeline",
-        "operationId": "pipeline_api_pipelines__pipeline_id__get",
-        "parameters": [
-          {
-            "name": "pipeline_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Pipeline Id"
-            },
-            "description": "提交流水线时返回的 UUID。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "训练流水线"
-        ],
-        "description": "读取流水线信息和按位置排列的运行记录，跟踪各阶段状态、尝试次数及产物。"
-      }
-    },
-    "/api/runs/{run_id}/cancel": {
-      "post": {
-        "summary": "Cancel",
-        "operationId": "cancel_api_runs__run_id__cancel_post",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Run Id"
-            },
-            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
-          },
-          {
-            "name": "X-TrainCloud-Request",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1"
-              ],
-              "default": "1"
-            },
-            "example": "1",
-            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "运行记录（兼容接口）"
-        ],
-        "description": "请求取消尚未结束的任务。返回 canceling 表示已受理，可通过任务详情确认最终状态。 新客户端可使用 /api/tasks 下的同名操作。"
-      }
-    },
-    "/api/tasks/{run_id}/cancel": {
+    "/api/tasks/{task_id}/cancel": {
       "post": {
         "summary": "Cancel",
         "operationId": "cancel_api_tasks__run_id__cancel_post",
         "parameters": [
           {
-            "name": "run_id",
+            "name": "task_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Run Id"
+              "title": "Task Id"
             },
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
@@ -3416,14 +3075,22 @@
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -3452,100 +3119,19 @@
         "description": "请求取消尚未结束的任务。返回 canceling 表示已受理，可通过任务详情确认最终状态。"
       }
     },
-    "/api/runs/{run_id}/retry": {
-      "post": {
-        "summary": "Retry",
-        "operationId": "retry_api_runs__run_id__retry_post",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Run Id"
-            },
-            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
-          },
-          {
-            "name": "resume",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": true,
-              "title": "Resume"
-            },
-            "description": "为 true 时尝试从完整检查点恢复，为 false 时从头执行。"
-          },
-          {
-            "name": "X-TrainCloud-Request",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1"
-              ],
-              "default": "1"
-            },
-            "example": "1",
-            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "运行记录（兼容接口）"
-        ],
-        "description": "为失败或已取消的任务创建新一次执行。队列已推进或任务状态不允许重试时返回 409。 新客户端可使用 /api/tasks 下的同名操作。"
-      }
-    },
-    "/api/tasks/{run_id}/retry": {
+    "/api/tasks/{task_id}/retry": {
       "post": {
         "summary": "Retry",
         "operationId": "retry_api_tasks__run_id__retry_post",
         "parameters": [
           {
-            "name": "run_id",
+            "name": "task_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Run Id"
+              "title": "Task Id"
             },
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
@@ -3578,14 +3164,22 @@
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -3614,124 +3208,19 @@
         "description": "为失败或已取消的任务创建新一次执行。队列已推进或任务状态不允许重试时返回 409。"
       }
     },
-    "/api/runs/{run_id}/metrics": {
-      "get": {
-        "summary": "Metrics",
-        "operationId": "metrics_api_runs__run_id__metrics_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Run Id"
-            },
-            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
-          },
-          {
-            "name": "attempt",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Attempt"
-            },
-            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
-          },
-          {
-            "name": "after",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "After"
-            },
-            "description": "增量游标。传 0 从头读取，后续传上次的 next_cursor。省略时读取最新记录。"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 10000,
-              "minimum": 1,
-              "default": 500,
-              "title": "Limit"
-            },
-            "description": "本次最多读取的原始指标记录数。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "运行记录（兼容接口）"
-        ],
-        "description": "读取一次执行的原始指标。不传 after 时返回最近的记录，增量读取时使用上次返回的 next_cursor。 新客户端可使用 /api/tasks 下的同名操作。"
-      }
-    },
-    "/api/tasks/{run_id}/metrics": {
+    "/api/tasks/{task_id}/metrics": {
       "get": {
         "summary": "Metrics",
         "operationId": "metrics_api_tasks__run_id__metrics_get",
         "parameters": [
           {
-            "name": "run_id",
+            "name": "task_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Run Id"
+              "title": "Task Id"
             },
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
@@ -3788,14 +3277,22 @@
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -3824,160 +3321,19 @@
         "description": "读取一次执行的原始指标。不传 after 时返回最近的记录，增量读取时使用上次返回的 next_cursor。"
       }
     },
-    "/api/runs/{run_id}/metrics/series": {
-      "get": {
-        "summary": "Metric Curves",
-        "operationId": "metric_curves_api_runs__run_id__metrics_series_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Run Id"
-            },
-            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
-          },
-          {
-            "name": "attempt",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Attempt"
-            },
-            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
-          },
-          {
-            "name": "keys",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 4096
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Keys"
-            },
-            "description": "用英文逗号分隔的指标名，例如 loss,eval_loss。省略时自动发现数值指标。"
-          },
-          {
-            "name": "max_points",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 10000,
-              "minimum": 4,
-              "default": 1000,
-              "title": "Max Points"
-            },
-            "description": "单条曲线最多返回的采样点数，不影响原始记录。"
-          },
-          {
-            "name": "start_step",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start Step"
-            },
-            "description": "筛选起始训练步，包含该步。"
-          },
-          {
-            "name": "end_step",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End Step"
-            },
-            "description": "筛选结束训练步，包含该步，不能小于 start_step。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "运行记录（兼容接口）"
-        ],
-        "description": "按训练步数筛选数值指标，返回曲线、单位和统计信息。点数超限时分桶保留极值与端点。 新客户端可使用 /api/tasks 下的同名操作。"
-      }
-    },
-    "/api/tasks/{run_id}/metrics/series": {
+    "/api/tasks/{task_id}/metrics/series": {
       "get": {
         "summary": "Metric Curves",
         "operationId": "metric_curves_api_tasks__run_id__metrics_series_get",
         "parameters": [
           {
-            "name": "run_id",
+            "name": "task_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Run Id"
+              "title": "Task Id"
             },
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
@@ -4070,14 +3426,22 @@
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -4103,96 +3467,22 @@
         "tags": [
           "训练监测"
         ],
-        "description": "按训练步数筛选数值指标，返回曲线、单位和统计信息。点数超限时分桶保留极值与端点。"
+        "description": "按步数返回降采样训练曲线（Min/Max 分桶保留极值）、中文指标元信息与非有限值异常步数（`invalid_steps` 与顶层 `invalid_metrics`），前端单接口即可完成曲线渲染与 NaN/Inf 断层告警。"
       }
     },
-    "/api/runs/{run_id}/observations": {
-      "get": {
-        "summary": "Observations",
-        "operationId": "observations_api_runs__run_id__observations_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Run Id"
-            },
-            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
-          },
-          {
-            "name": "attempt",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Attempt"
-            },
-            "description": "从 1 开始的执行次数。省略时读取当前一次执行。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "运行记录（兼容接口）"
-        ],
-        "description": "读取指定执行的日志末尾，最多 64 KiB。GRPO 任务还返回已记录的生成样例和奖励。 新客户端可使用 /api/tasks 下的同名操作。"
-      }
-    },
-    "/api/tasks/{run_id}/observations": {
+    "/api/tasks/{task_id}/observations": {
       "get": {
         "summary": "Observations",
         "operationId": "observations_api_tasks__run_id__observations_get",
         "parameters": [
           {
-            "name": "run_id",
+            "name": "task_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Run Id"
+              "title": "Task Id"
             },
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
@@ -4218,14 +3508,22 @@
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -4254,102 +3552,19 @@
         "description": "读取指定执行的日志末尾，最多 64 KiB。GRPO 任务还返回已记录的生成样例和奖励。"
       }
     },
-    "/api/runs/{run_id}/export": {
-      "get": {
-        "summary": "Download Model",
-        "operationId": "download_model_api_runs__run_id__export_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Run Id"
-            },
-            "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
-          },
-          {
-            "name": "portal",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Portal"
-            },
-            "description": "下载时选择 user 或 admin 入口。与 X-TrainCloud-Portal 同时提供时，两者必须一致。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/gzip": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "下载入口与请求头声明的入口冲突"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "运行记录（兼容接口）"
-        ],
-        "description": "下载成功任务生成的模型压缩包。任务尚未成功、未生成导出文件或文件已失效时返回 404。 新客户端可使用 /api/tasks 下的同名操作。"
-      }
-    },
-    "/api/tasks/{run_id}/export": {
+    "/api/tasks/{task_id}/export": {
       "get": {
         "summary": "Download Model",
         "operationId": "download_model_api_tasks__run_id__export_get",
         "parameters": [
           {
-            "name": "run_id",
+            "name": "task_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Run Id"
+              "title": "Task Id"
             },
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
@@ -4378,14 +3593,22 @@
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -4515,32 +3738,6 @@
         ],
         "title": "Name"
       },
-      "PipelineRequest": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "stages": {
-            "items": {
-              "$ref": "#/components/schemas/StageRequest"
-            },
-            "type": "array",
-            "maxItems": 7,
-            "minItems": 1,
-            "title": "Stages"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "name",
-          "stages"
-        ],
-        "title": "PipelineRequest"
-      },
       "PromoteRequest": {
         "properties": {
           "name": {
@@ -4589,55 +3786,6 @@
         ],
         "title": "RewardPlugin"
       },
-      "StageRequest": {
-        "properties": {
-          "stage": {
-            "type": "string",
-            "enum": [
-              "prepare-data",
-              "prepare-model",
-              "pretrain",
-              "continue-pretrain",
-              "sft",
-              "grpo",
-              "evaluate",
-              "import-model",
-              "import-dataset"
-            ],
-            "title": "Stage"
-          },
-          "resources": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ContainerResources"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "自定义容器资源，三项均为正整数，不能与旧规格 ID 同时指定"
-          },
-          "container_profile": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Container Profile",
-            "description": "从 /api/container-profiles 选择该阶段可用的容器规格 ID",
-            "default": "standard"
-          },
-          "config": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Config"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "stage"
-        ],
-        "title": "StageRequest"
-      },
       "TaskOutput": {
         "properties": {
           "task_id": {
@@ -4679,15 +3827,7 @@
                 "type": "null"
               }
             ],
-            "description": "自定义容器资源，三项均为正整数，不能与旧规格 ID 同时指定"
-          },
-          "container_profile": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Container Profile",
-            "description": "从 /api/container-profiles 选择该阶段可用的容器规格 ID",
-            "default": "standard"
+            "description": "容器资源（CPU 核数、内存 MiB、临时磁盘 MiB），缺省使用阶段默认值"
           },
           "config": {
             "additionalProperties": true,
@@ -5081,75 +4221,6 @@
         ],
         "title": "ResendRegistration"
       },
-      "ContainerProfile": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "cpu_request": {
-            "type": "string",
-            "title": "Cpu Request"
-          },
-          "cpu_limit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cpu Limit"
-          },
-          "memory_request": {
-            "type": "string",
-            "title": "Memory Request"
-          },
-          "memory_limit": {
-            "type": "string",
-            "title": "Memory Limit"
-          },
-          "gpu_resource": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gpu Resource"
-          },
-          "disk_mib": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disk Mib"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "cpu_request",
-          "cpu_limit",
-          "memory_request",
-          "memory_limit",
-          "gpu_resource"
-        ],
-        "title": "ContainerProfile"
-      },
       "ContainerResources": {
         "properties": {
           "cpu_cores": {
@@ -5327,6 +4398,133 @@
           "capacities"
         ],
         "title": "StageCapacity"
+      },
+      "CreateExperimentRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentTaskItem"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Tasks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CreateExperimentRequest"
+      },
+      "ExperimentTaskItem": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "prepare-data",
+              "prepare-model",
+              "pretrain",
+              "continue-pretrain",
+              "sft",
+              "grpo",
+              "evaluate",
+              "import-model",
+              "import-dataset"
+            ],
+            "title": "Stage"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContainerResources"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "容器资源（CPU 核数、内存 MiB、临时磁盘 MiB），缺省使用阶段默认值"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "$ref": "#/components/schemas/ExperimentTaskRef"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "source",
+                "dataset",
+                "model",
+                "baseline"
+              ]
+            },
+            "type": "object",
+            "title": "Inputs"
+          },
+          "output_asset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Asset Id"
+          },
+          "resume_checkpoint_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Checkpoint Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "ExperimentTaskItem"
+      },
+      "ExperimentTaskRef": {
+        "properties": {
+          "task_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Task Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_index"
+        ],
+        "title": "ExperimentTaskRef"
       }
     },
     "securitySchemes": {

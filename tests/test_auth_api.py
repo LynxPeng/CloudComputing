@@ -446,7 +446,7 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(len(store.users()), 1)
 
     def test_login_session_revocation_and_admin_boundary(self):
-        self.assertEqual(self.client.get("/api/pipelines").status_code, 401)
+        self.assertEqual(self.client.get("/api/experiments").status_code, 401)
         self.assertEqual(self.client.get("/api/admin/users").status_code, 401)
         self.bootstrap()
         login = self.login("Admin")
@@ -521,8 +521,7 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me", headers=admin).status_code, 401)
         self.assertEqual(self.client.post("/api/auth/login", headers=user, json={
             "email": "researcher@example.org", "password": PASSWORD}).status_code, 200)
-        for path in (f"/api/asset-versions/{uuid4()}/download", f"/api/tasks/{uuid4()}/export",
-                     f"/api/runs/{uuid4()}/export"):
+        for path in (f"/api/asset-versions/{uuid4()}/download", f"/api/tasks/{uuid4()}/export"):
             self.assertEqual(self.client.get(path + "?portal=admin").status_code, 401)
             self.assertEqual(self.client.get(path + "?portal=user").status_code, 404)
             self.assertEqual(self.client.get(path + "?portal=admin", headers=user).status_code, 400)
@@ -549,7 +548,7 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(limited.status_code, 429)
         self.assertGreater(int(limited.headers["Retry-After"]), 0)
 
-    def test_runs_and_reused_inputs_are_scoped_to_owner(self):
+    def test_tasks_and_reused_inputs_are_scoped_to_owner(self):
         self.bootstrap()
         self.login("admin")
         self.create_user("researcher-one")
@@ -557,27 +556,37 @@ class AuthApiTests(unittest.TestCase):
         self.login("researcher-one")
         uploaded = self.client.post("/api/datasets", content=b'{"text":"sample"}\n')
         self.assertEqual(uploaded.status_code, 201)
-        asset = uploaded.json()["asset_id"]
-        payload = {"name": "experiment", "stages": [{"stage": "prepare-data", "config": {"asset_id": asset}}]}
-        submitted = self.client.post("/api/pipelines", json=payload)
-        self.assertEqual(submitted.status_code, 202, submitted.text)
-        pipeline_id = submitted.json()["id"]
-        run_id = self.client.get(f"/api/pipelines/{pipeline_id}").json()["runs"][0]["id"]
+        version_id = uploaded.json()["version_id"]
+        payload = {"name": "experiment", "tasks": [{"stage": "prepare-data", "inputs": {"source": version_id}}]}
+        submitted = self.client.post("/api/experiments", json=payload)
+        self.assertEqual(submitted.status_code, 201, submitted.text)
+        experiment_id = submitted.json()["id"]
+        task_id = self.client.get(f"/api/experiments/{experiment_id}").json()["tasks"][0]["id"]
         self.login("researcher-two")
-        self.assertEqual(self.client.get("/api/pipelines").json(), [])
-        self.assertEqual(self.client.get(f"/api/pipelines/{pipeline_id}").status_code, 404)
-        self.assertEqual(self.client.get(f"/api/pipelines/{self.legacy_pipeline}").status_code, 404)
-        for action in ("metrics", "observations", "export"):
-            self.assertEqual(self.client.get(f"/api/runs/{run_id}/{action}").status_code, 404)
+        self.assertEqual(self.client.get("/api/experiments").json(), [])
+        self.assertEqual(self.client.get(f"/api/experiments/{experiment_id}").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/experiments/{self.legacy_pipeline}").status_code, 404)
+        for action in ("metrics", "metrics/series", "observations", "export"):
+            self.assertEqual(self.client.get(f"/api/tasks/{task_id}/{action}").status_code, 404)
         for action in ("cancel", "retry"):
-            self.assertEqual(self.client.post(f"/api/runs/{run_id}/{action}").status_code, 404)
-        self.assertEqual(self.client.post("/api/pipelines", json=payload).status_code, 404)
-        payload["stages"] = [{"stage": "prepare-model", "config": {"dataset_run_id": run_id}}]
-        self.assertEqual(self.client.post("/api/pipelines", json=payload).status_code, 404)
-        payload["stages"] = [{"stage": "grpo", "config": {"rewards": [{"type": "python"}]}}]
-        self.assertEqual(self.client.post("/api/pipelines", json=payload).status_code, 403)
+            self.assertEqual(self.client.post(f"/api/tasks/{task_id}/{action}").status_code, 404)
+        self.assertEqual(self.client.post("/api/experiments", json=payload).status_code, 404)
+        other_ds = self.client.post("/api/datasets", content=b'{"prompt":"hi"}\n').json()["version_id"]
+        self.assertEqual(
+            self.client.post("/api/experiments", json={
+                "name": "python-reward",
+                "tasks": [
+                    {"stage": "prepare-data", "inputs": {"source": other_ds}},
+                    {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}},
+                    {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}}},
+                    {"stage": "grpo", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 2}},
+                     "config": {"rewards": [{"type": "python"}]}},
+                ],
+            }).status_code,
+            403,
+        )
         self.login("admin")
-        self.assertEqual(self.client.get(f"/api/pipelines/{self.legacy_pipeline}").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/experiments/{self.legacy_pipeline}").status_code, 200)
 
     def test_asset_version_is_reusable_in_queues_and_standalone_tasks(self):
         self.bootstrap()
@@ -587,7 +596,7 @@ class AuthApiTests(unittest.TestCase):
         self.login("researcher")
         uploaded = self.client.post("/api/datasets", content=b'{"text":"sample"}\n')
         self.assertEqual(uploaded.status_code, 201, uploaded.text)
-        version_id = uploaded.json().get("asset_version_id")
+        version_id = uploaded.json().get("version_id")
         self.assertIsNotNone(version_id)
         assets = self.client.get("/api/assets?kind=dataset")
         self.assertEqual(assets.status_code, 200, assets.text)
@@ -612,7 +621,7 @@ class AuthApiTests(unittest.TestCase):
         detail = self.client.get(f"/api/tasks/{standalone.json()['id']}").json()
         self.assertIsNone(detail["experiment_id"])
         self.assertEqual(detail["inputs"]["source"]["id"], version_id)
-        collection = uploaded.json()["collection_id"]
+        collection = uploaded.json()["asset_id"]
         replacement = self.client.post(f"/api/datasets?collection_id={collection}", content=b'{"text":"revision"}\n')
         self.assertEqual(replacement.status_code, 201, replacement.text)
         versions = self.client.get(f"/api/assets/{collection}").json()["versions"]

@@ -51,32 +51,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(response.status_code, 202, response.text)
         return self.seed('checkpoint', run_id=UUID(response.json()['id']), step=step)
 
-    def test_container_profiles_queue_resume_and_workflow(self):
-        import os
-        from unittest.mock import patch
-
-        with patch.dict(os.environ, TRAIN_DEVICE="cpu", CONTAINER_PROFILES="standard,compute"):
-            profiles = self.client.get("/api/container-profiles").json()
-            self.assertEqual([p["id"] for p in profiles["sft"]], ["standard", "compute"])
-            self.assertEqual(profiles["prepare-data"][0]["memory_limit"], "1024Mi")
-            self.assertEqual(profiles["sft"][0]["memory_limit"], "1792Mi")
-            checkpoint = self.checkpoint()
-            queue = self.client.post("/api/experiments", json={"name": "queue"}).json()["id"]
-            path = f"/api/experiments/{queue}/tasks"
-            payload = {"stage": "sft", "resume_checkpoint_id": checkpoint}
-            for invalid in ("memory", "unknown", {"cpu": "100"}):
-                self.assertEqual(self.client.post(path, json={**payload, "container_profile": invalid}).status_code, 422)
-            task = self.client.post(path, json={**payload, "container_profile": "compute"})
-            self.assertEqual(task.status_code, 202, task.text)
-            detail = self.client.get("/api/tasks/" + task.json()["id"]).json()
-            self.assertEqual(detail["container_profile"], profiles["sft"][1])
-            self.assertEqual(detail["config"], {"steps": 10})
-            stages = [{"stage": "prepare-data"}, {"stage": "sft", "container_profile": "compute"}]
-            workflow = self.client.post("/api/pipelines", json={"name": "mixed", "stages": stages})
-            runs = self.client.get("/api/pipelines/" + workflow.json()["id"]).json()["runs"]
-            self.assertEqual([r["container_profile"] for r in runs], [profiles["prepare-data"][0], profiles["sft"][1]])
-
-    def test_custom_resources_for_queued_resume_and_workflow(self):
+    def test_unified_resources_for_queued_resume_and_atomic_batch(self):
         resources = {"cpu_cores": 1, "memory_mib": 2560, "disk_mib": 1536}
         task = {"stage": "sft", "resume_checkpoint_id": self.checkpoint(), "resources": resources}
         queue = self.client.post("/api/experiments", json={"name": "queue"}).json()["id"]
@@ -85,15 +60,33 @@ class HandoffTests(unittest.TestCase):
         submitted = self.client.post(path, json=task)
         self.assertEqual(submitted.status_code, 202, submitted.text)
         row = self.client.get("/api/tasks/" + submitted.json()["id"]).json()
-        self.assertEqual(row["container_profile"]["memory_limit"], "2560Mi")
+        self.assertEqual(row["resources"], {**resources, "gpu_resource": "nvidia.com/gpu"})
         self.assertEqual(row["config"], {"steps": 10})
-        stages = [{"stage": "prepare-data", "resources": resources},
-                  {"stage": "sft", "resources": {**resources, "cpu_cores": 3}}]
-        result = self.client.post("/api/pipelines", json={"name": "mixed", "stages": stages})
-        runs = self.client.get("/api/pipelines/" + result.json()["id"]).json()["runs"]
-        self.assertEqual([r["container_profile"]["cpu_limit"] for r in runs], ["1", "3"])
-        self.assertIsNone(runs[0]["container_profile"]["gpu_resource"])
-        self.assertEqual(runs[1]["container_profile"]["gpu_resource"], "nvidia.com/gpu")
+
+        raw = self.client.post("/api/datasets", content=b'{"text":"hello"}\n').json()["version_id"]
+        batch = self.client.post("/api/experiments", json={
+            "name": "atomic-batch",
+            "tasks": [
+                {"stage": "prepare-data", "inputs": {"source": raw}, "resources": resources},
+                {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}},
+                 "resources": {**resources, "cpu_cores": 2}},
+                {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}},
+                 "resources": {**resources, "cpu_cores": 3}},
+            ],
+        })
+        self.assertEqual(batch.status_code, 201, batch.text)
+        exp = self.client.get("/api/experiments/" + batch.json()["id"]).json()
+        tasks = exp["tasks"]
+        self.assertEqual([t["resources"]["cpu_cores"] for t in tasks], [1, 2, 3])
+        self.assertIsNone(tasks[0]["resources"]["gpu_resource"])
+        self.assertIsNone(tasks[1]["resources"]["gpu_resource"])
+        self.assertEqual(tasks[2]["resources"]["gpu_resource"], "nvidia.com/gpu")
+        # Reject forward or out-of-range task_index atomically
+        bad = self.client.post("/api/experiments", json={
+            "name": "bad-batch",
+            "tasks": [{"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}}],
+        })
+        self.assertEqual(bad.status_code, 422)
 
     def test_flat_versions_filter_pagination_and_isolation(self):
         first = self.seed('prepared_dataset')
@@ -102,8 +95,10 @@ class HandoffTests(unittest.TestCase):
         response = self.client.get('/api/asset-versions?kind=dataset&format=prepared_dataset&limit=1')
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()[0]['id'], second)
-        self.assertEqual(response.json()[0]['asset_kind'], 'dataset')
-        self.assertEqual(response.json()[0]['asset_name'], 'fixture')
+        self.assertEqual(response.json()[0]['kind'], 'dataset')
+        self.assertEqual(response.json()[0]['name'], 'fixture')
+        self.assertNotIn('asset_name', response.json()[0])
+        self.assertNotIn('asset_kind', response.json()[0])
         self.assertEqual(self.client.get('/api/asset-versions?format=prepared_dataset&offset=1').json()[0]['id'], first)
         self.assertEqual(self.client.get('/api/assets?kind=dataset').json()[0]['latest_format'], 'prepared_dataset')
         self.login('outsider')
@@ -125,14 +120,12 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/tasks', json={'stage': 'sft', 'resume_checkpoint_id': orphan}).status_code, 422)
 
     def test_experiment_summary_and_consumer_context(self):
-        source = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['asset_version_id']
+        source = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['version_id']
         queue = self.client.post('/api/experiments', json={'name': 'queue name'}).json()['id']
         self.client.post(f'/api/experiments/{queue}/tasks', json={'stage': 'prepare-data', 'inputs': {'source': source}})
-        response = self.client.get('/api/experiments?mode=queue').json()
-        self.assertEqual(response[0].get('mode'), 'queue')
+        response = self.client.get('/api/experiments').json()
         self.assertEqual(response[0]['task_count'], 1)
         self.assertEqual(response[0]['succeeded_count'], 0)
-        self.assertEqual(self.client.get('/api/experiments?mode=workflow').json(), [])
         consumer = self.client.get('/api/asset-versions/' + source).json()['consumers'][0]
         self.assertEqual(consumer['status'], 'waiting')
         self.assertEqual(consumer['experiment_name'], 'queue name')
@@ -187,7 +180,6 @@ class HandoffTests(unittest.TestCase):
                          json={'name': 'x', 'target_asset_id': dataset}).status_code, 422)
         self.assertEqual(self.client.get('/api/asset-versions?limit=101').status_code, 422)
         self.assertEqual(self.client.get('/api/asset-versions?format=unknown').status_code, 422)
-        self.assertEqual(self.client.get('/api/experiments?mode=unknown').status_code, 422)
         self.assertEqual(self.client.get(f'/api/asset-versions/{dataset}/download').status_code, 422)
         model = self.seed('model')
         (Path(os.environ['ARTIFACT_ROOT']) / model / 'model.safetensors').unlink()

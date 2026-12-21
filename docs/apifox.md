@@ -69,7 +69,7 @@ Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器�
 | 02 · 9186889 | 登录、工作台、四种训练参数、管理员权限与退出 | 普通用户 |
 | 03 · 9186890 | 数据集上传、版本、实验队列和跨账号隔离 | 普通用户和另一位用户 |
 | 04 · 9186892 | 训练、检查点、指标、重试、取消和报告下载 | 使用仓库脚本准备指定的模型、数据和任务 |
-| 05 · 9186893 | 流水线阶段顺序、Hub 导入与进度 | 测试库，关闭任务调度 |
+| 05 · 9186893 | 七阶段批量实验顺序、Hub 导入与进度 | 测试库，关闭任务调度 |
 | 06 · 9186896 | 管理员开户、重复邮箱、集群和奖励插件 | 测试管理员，允许上传奖励源码 |
 | 07 · 9186897 | 用户名、换绑邮件、改密与会话失效 | 一次性用户和隔离收件箱 |
 | 08 · 9186898 | 模型包校验、跨用户产物及输入权限 | 两位用户和预置任务 |
@@ -93,8 +93,8 @@ python tests/functional/run.py --cloud
 ### 单独调试
 
 - 普通账号填 `tc_email`、`tc_password`，第二账号填 `tc_other_email`、`tc_other_password`，管理员填 `tc_admin_email`、`tc_admin_password`。新建账号、换绑邮箱和新密码分别用 `tc_create_email`、`tc_change_email`、`tc_new_password`。只填个人本地值，使用客户端 Cookie 管理器。
-- `tc_raw`、`tc_queue`、`tc_first`、`tc_second`、`tc_task`、`tc_resumed`、`tc_pipeline` 和 `tc_imp` 由前序步骤提取。训练场景需要预置的 `tc_dataset`、`tc_model`、`tc_checkpoint`、`tc_report`、`tc_run`、`tc_failed_run` 和 `tc_failed_task`，优先使用脚本运行。
-- 8 个云端场景复用 97 条单接口用例。另 6 条需要一次性数据。TC097 使用 `tc_signup_email` 和新鲜的 `tc_captcha` 注册，TC101 检查冷却期，TC100 在冷却后重发，TC098 使用最新邮件的 `tc_activation` 激活，TC099 使用换绑邮件的 `tc_confirmation` 确认，TC102 选择本地模型包 `tc_model_file`。自动回归通过独立后端请求覆盖这些流程，在隔离测试库调整发信时间来验证冷却和重发。
+- `tc_raw`、`tc_queue`、`tc_first`、`tc_second`、`tc_task`、`tc_resumed`、`tc_pipeline` 和 `tc_imp` 由前序步骤提取。训练场景需要预置的 `tc_dataset`、`tc_model`、`tc_checkpoint`、`tc_report`、`tc_run` 和 `tc_failed_task`，优先使用脚本运行。
+- 8 个云端场景复用 89 条单接口用例。另 6 条需要一次性数据。TC097 使用 `tc_signup_email` 和新鲜的 `tc_captcha` 注册，TC101 检查冷却期，TC100 在冷却后重发，TC098 使用最新邮件的 `tc_activation` 激活，TC099 使用换绑邮件的 `tc_confirmation` 确认，TC102 选择本地模型包 `tc_model_file`。自动回归通过独立后端请求覆盖这些流程，在隔离测试库调整发信时间来验证冷却和重发。
 - 每个场景检查 HTTP 状态码及相应业务字段。401 检查当前登录账号和会话，403 检查角色及写请求头，429 检查同一用户的登录或重发次数。测试不设置严格的吞吐和延迟指标。
 
 ### GitHub Actions

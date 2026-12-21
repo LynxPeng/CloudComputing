@@ -6,5 +6,6 @@ __pycache__/
 web/.env*.local
 web/node_modules/
 web/dist/
+web/coverage/
 debug.log
 tests/functional/node_modules/
