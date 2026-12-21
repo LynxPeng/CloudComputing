@@ -41,6 +41,42 @@ class HubApiTests(unittest.TestCase):
         self.login('other')
         self.assertEqual(self.client.get('/api/imports/' + identifier).status_code, 404)
 
+    def test_custom_resources_are_locked_and_enforced_on_a_single_worker(self):
+        def node(cpu, memory, disk, label="cpu"):
+            return {"metadata": {"labels": {"pool": label}}, "status": {"allocatable": {
+                "cpu": cpu, "memory": memory, "ephemeral-storage": disk}}}
+        nodes = [node("1650m", "7Gi", "12Gi"), node("3650m", "6Gi", "8Gi"), node("8", "32Gi", "100Gi", "other")]
+        self.enterContext(patch.dict(os.environ, TRAIN_DEVICE="cpu", CPU_NODE_SELECTOR='{"pool":"cpu"}'))
+        self.enterContext(patch("traincloud.infrastructure.worker_nodes", return_value=nodes))
+        caps = self.client.get("/api/container-capacity").json()["sft"]
+        self.assertEqual(caps["capacities"], [{"cpu_cores": 1, "memory_mib": 7168, "disk_mib": 12288},
+                                              {"cpu_cores": 3, "memory_mib": 6144, "disk_mib": 8192}])
+        resources = {"cpu_cores": 2, "memory_mib": 3584, "disk_mib": 5120}
+        path = "/api/imports/huggingface/model"
+        body = {"repo_id": "owner/model", "resources": resources}
+        for invalid in [{"cpu_cores": value} for value in (0, -1, 1.5, True, "2", 4)] + [
+            {"memory_mib": 7168}, {"disk_mib": 9000}, {"disk_mib": -1}, {"memory_mib": 0}, {"gpu": 1}
+        ]:
+            with self.subTest(invalid=invalid):
+                result = self.client.post(path, json={**body, "resources": {**resources, **invalid}})
+                self.assertEqual(result.status_code, 422)
+        self.assertEqual(self.client.post(path + "?container_profile=standard", json=body).status_code, 422)
+        result = self.client.post(path, json=body)
+        self.assertEqual(result.status_code, 202, result.text)
+        task = result.json()["id"]
+        detail = self.client.get("/api/tasks/" + task).json()
+        self.assertNotIn("resources", detail["config"])
+        self.assertEqual(detail["container_profile"]["disk_mib"], 5120)
+        batch = Mock()
+        batch.read_namespaced_job.side_effect = ApiException(status=404)
+        batch.create_namespaced_job.return_value.metadata.uid = "custom-job"
+        settings = JobSettings("demo", "worker", "shared", "", train_device="cpu", node_selector={"pool": "cpu"})
+        Controller(app.state.database, batch, None, settings, Path(os.environ["ARTIFACT_ROOT"]), []).reconcile(UUID(task))
+        worker = batch.create_namespaced_job.call_args.args[1]["spec"]["template"]["spec"]["containers"][0]
+        for key in ("requests", "limits"):
+            self.assertEqual(worker["resources"][key], {"cpu": "2", "memory": "3584Mi", "ephemeral-storage": "5120Mi"})
+        self.assertIn({"name": "OMP_NUM_THREADS", "value": "2"}, worker["env"])
+
     def test_import_uses_saved_resources_at_job_creation(self):
         with patch.dict(os.environ, TRAIN_DEVICE="cpu"):
             path = "/api/imports/huggingface/model?container_profile=compute"

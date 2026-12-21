@@ -73,7 +73,8 @@
 | 数据准备、分词与模型准备 | 400m / 1 核 | 1024 MiB |
 | 模型或数据集导入、各训练阶段、评估 | 800m / 1 核 | 1792 MiB |
 
-- 上表为上次线上核对的固定值，也是仓库的标准档。仓库新增[容器配置](../README.md#容器配置)，尚未在云端服务器发布验证。CPU 部署的计算增强档申请 1.5 核、3 GiB，上限 2 核、3 GiB，内存增强档申请和上限均为 1 核、4 GiB。上线后核对 `GET /api/container-profiles`、任务详情以及实际工作 Pod 的 requests 和 limits，并验证资源不足时的排队与取消。Job 默认期限 14400 秒，包含调度等待时间。
+- 上表为标准档。云端服务器已发布的 `76e9462` 支持按阶段选档。CPU 部署的计算增强档申请 1.5 核、3 GiB，上限 2 核、3 GiB，内存增强档申请和上限均为 1 核、4 GiB。Job 默认期限 14400 秒，包含调度等待时间。
+- 仓库新增[自定义容器配置](../README.md#容器配置)，尚未在云端服务器发布验证。按上次核对的节点总量，两台节点分别最多可申请 1 核和 3 核。上线后核对 `GET /api/container-capacity` 与节点的可分配量、任务详情和工作 Pod 的 CPU、内存、临时磁盘请求与上限，并验证排队与取消。共享存储容量单独检查。
 - 云端服务器的配置上限为 `MAX_MODEL_PARAMETERS=15000000`、`MAX_TRAIN_BATCH_SIZE=4`、`MAX_SEQUENCE_LENGTH=256`。这些上限不保证所有组合都能在内存限制内运行。`ALLOW_PYTHON_REWARDS=false`，未配置 GPU 和外部 MLflow 跟踪地址。
 - [controller.py](../traincloud/controller.py) 负责读取环境并协调 Job。修改 CPU 资源规则时同步检查 [静态调度测试](../tests/test_static_cpu.py)，保留 [WSL 本地 GPU 配置](../deploy/overlays/local/kustomization.yaml) 的独立行为。
 

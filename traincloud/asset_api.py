@@ -2,6 +2,7 @@
 
 from typing import Literal
 from uuid import UUID, uuid4
+import json
 import os
 import tarfile
 from pathlib import Path
@@ -12,11 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from traincloud import catalog, model_lineage
+from traincloud import catalog, infrastructure, model_lineage
 from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
 from traincloud.model_import import MODEL_FILE
-from traincloud.jobs import ContainerProfile, GPU_STAGES, container_profiles
+from traincloud.jobs import ContainerProfile, ContainerResources, GPU_STAGES, container_profiles
 from traincloud.workflow import STAGE_ORDER, StageRequest, uses_python_reward
 
 
@@ -63,8 +64,55 @@ def available_profiles(stage: str) -> list[ContainerProfile]:
     return [p for p in container_profiles(stage, device, gpu) if p.id == "standard" or p.id in allowed]
 
 
+class StageCapacity(BaseModel):
+    gpu_resource: str | None
+    capacities: list[ContainerResources] | None = Field(description="按单节点可分配总量校验，非实时空闲量。null 表示未知")
+
+
+def stage_capacity(gpu: str | None) -> StageCapacity:
+    nodes = infrastructure.worker_nodes()
+    unknown = StageCapacity(gpu_resource=gpu, capacities=None)
+    if nodes is None:
+        return unknown
+    # Match the placement rules used by training_job, including CPU-only imports on CUDA clusters.
+    placement = "GPU" if gpu else "CPU" if os.getenv("TRAIN_DEVICE") == "cpu" else None
+    selector = json.loads(os.getenv(f"{placement}_NODE_SELECTOR", "{}")) if placement else {}
+    capacities = []
+    for node in nodes:
+        labels = node.get("metadata", {}).get("labels", {})
+        if any(labels.get(key) != value for key, value in selector.items()):
+            continue
+        available = node.get("status", {}).get("allocatable", {})
+        if gpu and not infrastructure.number(available.get(gpu)):
+            continue
+        if not {"cpu", "memory", "ephemeral-storage"} <= available.keys():
+            return unknown
+        cpu = int(infrastructure.number(available["cpu"]))
+        memory = int(infrastructure.number(available["memory"]) // 2**20)
+        disk = int(infrastructure.number(available["ephemeral-storage"]) // 2**20)
+        if min(cpu, memory, disk) < 1:
+            continue
+        capacity = ContainerResources(cpu_cores=cpu, memory_mib=memory, disk_mib=disk)
+        if capacity not in capacities:
+            capacities.append(capacity)
+    return StageCapacity(gpu_resource=gpu, capacities=capacities)
+
+
+@router.get("/container-capacity")
+def container_capacity(account: SignedIn) -> dict[str, StageCapacity]:
+    return {stage: stage_capacity(profiles[0].gpu_resource)
+            for stage in STAGE_ORDER if (profiles := available_profiles(stage))}
+
+
 def resolve_profile(step: StageRequest) -> dict:
-    for profile in available_profiles(step.stage):
+    profiles = available_profiles(step.stage)
+    if step.resources is not None and profiles:
+        gpu = profiles[0].gpu_resource
+        capacities = stage_capacity(gpu).capacities
+        if capacities is not None and not any(step.resources.fits(cap) for cap in capacities):
+            raise HTTPException(422, f"{step.stage} 没有单个计算节点能同时满足所选 CPU、内存和临时磁盘，请调整资源")
+        return ContainerProfile.custom(step.resources, gpu).model_dump()
+    for profile in profiles:
         if profile.id == step.container_profile:
             return profile.model_dump()
     raise HTTPException(422, f"{step.stage} 当前不支持所选容器配置，请刷新后重新选择")

@@ -231,7 +231,7 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | 下载模型版本、检查点权重包或评估报告 | `GET /api/asset-versions/{id}/download` |
 | 上传数据或模型 | `POST /api/datasets` 或 `POST /api/models`。传 `collection_id` 可在现有资产下追加版本，响应含 `asset_version_id` |
 | 查看、提交独立任务 | `GET` 或 `POST /api/tasks`，`GET /api/tasks/{id}` |
-| 查看当前部署按阶段开放的容器配置 | `GET /api/container-profiles`，详见[容器配置](#容器配置) |
+| 查看各阶段的单节点资源容量 | `GET /api/container-capacity`，详见[容器配置](#容器配置) |
 | 创建实验队列并追加任务 | `POST /api/experiments`，`POST /api/experiments/{id}/tasks` |
 | 查看队列与排序后的任务 | `GET /api/experiments`，`GET /api/experiments/{id}` |
 | 取消、重试和查看任务结果 | `/api/tasks/{id}/cancel`、`retry`、`metrics`、`observations`、`export` |
@@ -260,17 +260,17 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 ### 容器配置
 
-在「发起任务」选择阶段或续训检查点后，按 CPU、内存请求和上限选择容器。训练流水线可逐阶段选配。标准档沿用原有配置。请求量影响调度，资源不足时任务会等待，选择更高上限可能延长等待时间。
+在「发起任务」选择阶段或续训检查点后，输入 CPU 整核数、内存和临时磁盘。后两项支持小数 GiB，提交时向上取整到 MiB。流水线可以分阶段设置。表单会根据任务大小填写建议值。手动改动后保留该阶段的三个输入，点击「使用推荐值」即可恢复自动估算。
 
-| 部署与档位 | CPU 请求 / 上限（核） | 内存请求 / 上限 |
-| --- | --- | --- |
-| CPU 标准 `standard`，数据和模型准备 | 0.4 / 1 | 1024 MiB / 1024 MiB |
-| CPU 标准 `standard`，导入、训练、评估 | 0.8 / 1 | 1792 MiB / 1792 MiB |
-| GPU 部署标准 `standard` | 0.25 / 未设 | 512 MiB / 4 GiB |
-| 计算增强 `compute` | 1.5 / 2 | CPU 部署 3 GiB，GPU 部署 4 GiB，请求等于上限 |
-| 内存增强 `memory` | 1 / 1 | CPU 部署 4 GiB，GPU 部署 6 GiB，请求等于上限 |
+| 输入 | 调度与执行 |
+| --- | --- |
+| CPU | 虚拟机上 1 核按 1 vCPU 计，不保证独占物理核心。自定义任务同时把 `OMP_NUM_THREADS` 设为申请的核数。 |
+| 内存 | 容器使用的主机内存。GPU 部署中训练和评估仍按部署规则申请一个 GPU 额度，显存另计。 |
+| 临时磁盘 | 对应 Kubernetes `ephemeral-storage`，包含容器可写层、缓存和日志。超限可能触发驱逐，实际计量取决于节点配置。共享卷上的模型、检查点和报告另计。 |
 
-GPU 部署中只有训练和评估阶段申请一个 GPU 额度。共享额度不保证独占显存。镜像、设备、节点选择和训练参数准入限制由部署管理。管理员可在 `traincloud-execution` 中用 `CONTAINER_PROFILES` 控制新任务可选的增强档，默认 `compute,memory`，空字符串仅开放标准档。按单节点可分配资源选择开放范围，更新后重启 API 使环境变量生效。API 和控制器应使用一致的设备、GPU 资源名和启用阶段配置。
+自定义任务将三项的请求和上限分别设为输入值。三项必须同时放进同一台节点，资源暂时被占用时允许排队。容量检查按节点标签、GPU 资源和可分配总量进行初筛，实际调度还要满足污点、存储和当前占用等条件。参见 [Kubernetes 容器资源管理](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)。
+
+接口字段和估算方法见[任务容器配置](docs/frontend-backend-handoff.md#任务容器配置)。旧客户端仍可使用 `GET /api/container-profiles` 和原规格 ID。`CONTAINER_PROFILES` 只控制旧接口的增强档，默认 `compute,memory`，不限制自定义输入。
 
 ## 模型分支图
 

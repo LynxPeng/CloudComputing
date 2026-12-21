@@ -217,6 +217,7 @@ def registration_and_upload(root, origin, password):
         version = client.get("/api/asset-versions/" + selected["id"]).raise_for_status().json()
         if version["format"] != "prepared_dataset" or version["metadata"]["source"]["revision"] != dataset["revision"]:
             raise RuntimeError("Example dataset version mismatch")
+        client.get("/api/container-capacity").raise_for_status()
         uploaded = post("models", 201, headers={"Content-Type": "application/gzip"},
                         content=(root / "sample.tar.gz").read_bytes()).json()
         version = uploaded["asset_version_id"]

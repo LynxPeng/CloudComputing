@@ -33,10 +33,13 @@ export type ContainerProfile = {
   cpu_limit: string | null;
   memory_request: string;
   memory_limit: string;
+  disk_mib?: number | null;
   gpu_resource: string | null;
 };
 
-export type ProfileCatalog = Record<Stage, ContainerProfile[]>;
+export type ContainerResources = { cpu_cores: number; memory_mib: number; disk_mib: number };
+export type StageCapacity = { gpu_resource: string | null; capacities: ContainerResources[] | null };
+export type CapacityCatalog = Partial<Record<Stage, StageCapacity>>;
 
 export type Run = {
   id: string;

@@ -1,5 +1,6 @@
 import { TrainingFields } from './TrainingFields';
 import { ContainerProfiles } from './ContainerProfiles';
+import { draftConfig, resourcePlan, type ResourceDrafts } from '../resources';
 import React, { useState, type FormEvent } from 'react';
 import { api, post } from '../api';
 import {
@@ -9,7 +10,7 @@ import {
   STAGES,
   stageMeta,
   type Experiment,
-  type ProfileCatalog,
+  type CapacityCatalog,
   type PipelineStage as Stage,
 } from '../types';
 
@@ -122,26 +123,34 @@ function cleanEmptyStrings(obj: Record<string, unknown>): Record<string, unknown
 }
 
 export function Composer({
-  profiles,
+  capacities,
   isAdmin,
   onClose,
   onCreated,
 }: {
-  profiles: ProfileCatalog | null;
+  capacities: CapacityCatalog | null;
   isAdmin: boolean;
   onClose: () => void;
   onCreated: (item: Experiment) => void;
 }) {
   const [name, setName] = useState('');
   const [steps, setSteps] = useState<DraftStage[]>([makeDraft('prepare-data')]);
-  const [profileIds, setProfileIds] = useState<Partial<Record<Stage, string>>>({});
-  const profilesReady = steps.every(({ stage }) =>
-    profiles?.[stage]?.some((profile) => profile.id === (profileIds[stage] ?? 'standard')));
+  const [drafts, setDrafts] = useState<ResourceDrafts>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [dataset, setDataset] = useState<UploadedDataset | null>(null);
   const [rewardPlugin, setRewardPlugin] = useState<UploadedReward | null>(null);
   const [modelAsset, setModelAsset] = useState<UploadedModel | null>(null);
+
+  const configs = steps.map(step => draftConfig(step.config, step.rawJson, step.jsonMode));
+  const modelIndex = steps.findIndex(step => step.stage === 'prepare-model');
+  const plans = steps.map(({ stage }, index) => resourcePlan(stage, capacities?.[stage], {
+    config: configs[index],
+    dataset: dataset ? { bytes: dataset.bytes } : undefined,
+    model: modelAsset && modelIndex < 0 ? { bytes: modelAsset.bytes } : undefined,
+    upstreamModel: modelIndex >= 0 && modelIndex < index ? configs[modelIndex] : undefined,
+  }, drafts[stage]));
+  const profilesReady = plans.every(plan => plan.resources);
 
   const selectedStageSet = new Set(steps.map((s) => s.stage));
 
@@ -245,16 +254,16 @@ export function Composer({
     setBusy(true);
     setError('');
     try {
-      const payloadStages = steps.map((step) => {
-        const container_profile = profileIds[step.stage] ?? 'standard';
+      const payloadStages = steps.map((step, index) => {
+        const resources = plans[index].resources;
         if (step.jsonMode) {
           const parsed = JSON.parse(step.rawJson);
           if (!isRecord(parsed)) {
             throw new Error(`「${stageMeta(step.stage).label}」配置必须是 JSON 对象`);
           }
-          return { stage: step.stage, config: parsed, container_profile };
+          return { stage: step.stage, config: parsed, resources };
         }
-        return { stage: step.stage, config: cleanEmptyStrings(step.config), container_profile };
+        return { stage: step.stage, config: cleanEmptyStrings(step.config), resources };
       });
       const item = await api<{ id: string }>('/pipelines', post({ name: name.trim(), stages: payloadStages }));
       onCreated({ id: item.id, name: name.trim(), created_at: new Date().toISOString() });
@@ -424,10 +433,9 @@ export function Composer({
                   </div>
                 </div>
 
-                {profiles && (
-                  <ContainerProfiles stage={step.stage} options={profiles[step.stage] ?? []}
-                    value={profileIds[step.stage] ?? 'standard'}
-                    onChange={(id) => setProfileIds((current) => ({ ...current, [step.stage]: id }))} />
+                {capacities && (
+                  <ContainerProfiles stage={step.stage} plan={plans[index]}
+                    onChange={(fields) => setDrafts((current) => ({ ...current, [step.stage]: fields }))} />
                 )}
                 {step.jsonError && (
                   <div className="alert alert-danger" role="alert">

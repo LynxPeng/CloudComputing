@@ -76,6 +76,25 @@ class HandoffTests(unittest.TestCase):
             runs = self.client.get("/api/pipelines/" + workflow.json()["id"]).json()["runs"]
             self.assertEqual([r["container_profile"] for r in runs], [profiles["prepare-data"][0], profiles["sft"][1]])
 
+    def test_custom_resources_for_queued_resume_and_workflow(self):
+        resources = {"cpu_cores": 1, "memory_mib": 2560, "disk_mib": 1536}
+        task = {"stage": "sft", "resume_checkpoint_id": self.checkpoint(), "resources": resources}
+        queue = self.client.post("/api/experiments", json={"name": "queue"}).json()["id"]
+        path = f"/api/experiments/{queue}/tasks"
+        self.assertEqual(self.client.post(path, json={**task, "container_profile": "compute"}).status_code, 422)
+        submitted = self.client.post(path, json=task)
+        self.assertEqual(submitted.status_code, 202, submitted.text)
+        row = self.client.get("/api/tasks/" + submitted.json()["id"]).json()
+        self.assertEqual(row["container_profile"]["memory_limit"], "2560Mi")
+        self.assertEqual(row["config"], {"steps": 10})
+        stages = [{"stage": "prepare-data", "resources": resources},
+                  {"stage": "sft", "resources": {**resources, "cpu_cores": 3}}]
+        result = self.client.post("/api/pipelines", json={"name": "mixed", "stages": stages})
+        runs = self.client.get("/api/pipelines/" + result.json()["id"]).json()["runs"]
+        self.assertEqual([r["container_profile"]["cpu_limit"] for r in runs], ["1", "3"])
+        self.assertIsNone(runs[0]["container_profile"]["gpu_resource"])
+        self.assertEqual(runs[1]["container_profile"]["gpu_resource"], "nvidia.com/gpu")
+
     def test_flat_versions_filter_pagination_and_isolation(self):
         first = self.seed('prepared_dataset')
         second = self.seed('prepared_dataset', asset_id=UUID(first))

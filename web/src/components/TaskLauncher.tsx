@@ -6,6 +6,7 @@ import { Composer } from './Composer';
 import { ContainerProfiles } from './ContainerProfiles';
 import { registerExample } from './OfficialExamples';
 import { registeredExample, supportsExample, type OfficialExample } from '../officialExamples';
+import { draftConfig, resourcePlan, type ResourceDrafts } from '../resources';
 import {
   ASSET_FORMAT_META,
   formatParameters,
@@ -22,7 +23,8 @@ import {
   type Experiment,
   type ExperimentDetail,
   type LaunchPreset,
-  type ProfileCatalog,
+  type CapacityCatalog,
+  type TaskDetail,
   type Stage,
 } from '../types';
 
@@ -196,16 +198,17 @@ export function TaskLauncher({
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [profiles, setProfiles] = useState<ProfileCatalog | null>(null);
-  const [profileIds, setProfileIds] = useState<Partial<Record<Stage, string>>>({});
+  const [capacities, setCapacities] = useState<CapacityCatalog | null>(null);
+  const [drafts, setDrafts] = useState<ResourceDrafts>({});
+  const [sourceTask, setSourceTask] = useState<TaskDetail | null>(null);
   const [profilesFailed, setProfilesFailed] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let obsolete = false;
     setProfilesFailed(false);
-    api<ProfileCatalog>('/container-profiles').then((data) => {
-      if (!obsolete) setProfiles(data);
+    api<CapacityCatalog>('/container-capacity').then((data) => {
+      if (!obsolete) setCapacities(data);
     }).catch((cause) => {
       if (obsolete) return;
       if (cause instanceof ApiError && cause.status === 401) onUnauthorized();
@@ -347,18 +350,36 @@ export function TaskLauncher({
   const resumeTotalSteps = selectedCheckpoint?.source_total_steps;
   const resumeAtEnd = selectedCheckpoint?.can_full_resume === false;
   const activeStage = forkMode === 'resume' && resumeSourceTask ? resumeSourceTask.stage : stage;
-  const profileId = profileIds[activeStage] ?? 'standard';
-  const profileReady = profiles?.[activeStage]?.some((profile) => profile.id === profileId);
-  const profilePicker = profiles && (
-    <ContainerProfiles stage={activeStage} options={profiles[activeStage] ?? []} value={profileId}
-      onChange={(id) => setProfileIds((current) => ({ ...current, [activeStage]: id }))} />
+  const sourceId = forkMode === 'resume' ? resumeSourceTask?.id : undefined;
+  useEffect(() => {
+    if (!sourceId) return;
+    let obsolete = false;
+    api<TaskDetail>('/tasks/' + sourceId).then(task => {
+      if (!obsolete) setSourceTask(task);
+    }).catch(() => { if (!obsolete) setSourceTask(null); });
+    return () => { obsolete = true; };
+  }, [sourceId]);
+  const original = sourceTask?.id === sourceId ? sourceTask : null;
+  function inputMetadata(slot: SlotKey) {
+    if (forkMode === 'resume') return original?.inputs?.[slot]?.metadata;
+    return versions.find(v => inputs[slot] === 'ver:' + v.id)?.metadata;
+  }
+  const plan = resourcePlan(activeStage, capacities?.[activeStage], {
+    config: forkMode === 'resume' ? original?.config ?? {} : draftConfig(config, rawJson, jsonMode),
+    dataset: inputMetadata(activeStage === 'prepare-data' ? 'source' : 'dataset'),
+    model: inputMetadata('model'),
+    baseline: inputMetadata('baseline'),
+  }, drafts[activeStage]);
+  const profilePicker = capacities && (
+    <ContainerProfiles stage={activeStage} plan={plan}
+      onChange={(fields) => setDrafts((current) => ({ ...current, [activeStage]: fields }))} />
   );
   const outputKind = STAGE_OUTPUT_KIND[activeStage];
   const matchingOutputAssets = useMemo(() => assets.filter((a) => a.kind === outputKind), [assets, outputKind]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!profileReady) return;
+    if (!plan.resources) return;
     setSubmitting(true);
     setError('');
     try {
@@ -384,6 +405,7 @@ export function TaskLauncher({
       } else {
         const parsedConfig = jsonMode ? JSON.parse(rawJson) : config;
         if (!isRecord(parsedConfig)) throw new Error('配置必须是 JSON 对象');
+        if ('resources' in parsedConfig || 'container_profile' in parsedConfig) throw new Error('请在容器配置中填写资源。');
         const resolvedInputs: Record<string, string | { task_id: string }> = {};
         const selections = new Map<SlotKey, OfficialExample>();
         for (const spec of requiredSlotsFor(stage)) {
@@ -428,13 +450,13 @@ export function TaskLauncher({
       const directImport =
         !targetExperimentId && !outputAssetId && forkMode !== 'resume' && stage.startsWith('import-');
       const endpoint = directImport
-        ? '/imports/huggingface/' + stage.slice(7) + '?container_profile=' + encodeURIComponent(profileId)
+        ? '/imports/huggingface/' + stage.slice(7)
         : targetExperimentId
           ? `/experiments/${targetExperimentId}/tasks`
           : '/tasks';
       const result = await api<{ id: string; experiment_id?: string | null }>(
         endpoint,
-        post(directImport ? body.config : { ...body, container_profile: profileId }),
+        post({ ...(directImport ? body.config as Record<string, unknown> : body), resources: plan.resources }),
       );
       onTaskCreated(result.id, result.experiment_id ?? targetExperimentId);
     } catch (cause) {
@@ -483,9 +505,9 @@ export function TaskLauncher({
             onClick={() => setReload((current) => current + 1)}>重新加载</button>
         </div>
       )}
-      {!profiles && !profilesFailed && <p role="status">正在加载容器配置…</p>}
+      {!capacities && !profilesFailed && <p role="status">正在加载容器配置…</p>}
       {launcherMode === 'pipeline' ? (
-        <Composer profiles={profiles} isAdmin={isAdmin} onClose={onClose} onCreated={onPipelineCreated} />
+        <Composer capacities={capacities} isAdmin={isAdmin} onClose={onClose} onCreated={onPipelineCreated} />
       ) : (
         <form className="composer-page" onSubmit={handleSubmit}>
           <section className="panel">
@@ -783,7 +805,7 @@ export function TaskLauncher({
             <button
               type="submit"
               className="btn-primary"
-              disabled={!profileReady || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)}
+              disabled={!plan.resources || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)}
             >
               {submitting
                 ? '正在提交任务…'
