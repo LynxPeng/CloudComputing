@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from traincloud.metric_series import read_records, curve_series
+from traincloud.metric_series import read_records, curve_bundle, curve_series
 
 
 class MetricSeriesTests(unittest.TestCase):
@@ -25,15 +25,18 @@ class MetricSeriesTests(unittest.TestCase):
 
     def test_curves_keep_spikes_endpoints_and_missing_values(self):
         rows = [{'step': i, 'loss': 99 if i == 543 else 1, 'timestamp': '2026-12-05T00:00:00Z'} for i in range(1000)]
-        rows.append({'step': 999, 'eval_loss': 2})
-        result = curve_series(rows, keys=['loss', 'eval_loss'], max_points=40)
+        rows.append({'step': 999, 'eval_loss': 2, 'invalid_metrics': ['loss', 'grad_norm']})
+        result, invalid = curve_bundle(rows, keys=['loss', 'eval_loss', 'grad_norm'], max_points=40)
         loss = result['loss']
         self.assertLessEqual(len(loss['points']), 40)
         self.assertEqual(loss['count'], 1000)
         self.assertEqual(loss['points'][0]['step'], 0)
         self.assertEqual(loss['points'][-1]['step'], 999)
         self.assertEqual(max(p['value'] for p in loss['points']), 99)
+        self.assertEqual(loss['invalid_steps'], [999])
+        self.assertEqual(invalid, {'loss': [999], 'grad_norm': [999]})
         self.assertEqual(len(result['eval_loss']['points']), 1)
+        self.assertEqual(curve_series(rows, keys=['eval_loss'], max_points=40)['eval_loss']['count'], 1)
 
     @patch("traincloud.training.time")
     def test_callback_records_real_gradients_without_changing_them(self, clock):

@@ -1,24 +1,27 @@
 import unittest
 from uuid import UUID
 
-from traincloud.jobs import JobSettings, container_profiles, training_job
+from traincloud.jobs import JobSettings, TaskResources, training_job
 
 
 RUN = UUID("51a081cd-3417-4687-8c0f-f5d69385940f")
 
 
 class TrainingJobTests(unittest.TestCase):
-    def test_profile_changes_resources_without_changing_gpu_placement(self):
+    def test_custom_resources_change_requests_and_limits_without_changing_gpu_placement(self):
         settings = JobSettings("demo", "worker", "pipeline", "nvidia.com/gpu.shared", runtime_class="nvidia")
         for stage in ("prepare-data", "import-model", "sft"):
-            profile = container_profiles(stage, "cuda", settings.gpu_resource)[2]
-            pod = training_job(RUN, 2, stage, settings, profile)["spec"]["template"]["spec"]
+            gpu = settings.gpu_resource if stage == "sft" else None
+            spec = TaskResources(cpu_cores=2, memory_mib=6144, disk_mib=8192, gpu_resource=gpu)
+            pod = training_job(RUN, 2, stage, settings, spec)["spec"]["template"]["spec"]
             resources = pod["containers"][0]["resources"]
-            self.assertEqual(resources["requests"], {"cpu": "1", "memory": "6Gi"})
+            self.assertEqual(resources["requests"], {"cpu": "2", "memory": "6144Mi", "ephemeral-storage": "8192Mi"})
             self.assertEqual(resources["limits"].get(settings.gpu_resource), 1 if stage == "sft" else None)
+            self.assertIn({"name": "OMP_NUM_THREADS", "value": "2"}, pod["containers"][0]["env"])
             self.assertEqual("runtimeClassName" in pod, stage == "sft")
         with self.assertRaisesRegex(ValueError, "GPU resource"):
-            training_job(RUN, 1, "prepare-data", settings, profile)
+            training_job(RUN, 1, "prepare-data", settings,
+                         TaskResources(cpu_cores=2, memory_mib=6144, disk_mib=8192, gpu_resource=settings.gpu_resource))
 
     def test_cloud_job_uses_cluster_gpu_and_storage_settings(self):
         settings = JobSettings(

@@ -1,0 +1,523 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { draftConfig, resourcePlan, type ResourceDrafts } from '@/shared/domain/resources';
+import {
+  cleanEmptyStrings,
+  defaultStageConfig,
+  requiredSlotsFor,
+  STAGE_OUTPUT_FORMAT,
+  STAGES,
+  stageMeta,
+  type InputSlotKey,
+} from '@/shared/domain/stages';
+import {
+  ASSET_FORMAT_META,
+  formatBytes,
+  isRecord,
+  SLOT_LABELS,
+  type AssetVersion,
+  type CapacityCatalog,
+  type Experiment,
+  type PipelineStage as Stage,
+} from '@/shared/domain/types';
+import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
+import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog } from '../api/launcherApi';
+import { TaskStageParams } from './TaskStageParams';
+
+type DraftStage = {
+  stage: Stage;
+  inputs: Partial<Record<InputSlotKey, string>>;
+  config: Record<string, unknown>;
+  jsonMode: boolean;
+  rawJson: string;
+  jsonError: string;
+};
+
+type UploadedDataset = { id: string; name: string; bytes: number; format: string };
+type UploadedModel = { id: string; name: string; bytes: number };
+type UploadedReward = { id: string; name: string; functions: string[] };
+
+function makeDraft(stage: Stage): DraftStage {
+  const cfg = defaultStageConfig(stage);
+  return {
+    stage,
+    inputs: {},
+    config: cfg,
+    jsonMode: false,
+    rawJson: JSON.stringify(cfg, null, 2),
+    jsonError: '',
+  };
+}
+
+function versionLabel(v: AssetVersion): string {
+  const fmt = ASSET_FORMAT_META[v.format]?.label ?? v.format;
+  const stepText = v.step !== null && v.step !== undefined ? ` · 第 ${v.step} 步` : '';
+  return `${v.name ?? ''} · v${v.version} (${fmt}${stepText})`;
+}
+
+function defaultSlotValue(
+  slot: InputSlotKey,
+  formats: string[],
+  priorSteps: DraftStage[],
+  datasetId?: string,
+  modelId?: string,
+): string {
+  for (let i = priorSteps.length - 1; i >= 0; i -= 1) {
+    if (formats.includes(STAGE_OUTPUT_FORMAT[priorSteps[i].stage])) {
+      return `step:${i}`;
+    }
+  }
+  if (slot === 'source' && datasetId) return `ver:${datasetId}`;
+  if (slot === 'model' && modelId && formats.includes('model')) return `ver:${modelId}`;
+  return '';
+}
+
+export function Composer({
+  capacities,
+  isAdmin,
+  onClose,
+  onCreated,
+}: {
+  capacities: CapacityCatalog | null;
+  isAdmin: boolean;
+  onClose: () => void;
+  onCreated: (item: Experiment) => void;
+}) {
+  const [name, setName] = useState('');
+  const [steps, setSteps] = useState<DraftStage[]>([makeDraft('prepare-data')]);
+  const [drafts, setDrafts] = useState<ResourceDrafts>({});
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [dataset, setDataset] = useState<UploadedDataset | null>(null);
+  const [rewardPlugin, setRewardPlugin] = useState<UploadedReward | null>(null);
+  const [modelAsset, setModelAsset] = useState<UploadedModel | null>(null);
+
+  const { data: catalog } = useLauncherCatalog(true);
+  const versions = useMemo(() => catalog?.versions ?? [], [catalog]);
+  const createExperiment = useCreateExperimentBatch();
+  const busy = uploading || createExperiment.isPending;
+
+  const configs = steps.map((step) => draftConfig(step.config, step.rawJson, step.jsonMode));
+  const modelIndex = steps.findIndex((step) => step.stage === 'prepare-model');
+  const plans = steps.map(({ stage }, index) =>
+    resourcePlan(
+      stage,
+      capacities?.[stage],
+      {
+        config: configs[index],
+        dataset: dataset ? { bytes: dataset.bytes } : undefined,
+        model: modelAsset && modelIndex < 0 ? { bytes: modelAsset.bytes } : undefined,
+        upstreamModel: modelIndex >= 0 && modelIndex < index ? configs[modelIndex] : undefined,
+      },
+      drafts[stage],
+    ),
+  );
+  const profilesReady = plans.every((plan) => plan.resources);
+  const selectedStageSet = new Set(steps.map((s) => s.stage));
+
+  function updateStageConfig(stage: Stage, patch: Record<string, unknown>) {
+    setSteps((current) =>
+      current.map((item) => {
+        if (item.stage !== stage) return item;
+        const next = { ...item.config, ...patch };
+        for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+        return { ...item, config: next, rawJson: JSON.stringify(next, null, 2), jsonError: '' };
+      }),
+    );
+  }
+
+  function updateStageInput(stage: Stage, slot: InputSlotKey, value: string) {
+    setSteps((current) =>
+      current.map((item) => (item.stage === stage ? { ...item, inputs: { ...item.inputs, [slot]: value } } : item)),
+    );
+  }
+
+  function toggleJsonMode(stage: Stage, nextJsonMode: boolean) {
+    setSteps((current) =>
+      current.map((item) => {
+        if (item.stage !== stage) return item;
+        if (nextJsonMode) {
+          return { ...item, jsonMode: true, rawJson: JSON.stringify(item.config, null, 2), jsonError: '' };
+        }
+        try {
+          const parsed = JSON.parse(item.rawJson);
+          if (!isRecord(parsed)) {
+            return { ...item, jsonError: '配置必须是 JSON 对象 ({ ... })' };
+          }
+          return { ...item, jsonMode: false, config: parsed, jsonError: '' };
+        } catch (err) {
+          return { ...item, jsonError: `JSON 语法错误：${err instanceof Error ? err.message : String(err)}` };
+        }
+      }),
+    );
+  }
+
+  function applyPreset(stageKeys: Stage[]) {
+    setSteps((previous) =>
+      STAGES.filter((s) => stageKeys.includes(s.key)).map((s) => {
+        const existing = previous.find((item) => item.stage === s.key);
+        return existing ? { ...existing, inputs: {} } : makeDraft(s.key);
+      }),
+    );
+  }
+
+  function toggleStage(stage: Stage, checked: boolean) {
+    setSteps((previous) =>
+      checked
+        ? STAGES.flatMap(({ key }) => {
+            const existing = previous.find((item) => item.stage === key);
+            if (existing) return [{ ...existing, inputs: {} }];
+            if (key === stage) return [makeDraft(stage)];
+            return [];
+          })
+        : previous.filter((item) => item.stage !== stage).map((item) => ({ ...item, inputs: {} })),
+    );
+  }
+
+  async function upload(file: File | undefined, kind: 'dataset' | 'reward' | 'model') {
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const uploaded = await uploadComposerAsset(file, kind);
+      if (uploaded.kind === 'reward') {
+        setRewardPlugin({ id: uploaded.id, name: uploaded.name, functions: uploaded.functions });
+      } else if (uploaded.kind === 'model') {
+        setModelAsset({ id: uploaded.id, name: uploaded.name, bytes: uploaded.bytes });
+      } else {
+        setDataset({ id: uploaded.id, name: uploaded.name, bytes: uploaded.bytes, format: uploaded.format });
+        updateStageInput('prepare-data', 'source', `ver:${uploaded.id}`);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!profilesReady) return;
+    setError('');
+    try {
+      const tasks = steps.map((step, index) => {
+        const resources = plans[index].resources;
+        const prior = steps.slice(0, index);
+        const resolvedInputs: Record<string, string | { task_index: number }> = {};
+        for (const spec of requiredSlotsFor(step.stage)) {
+          const rawVal =
+            step.inputs[spec.slot] ??
+            defaultSlotValue(spec.slot, spec.formats, prior, dataset?.id, modelAsset?.id);
+          if (!rawVal) {
+            if (spec.required) {
+              throw new Error(`请为「${stageMeta(step.stage).label}」选择「${SLOT_LABELS[spec.slot] ?? spec.slot}」`);
+            }
+            continue;
+          }
+          if (rawVal.startsWith('step:')) {
+            resolvedInputs[spec.slot] = { task_index: Number(rawVal.slice(5)) };
+          } else {
+            resolvedInputs[spec.slot] = rawVal.startsWith('ver:') ? rawVal.slice(4) : rawVal;
+          }
+        }
+        let cfg: Record<string, unknown>;
+        if (step.jsonMode) {
+          const parsed = JSON.parse(step.rawJson);
+          if (!isRecord(parsed)) {
+            throw new Error(`「${stageMeta(step.stage).label}」配置必须是 JSON 对象`);
+          }
+          cfg = parsed;
+        } else {
+          cfg = cleanEmptyStrings(step.config);
+        }
+        return { stage: step.stage, inputs: resolvedInputs, config: cfg, resources };
+      });
+      const created = await createExperiment.mutateAsync({ name: name.trim(), tasks });
+      onCreated({ id: created.id, name: created.name, created_at: created.created_at });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  return (
+    <form className="composer-page" onSubmit={submit}>
+      <section className="panel">
+        <h2 className="panel-title">1. 基本信息与文件资产</h2>
+        <div className="form-row">
+          <label className="form-field">
+            <span>实验名称</span>
+            <input
+              required
+              maxLength={128}
+              placeholder="例如：GPT2 微型英文预训练与 GRPO 对齐实验"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+        </div>
+
+        <div className="upload-grid">
+          <label className={`upload-card ${dataset ? 'uploaded' : ''}`}>
+            <span className="upload-title">上传训练数据集（可选）</span>
+            <span className="upload-hint">支持 JSONL / NDJSON / Parquet（最大 16 MiB），或下方直接选已有资产</span>
+            <input
+              type="file"
+              accept=".jsonl,.ndjson,.parquet"
+              disabled={busy}
+              onChange={(e) => void upload(e.target.files?.[0], 'dataset')}
+            />
+            {dataset && (
+              <div className="upload-badge">
+                <strong>{dataset.name}</strong>
+                <span className="mono">
+                  {dataset.format} · {formatBytes(dataset.bytes)}
+                </span>
+              </div>
+            )}
+          </label>
+
+          {isAdmin && (
+            <label className={`upload-card ${rewardPlugin ? 'uploaded' : ''}`}>
+              <span className="upload-title">GRPO 奖励插件（管理员）</span>
+              <span className="upload-hint">上传 Python 文件 (.py)，供 GRPO 阶段调用</span>
+              <input
+                type="file"
+                accept=".py"
+                disabled={busy}
+                onChange={(e) => void upload(e.target.files?.[0], 'reward')}
+              />
+              {rewardPlugin && (
+                <div className="upload-badge">
+                  <strong>{rewardPlugin.name}</strong>
+                  <span className="mono">
+                    ID: {rewardPlugin.id} · 函数：{rewardPlugin.functions.join(', ')}
+                  </span>
+                </div>
+              )}
+            </label>
+          )}
+
+          <label className={`upload-card ${modelAsset ? 'uploaded' : ''}`}>
+            <span className="upload-title">导入已有模型（可选）</span>
+            <span className="upload-hint">Hugging Face 模型归档 (.tar.gz / .tgz)</span>
+            <input
+              type="file"
+              accept=".tar.gz,.tgz"
+              disabled={busy}
+              onChange={(e) => void upload(e.target.files?.[0], 'model')}
+            />
+            {modelAsset && (
+              <div className="upload-badge">
+                <strong>{modelAsset.name}</strong>
+                <span className="mono">{formatBytes(modelAsset.bytes)}</span>
+              </div>
+            )}
+          </label>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head-row">
+          <div>
+            <h2 className="panel-title">2. 选择运行阶段（原子创建实验队列）</h2>
+          </div>
+          <div className="preset-bar">
+            <span className="muted text-xs">快捷组合：</span>
+            <button
+              type="button"
+              className="btn-ghost btn-xs"
+              onClick={() => applyPreset(['prepare-data', 'prepare-model', 'pretrain', 'evaluate'])}
+            >
+              数据 + 预训练 + 评估
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-xs"
+              onClick={() => applyPreset(['prepare-data', 'sft', 'evaluate'])}
+            >
+              指令微调 (SFT)
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-xs"
+              onClick={() => applyPreset(['prepare-data', 'grpo', 'evaluate'])}
+            >
+              GRPO 对齐
+            </button>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => applyPreset(STAGES.map((s) => s.key))}>
+              全部七阶段
+            </button>
+          </div>
+        </div>
+
+        <div className="stage-picker-grid">
+          {STAGES.map((stage, index) => {
+            const checked = selectedStageSet.has(stage.key);
+            return (
+              <label key={stage.key} className={`stage-pick-card ${checked ? 'checked' : ''}`}>
+                <div className="stage-pick-top">
+                  <input type="checkbox" checked={checked} onChange={(e) => toggleStage(stage.key, e.target.checked)} />
+                  <span className="stage-num">{String(index + 1).padStart(2, '0')}</span>
+                  <strong>{stage.label}</strong>
+                </div>
+                <span className="stage-pick-desc">{stage.desc}</span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
+
+      {steps.length > 0 && (
+        <section className="stage-config-list">
+          <h2 className="section-caption">3. 阶段输入与参数配置</h2>
+          {steps.map((step, index) => {
+            const meta = stageMeta(step.stage);
+            const prior = steps.slice(0, index);
+            const slots = requiredSlotsFor(step.stage);
+
+            return (
+              <div className="panel stage-config-card" key={step.stage}>
+                <div className="panel-head-row">
+                  <div>
+                    <h3 className="stage-config-title">
+                      #{index + 1} {meta.label}
+                      <span className="muted text-sm">（{step.stage}）</span>
+                    </h3>
+                    <p className="muted text-xs">{meta.desc}</p>
+                  </div>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      className={!step.jsonMode ? 'active' : ''}
+                      onClick={() => toggleJsonMode(step.stage, false)}
+                    >
+                      可视化表单
+                    </button>
+                    <button
+                      type="button"
+                      className={step.jsonMode ? 'active' : ''}
+                      onClick={() => toggleJsonMode(step.stage, true)}
+                    >
+                      高级 JSON
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-grid-2" style={{ marginBottom: '0.75rem' }}>
+                  {slots.map((spec) => {
+                    const selected =
+                      step.inputs[spec.slot] ??
+                      defaultSlotValue(spec.slot, spec.formats, prior, dataset?.id, modelAsset?.id);
+                    const compatiblePrior = prior
+                      .map((p, idx) => ({ idx, stage: p.stage }))
+                      .filter((p) => spec.formats.includes(STAGE_OUTPUT_FORMAT[p.stage]));
+                    const compatibleVersions = versions.filter((v) => spec.formats.includes(v.format));
+
+                    return (
+                      <label className="form-field" key={spec.slot}>
+                        <span>
+                          {SLOT_LABELS[spec.slot] ?? spec.slot}
+                          {spec.required ? ' *' : '（可选）'}
+                        </span>
+                        <select
+                          value={selected}
+                          onChange={(e) => updateStageInput(step.stage, spec.slot, e.target.value)}
+                        >
+                          <option value="">
+                            {spec.required ? `请选择${SLOT_LABELS[spec.slot] ?? spec.slot}…` : '不选择'}
+                          </option>
+                          {compatiblePrior.length > 0 && (
+                            <optgroup label="本实验前置阶段产出（自动串联）">
+                              {compatiblePrior.map((p) => (
+                                <option key={p.idx} value={`step:${p.idx}`}>
+                                  阶段 #{p.idx + 1} · {stageMeta(p.stage).label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {spec.slot === 'source' && dataset && (
+                            <optgroup label="本次刚上传">
+                              <option value={`ver:${dataset.id}`}>{dataset.name}（新上传）</option>
+                            </optgroup>
+                          )}
+                          {spec.slot === 'model' && modelAsset && spec.formats.includes('model') && (
+                            <optgroup label="本次刚上传">
+                              <option value={`ver:${modelAsset.id}`}>{modelAsset.name}（新上传）</option>
+                            </optgroup>
+                          )}
+                          {compatibleVersions.length > 0 && (
+                            <optgroup label="已登记资产版本">
+                              {compatibleVersions.map((v) => (
+                                <option key={v.id} value={`ver:${v.id}`}>
+                                  {versionLabel(v)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {capacities && (
+                  <ContainerProfiles
+                    stage={step.stage}
+                    plan={plans[index]}
+                    onChange={(fields) => setDrafts((current) => ({ ...current, [step.stage]: fields }))}
+                  />
+                )}
+                {step.jsonError && (
+                  <div className="alert alert-danger" role="alert">
+                    {step.jsonError}
+                  </div>
+                )}
+
+                {step.jsonMode ? (
+                  <label className="form-field">
+                    <span>原始 JSON 配置</span>
+                    <textarea
+                      rows={7}
+                      spellCheck={false}
+                      className="mono"
+                      value={step.rawJson}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setSteps((prev) =>
+                          prev.map((item) =>
+                            item.stage === step.stage ? { ...item, rawJson: value, jsonError: '' } : item,
+                          ),
+                        );
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <TaskStageParams
+                    stage={step.stage}
+                    config={step.config}
+                    isAdmin={isAdmin}
+                    onUpdate={(patch) => updateStageConfig(step.stage, patch)}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className="composer-footer">
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          取消
+        </button>
+        <button type="submit" className="btn-primary" disabled={busy || !profilesReady || !steps.length || !name.trim()}>
+          {busy ? '正在提交…' : `提交训练实验（共 ${steps.length} 个阶段）`}
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -118,17 +118,16 @@ class GRPOTraining(CommonTraining):
 
 SCHEMAS = {'pretrain': CausalTraining, 'continue-pretrain': CausalTraining,
            'sft': InstructionTraining, 'grpo': GRPOTraining}
-LEGACY = {'dataset_run_id', 'dataset_attempt', 'model_asset_id', 'model_run_id', 'model_attempt'}
 
 
 def validate_training(stage, config):
     if stage in SCHEMAS:
-        SCHEMAS[stage].model_validate({k: v for k, v in config.items() if k not in LEGACY})
+        SCHEMAS[stage].model_validate(config)
     return config
 
 
 def trainer_options(stage, config, *, has_validation=False):
-    parsed = SCHEMAS[stage].model_validate({k: v for k, v in config.items() if k not in LEGACY})
+    parsed = SCHEMAS[stage].model_validate(config)
     values = parsed.model_dump()
     names = ['learning_rate','optim','weight_decay','adam_beta1','adam_beta2','adam_epsilon',
              'lr_scheduler_type','warmup_steps','warmup_ratio','max_grad_norm','bf16','fp16',

@@ -54,13 +54,6 @@ CREATE TABLE IF NOT EXISTS auth_login_window (
 
 CREATE INDEX IF NOT EXISTS auth_login_window_by_expiry ON auth_login_window (expires_at);
 
-CREATE TABLE IF NOT EXISTS uploaded_asset (
-    kind TEXT NOT NULL CHECK (kind IN ('dataset', 'model')),
-    id UUID NOT NULL,
-    owner_id UUID NOT NULL REFERENCES app_account(id),
-    PRIMARY KEY (kind, id)
-);
-
 CREATE TABLE IF NOT EXISTS pipeline (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,
@@ -68,15 +61,15 @@ CREATE TABLE IF NOT EXISTS pipeline (
 );
 
 ALTER TABLE pipeline ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES app_account(id);
-ALTER TABLE pipeline ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'workflow' CHECK (mode IN ('workflow', 'queue'));
 CREATE INDEX IF NOT EXISTS pipeline_by_owner ON pipeline (owner_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS run (
     id UUID PRIMARY KEY,
-    pipeline_id UUID NOT NULL REFERENCES pipeline(id),
+    pipeline_id UUID REFERENCES pipeline(id),
     position INTEGER NOT NULL CHECK (position >= 0),
     stage TEXT NOT NULL CHECK (stage IN (
-        'prepare-data', 'prepare-model', 'pretrain', 'continue-pretrain', 'sft', 'grpo', 'evaluate'
+        'prepare-data', 'prepare-model', 'pretrain', 'continue-pretrain', 'sft', 'grpo', 'evaluate',
+        'import-model', 'import-dataset'
     )),
     config JSONB NOT NULL CHECK (jsonb_typeof(config) = 'object'),
     status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN (
@@ -100,10 +93,9 @@ ALTER TABLE run ADD CONSTRAINT run_stage_check CHECK (stage IN (
 ));
 
 ALTER TABLE run ADD COLUMN IF NOT EXISTS resume_checkpoint TEXT;
-ALTER TABLE run ADD COLUMN IF NOT EXISTS container_profile JSONB;
+ALTER TABLE run ADD COLUMN IF NOT EXISTS resources JSONB;
 ALTER TABLE run ALTER COLUMN pipeline_id DROP NOT NULL;
 ALTER TABLE run ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES app_account(id);
-ALTER TABLE run ADD COLUMN IF NOT EXISTS publish_checkpoints BOOLEAN NOT NULL DEFAULT false;
 UPDATE run SET owner_id = pipeline.owner_id FROM pipeline
 WHERE run.pipeline_id = pipeline.id AND run.owner_id IS NULL AND pipeline.owner_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS run_by_owner ON run (owner_id, created_at DESC, id DESC);

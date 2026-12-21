@@ -60,13 +60,12 @@ class HubApiTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 result = self.client.post(path, json={**body, "resources": {**resources, **invalid}})
                 self.assertEqual(result.status_code, 422)
-        self.assertEqual(self.client.post(path + "?container_profile=standard", json=body).status_code, 422)
         result = self.client.post(path, json=body)
         self.assertEqual(result.status_code, 202, result.text)
         task = result.json()["id"]
         detail = self.client.get("/api/tasks/" + task).json()
         self.assertNotIn("resources", detail["config"])
-        self.assertEqual(detail["container_profile"]["disk_mib"], 5120)
+        self.assertEqual(detail["resources"]["disk_mib"], 5120)
         batch = Mock()
         batch.read_namespaced_job.side_effect = ApiException(status=404)
         batch.create_namespaced_job.return_value.metadata.uid = "custom-job"
@@ -78,9 +77,10 @@ class HubApiTests(unittest.TestCase):
         self.assertIn({"name": "OMP_NUM_THREADS", "value": "2"}, worker["env"])
 
     def test_import_uses_saved_resources_at_job_creation(self):
+        resources = {"cpu_cores": 2, "memory_mib": 3072, "disk_mib": 4096}
         with patch.dict(os.environ, TRAIN_DEVICE="cpu"):
-            path = "/api/imports/huggingface/model?container_profile=compute"
-            response = self.client.post(path, json={"repo_id": "owner/model"})
+            response = self.client.post("/api/imports/huggingface/model",
+                                        json={"repo_id": "owner/model", "resources": resources})
         self.assertEqual(response.status_code, 202, response.text)
         identifier = response.json()["id"]
         batch = Mock()
@@ -89,11 +89,10 @@ class HubApiTests(unittest.TestCase):
         settings = JobSettings("demo", "worker", "shared", "", train_device="cpu",
                                node_selector={"pool": "cpu"}, training_image="trainer")
         controller = Controller(app.state.database, batch, None, settings, Path(os.environ["ARTIFACT_ROOT"]), [])
-        with patch.dict(os.environ, CONTAINER_PROFILES=""):
-            controller.reconcile(UUID(identifier))
+        controller.reconcile(UUID(identifier))
         pod = batch.create_namespaced_job.call_args.args[1]["spec"]["template"]["spec"]
-        self.assertEqual(pod["containers"][0]["resources"], {
-            "requests": {"cpu": "1500m", "memory": "3Gi"}, "limits": {"cpu": "2", "memory": "3Gi"}})
+        expected = {"cpu": "2", "memory": "3072Mi", "ephemeral-storage": "4096Mi"}
+        self.assertEqual(pod["containers"][0]["resources"], {"requests": expected, "limits": expected})
         self.assertEqual(pod["containers"][0]["image"], "trainer")
         self.assertEqual(pod["nodeSelector"], {"pool": "cpu"})
         with app.state.database.connect() as connection:
@@ -106,15 +105,19 @@ class HubApiTests(unittest.TestCase):
         self.assertEqual(retried["spec"]["template"]["spec"]["containers"][0]["resources"],
                          pod["containers"][0]["resources"])
 
-    def test_profile_catalog_respects_disabled_stages_and_devices(self):
+    def test_capacity_catalog_respects_disabled_stages_and_devices(self):
         with patch.dict(os.environ, ENABLED_STAGES="sft,prepare-data", TRAIN_DEVICE="cuda", GPU_RESOURCE=""):
-            profiles = self.client.get("/api/container-profiles").json()
-            self.assertEqual(profiles["sft"], [])
-            self.assertEqual(profiles["import-model"], [])
-            self.assertIsNone(profiles["prepare-data"][0]["gpu_resource"])
+            caps = self.client.get("/api/container-capacity").json()
+            self.assertNotIn("sft", caps)
+            self.assertNotIn("import-model", caps)
+            self.assertIsNone(caps["prepare-data"]["gpu_resource"])
             response = self.client.post("/api/imports/huggingface/model", json={"repo_id": "owner/model"})
             self.assertEqual(response.status_code, 422)
-            response = self.client.post("/api/pipelines", json={"name": "p", "stages": [{"stage": "sft"}]})
+            raw = self.client.post("/api/datasets", content=b'{"text":"hello"}\n').json()["version_id"]
+            response = self.client.post("/api/experiments", json={
+                "name": "p", "tasks": [{"stage": "prepare-data", "inputs": {"source": raw}},
+                                       {"stage": "sft", "inputs": {"dataset": {"task_index": 0}, "model": raw}}],
+            })
             self.assertEqual(response.status_code, 422)
 
     def test_schema_and_rejections(self):

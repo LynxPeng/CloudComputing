@@ -43,23 +43,28 @@ def verify(base):
                "prompt": f"Give the example number {i}.", "completion": str(i)} for i in range(32)]
     raw = call("/datasets?name=Model+tree+demo", "\n".join(map(json.dumps, corpus)).encode())
     training = {"steps": 2, "save_steps": 2, "sequence_length": 64}
-    stages = [
-        ("prepare-data", {"asset_id": raw["asset_version_id"],
-                          "fields": {"text": "text", "prompt": "prompt", "completion": "completion"},
-                          "validation_fraction": .125, "test_fraction": .125}),
-        ("prepare-model", {"gpt2": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64},
-                           "vocab_size": 300, "sequence_length": 64}),
-        ("pretrain", {**training, "steps": 6, "save_steps": 3}),
-        ("continue-pretrain", training),
-        ("sft", training),
-        ("grpo", {"steps": 2, "save_steps": 2, "max_prompt_length": 32, "max_completion_length": 12,
-                  "rewards": [{"type": "unique_characters"}]}),
-        ("evaluate", {"metric": "perplexity"}),
+    tasks = [
+        {"stage": "prepare-data", "inputs": {"source": raw["version_id"]},
+         "config": {"fields": {"text": "text", "prompt": "prompt", "completion": "completion"},
+                    "validation_fraction": .125, "test_fraction": .125}},
+        {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}},
+         "config": {"gpt2": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64},
+                    "vocab_size": 300, "sequence_length": 64}},
+        {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}},
+         "config": {**training, "steps": 6, "save_steps": 3}},
+        {"stage": "continue-pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 2}},
+         "config": training},
+        {"stage": "sft", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 3}},
+         "config": training},
+        {"stage": "grpo", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 4}},
+         "config": {"steps": 2, "save_steps": 2, "max_prompt_length": 32, "max_completion_length": 12,
+                    "rewards": [{"type": "unique_characters"}]}},
+        {"stage": "evaluate", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 5}},
+         "config": {"metric": "perplexity"}},
     ]
-    pipeline = call("/pipelines", {"name": "七阶段主线", "stages": [
-        {"stage": stage, "config": config} for stage, config in stages]})
-    print(json.dumps({"workflow": pipeline["id"]}), flush=True)
-    runs = call("/pipelines/" + pipeline["id"])["runs"]
+    exp = call("/experiments", {"name": "七阶段主线", "tasks": tasks})
+    print(json.dumps({"experiment": exp["id"]}), flush=True)
+    runs = exp["tasks"]
     prepared, initialized, pretrain = [wait(item["id"]) for item in runs[:3]]
     root = output(initialized, "model_config")
     call("/assets/" + root["asset_id"], {"name": "GPT-2 · 分支演示"}, "PATCH")
@@ -88,7 +93,7 @@ def verify(base):
     parent = root
     for previous, task in zip([initialized, pretrain, continued, instructed],
                               [pretrain, continued, instructed, aligned], strict=True):
-        assert task["result"]["parent_model_run_id"] == previous["id"]
+        assert task["result"]["parent_model_version_id"] == parent["id"]
         assert task["inputs"]["model"]["id"] == parent["id"]
         checks = sorted((v for v in task["outputs"] if v["format"] == "checkpoint"), key=lambda v: v["step"])
         assert checks

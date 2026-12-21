@@ -70,7 +70,7 @@ def execute(root, run_id, attempt, stage):
     elif stage == "prepare-data":
         result = prepare_data(root, directory, request["config"], inputs.get("source"))
     elif stage == "prepare-model":
-        result = prepare_model(root, directory, request["config"], request["upstream"], inputs.get("dataset"))
+        result = prepare_model(root, directory, request["config"], inputs.get("dataset"))
     elif stage in {"pretrain", "continue-pretrain", "sft"}:
         result = run_training(root, directory, request)
     elif stage == "grpo":

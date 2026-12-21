@@ -24,7 +24,7 @@ OUTPUTS = {
 
 VERSION_FIELDS = "v.id, v.asset_id, v.version, v.format, v.source_run_id, v.source_attempt, v.step, v.metadata, v.created_at"
 
-PUBLIC_FIELDS = VERSION_FIELDS + """, a.name, a.kind, a.name AS asset_name, a.kind AS asset_kind,
+PUBLIC_FIELDS = VERSION_FIELDS + """, a.name, a.kind,
     r.stage AS source_stage,
     CASE WHEN r.config ? 'steps' THEN jsonb_build_object('steps', r.config->'steps') END AS source_config,
     EXISTS (SELECT 1 FROM run_asset_input WHERE run_id = r.id AND slot = 'model')
@@ -137,58 +137,6 @@ def worker_inputs(connection, run_id):
             for slot, item in task_inputs(connection, run_id, internal=True).items()}
 
 
-def record_workflow_inputs(connection, run, upstream):
-    """Pin the versions selected by the original workflow worker before it publishes snapshots."""
-    if run["stage"] not in TRAINING_STAGES or not run["publish_checkpoints"]:
-        return
-    config = run["config"]
-    locked = task_inputs(connection, run["id"])
-    inputs = {}
-    for slot in ("model", "dataset"):
-        if slot in locked:
-            continue
-        formats = ["prepared_dataset"] if slot == "dataset" else ["model"]
-        if slot == "model" and run["stage"] == "pretrain":
-            formats.append("model_config")
-        if slot == "model" and config.get("model_asset_id"):
-            # This legacy field refers specifically to an uploaded model version.
-            try:
-                uploaded_id = UUID(str(config["model_asset_id"]))
-            except ValueError:
-                continue
-            source = connection.execute(
-                """SELECT v.id FROM asset_version v JOIN uploaded_asset u ON u.id=v.id AND u.kind='model'
-                   WHERE v.id=%s AND u.owner_id=%s AND v.format='model'""",
-                (uploaded_id, run["owner_id"]),
-            ).fetchone()
-        else:
-            if f"{slot}_run_id" in config:
-                try:
-                    producer = UUID(str(config[f"{slot}_run_id"]))
-                    attempt = int(config.get(f"{slot}_attempt", 1))
-                except (ValueError, TypeError, OverflowError):
-                    continue
-                if not 1 <= attempt <= 999999:
-                    continue
-            else:
-                previous = next((item for item in reversed(upstream)
-                                 if OUTPUTS[item["stage"]][1] in formats and
-                                 OUTPUTS[item["stage"]][2] in (item["result"] or {})), None)
-                if not previous:
-                    continue
-                producer, attempt = previous["id"], previous["attempt"]
-            source = connection.execute(
-                """SELECT v.id FROM asset_version v JOIN asset a ON a.id=v.asset_id
-                   WHERE v.source_run_id=%s AND v.source_attempt=%s AND a.owner_id=%s
-                     AND v.format = ANY(%s) AND NOT (v.metadata ? 'promoted_from_version_id')""",
-                (producer, attempt, run["owner_id"], formats),
-            ).fetchone()
-        if source:
-            inputs[slot] = source["id"]
-    if inputs:
-        attach_inputs(connection, run["id"], inputs)
-
-
 def output_collection(run, kind):
     return run["output_asset_id"] or uuid5(run["id"], kind)
 
@@ -211,35 +159,28 @@ def register_result(connection, run, result):
         return
     metadata = {field: result[field] for field in ("counts", "source_sha256", "parameters", "architecture", "metrics", "source")
                 if field in result and (field != "metrics" or format == "report")}
-    if run.get("publish_checkpoints"):
-        metadata["input_versions"] = input_snapshot(connection, run)
+    metadata["input_versions"] = input_snapshot(connection, run)
     add_version(connection, asset_id=output_collection(run, kind),
                 version_id=uuid5(run["id"], f"{run['attempt']}:{format}"), owner_id=run["owner_id"], kind=kind,
                 name=f"{run['stage']} · {str(run['id'])[:8]}", format=format, path=result[key],
                 run_id=run["id"], attempt=run["attempt"], metadata=metadata)
 
 
-def register_checkpoints(connection, root, run, *, historical=False):
+def register_checkpoints(connection, root, run):
     if OUTPUTS[run["stage"]][1] != "model":
         return
     directory = run_directory(root, run["id"], run["attempt"])
     checkpoints = directory / "published-checkpoints"
-    if historical:
-        from traincloud.training import is_complete_checkpoint
-
-        paths = [path for path in (directory / "checkpoints").glob("checkpoint-*") if is_complete_checkpoint(path)]
-        paths.extend(checkpoints.glob("checkpoint-*"))
-    else:
-        paths = list(checkpoints.glob("checkpoint-*"))
+    paths = list(checkpoints.glob("checkpoint-*"))
     if not paths:
         return
     seen = {row["step"] for row in connection.execute(
         "SELECT step FROM asset_version WHERE source_run_id = %s AND source_attempt = %s AND format = 'checkpoint'",
         (run["id"], run["attempt"]),
     ).fetchall()}
-    metadata = {"input_versions": input_snapshot(connection, run)} if run.get("publish_checkpoints") else {}
+    metadata = {"input_versions": input_snapshot(connection, run)}
     ordered = sorted((path for path in paths if path.name.removeprefix("checkpoint-").isdigit()),
-                     key=lambda item: (int(item.name.removeprefix("checkpoint-")), item.parent != checkpoints))
+                     key=lambda item: int(item.name.removeprefix("checkpoint-")))
     for path in ordered:
         try:
             step = int(path.name.removeprefix("checkpoint-"))
@@ -253,33 +194,3 @@ def register_checkpoints(connection, root, run, *, historical=False):
                     path=path.relative_to(root).as_posix(), run_id=run["id"], attempt=run["attempt"], step=step,
                     metadata=metadata)
         seen.add(step)
-
-
-def backfill(db, root):
-    """Register files from earlier deployments without moving stored data."""
-    with db.connect() as connection:
-        uploads = connection.execute(
-            "SELECT u.* FROM uploaded_asset u WHERE NOT EXISTS (SELECT 1 FROM asset_version v WHERE v.id = u.id)"
-        ).fetchall()
-        for upload in uploads:
-            asset_id = upload["id"]
-            paths = ([root / "models" / str(asset_id)] if upload["kind"] == "model" else
-                     [root / "uploads" / f"{asset_id}.{suffix}" for suffix in ("jsonl", "parquet")])
-            path = next((item for item in paths if item.exists()), None)
-            if path:
-                register_upload(connection, upload["kind"], asset_id, upload["owner_id"], path.relative_to(root).as_posix())
-    with db.connect() as connection:
-        runs = connection.execute(
-            """SELECT id, stage, owner_id, output_asset_id, attempt, status, result FROM run
-               WHERE NOT publish_checkpoints AND status IN ('succeeded', 'failed', 'canceled')
-               UNION ALL
-               SELECT r.id, r.stage, r.owner_id, r.output_asset_id, a.attempt, a.status, a.result
-               FROM run_attempt AS a JOIN run AS r ON r.id = a.run_id WHERE NOT r.publish_checkpoints
-               ORDER BY id, attempt"""
-        ).fetchall()
-        for run in runs:
-            result = run["result"] or {}
-            key = OUTPUTS[run["stage"]][2]
-            register_checkpoints(connection, root, run, historical=True)
-            if run["status"] == "succeeded" and key in result and artifact_path(root, result[key]).exists():
-                register_result(connection, run, result)

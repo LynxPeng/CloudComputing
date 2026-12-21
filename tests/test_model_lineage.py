@@ -136,30 +136,22 @@ class ModelLineageTests(unittest.TestCase):
         self.assertEqual(self.tree()[1], {})
         self.assertEqual(self.client.get("/api/model-lineage?version_id=" + model).status_code, 404)
 
-    def test_legacy_workflow_resolves_trained_parent_by_recorded_run_and_not_dataset(self):
+    def test_atomic_batch_publishes_live_checkpoints_linked_to_exact_upstream_versions(self):
+        raw = self.client.post("/api/datasets", content=b'{"text":"hello"}\n').json()["version_id"]
+        created = self.client.post("/api/experiments", json={
+            "name": "live batch",
+            "tasks": [
+                {"stage": "prepare-data", "inputs": {"source": raw}},
+                {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}},
+                {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}},
+                 "config": {"steps": 6}},
+            ],
+        })
+        self.assertEqual(created.status_code, 201, created.text)
         db = app.state.database
-        workflow = db.submit("workflow", [("prepare-model", {}), ("pretrain", {}), ("sft", {})], UUID(self.owner))
         with db.connect() as connection:
-            connection.execute("UPDATE run SET publish_checkpoints=false WHERE pipeline_id=%s", (workflow,))
-            runs = connection.execute("SELECT * FROM run WHERE pipeline_id=%s ORDER BY position", (workflow,)).fetchall()
-            for index, run in enumerate(runs):
-                result = {"model_config": "config"} if not index else {
-                    "model": "bundle", "parent_model_run_id": str(runs[index - 1]["id"])}
-                connection.execute("UPDATE run SET result=%s, status='succeeded' WHERE id=%s",
-                                   (Jsonb(result), run["id"]))
-                catalog.register_result(connection, run, result)
-        data, nodes = self.tree()
-        by_stage = {v["source_stage"]: v for v in nodes.values()}
-        self.assertEqual(len(data["families"]), 1)
-        self.assertEqual(by_stage["pretrain"]["parent_id"], by_stage["prepare-model"]["id"])
-        self.assertEqual(by_stage["sft"]["parent_id"], by_stage["pretrain"]["id"])
-
-    def test_pipeline_publishes_live_checkpoints_linked_to_the_exact_upstream_versions(self):
-        db = app.state.database
-        workflow = db.submit("live workflow", [("prepare-data", {}), ("prepare-model", {}),
-                                               ("pretrain", {"steps": 6})], UUID(self.owner))
-        with db.connect() as connection:
-            runs = connection.execute("SELECT * FROM run WHERE pipeline_id=%s ORDER BY position", (workflow,)).fetchall()
+            runs = connection.execute("SELECT * FROM run WHERE pipeline_id=%s ORDER BY position",
+                                      (created.json()["id"],)).fetchall()
             for run, result in zip(runs[:2], [{"dataset": "prepared"}, {"model_config": "config"}]):
                 connection.execute("UPDATE run SET result=%s, status='succeeded' WHERE id=%s",
                                    (Jsonb(result), run["id"]))
@@ -171,11 +163,13 @@ class ModelLineageTests(unittest.TestCase):
         batch.read_namespaced_job.side_effect = ApiException(status=404)
         batch.create_namespaced_job.return_value.metadata.uid = "training-job"
         controller = Controller(db, batch, None, JobSettings("demo", "worker", "pvc", "gpu"), root, [])
+        # First reconcile locks upstream outputs into run_asset_input, second creates the Job.
+        controller.reconcile(training)
         controller.reconcile(training)
         request = json.loads((run_directory(root, training, 1) / "request.json").read_text(encoding="utf-8"))
         self.assertTrue(request["publish_checkpoints"])
-        self.assertEqual(request["upstream"][-1]["id"], str(runs[1]["id"]))
-        self.assertNotIn("model", request["inputs"])  # Workflow worker reports the original parent run ID.
+        self.assertEqual(request["inputs"]["model"]["id"], root_version)
+        self.assertNotIn("upstream", request)
         live = self.publish(training, [2])[2]
         _, nodes = self.tree(root_version)
         self.assertEqual(nodes[live]["parent_id"], root_version)

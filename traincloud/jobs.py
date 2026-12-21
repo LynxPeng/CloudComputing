@@ -56,47 +56,18 @@ class ContainerResources(BaseModel):
                 and self.disk_mib <= capacity.disk_mib)
 
 
-class ContainerProfile(BaseModel):
-    id: str
-    name: str
-    cpu_request: str
-    cpu_limit: str | None
-    memory_request: str
-    memory_limit: str
-    gpu_resource: str | None
-    disk_mib: int | None = Field(default=None, ge=1)
-
-    @classmethod
-    def custom(cls, resources: ContainerResources, gpu_resource: str | None):
-        cpu = str(resources.cpu_cores)
-        memory = f"{resources.memory_mib}Mi"
-        return cls(id="custom", name="自定义", cpu_request=cpu, cpu_limit=cpu,
-                   memory_request=memory, memory_limit=memory, disk_mib=resources.disk_mib,
-                   gpu_resource=gpu_resource)
+class TaskResources(ContainerResources):
+    gpu_resource: str | None = Field(default=None, description="阶段所需 GPU 扩展资源名，纯 CPU 阶段为 null")
 
 
-def container_profiles(stage: str, device: str, gpu_resource: str,
-                       settings: JobSettings | None = None) -> list[ContainerProfile]:
-    """The first profile preserves the original Job defaults, including legacy runs."""
-    gpu = gpu_resource if device == "cuda" and stage in GPU_STAGES else None
+def default_resources(stage: str, device: str) -> ContainerResources:
     if device == "cpu":
-        cpu, memory = ("800m", "1792Mi") if stage in GPU_STAGES | IMPORT_STAGES else ("400m", "1024Mi")
-        standard = ContainerProfile(id="standard", name="标准", cpu_request=cpu, cpu_limit="1",
-                                    memory_request=memory, memory_limit=memory, gpu_resource=None)
-    else:
-        defaults = settings or JobSettings
-        standard = ContainerProfile(id="standard", name="标准", cpu_request=defaults.cpu_request, cpu_limit=None,
-                                    memory_request=defaults.memory_request, memory_limit=defaults.memory_limit,
-                                    gpu_resource=gpu)
-    compute_memory = "3Gi" if device == "cpu" else "4Gi"
-    extra_memory = "4Gi" if device == "cpu" else "6Gi"
-    return [
-        standard,
-        ContainerProfile(id="compute", name="计算增强", cpu_request="1500m", cpu_limit="2",
-                         memory_request=compute_memory, memory_limit=compute_memory, gpu_resource=gpu),
-        ContainerProfile(id="memory", name="内存增强", cpu_request="1", cpu_limit="1",
-                         memory_request=extra_memory, memory_limit=extra_memory, gpu_resource=gpu),
-    ]
+        if stage in GPU_STAGES | IMPORT_STAGES:
+            return ContainerResources(cpu_cores=1, memory_mib=1792, disk_mib=4096)
+        return ContainerResources(cpu_cores=1, memory_mib=1024, disk_mib=2048)
+    if stage in GPU_STAGES:
+        return ContainerResources(cpu_cores=2, memory_mib=4096, disk_mib=8192)
+    return ContainerResources(cpu_cores=1, memory_mib=2048, disk_mib=4096)
 
 
 def job_name(run_id: UUID, attempt: int) -> str:
@@ -104,7 +75,7 @@ def job_name(run_id: UUID, attempt: int) -> str:
 
 
 def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
-                 profile: ContainerProfile | None = None) -> dict:
+                 resources: TaskResources | None = None) -> dict:
     if stage not in CPU_STAGES | GPU_STAGES:
         raise ValueError(f"Unsupported training stage: {stage}")
     if not 1 <= attempt <= 999999:
@@ -114,9 +85,11 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
     gpu = stage in GPU_STAGES and not cpu_only
     if gpu and not settings.gpu_resource:
         raise ValueError("GPU stages require a configured Kubernetes resource name")
-    if profile is None:
-        profile = container_profiles(stage, settings.train_device, settings.gpu_resource, settings)[0]
-    if profile.gpu_resource != (settings.gpu_resource if gpu else None):
+    expected_gpu = settings.gpu_resource if gpu else None
+    if resources is None:
+        base = default_resources(stage, settings.train_device)
+        resources = TaskResources(**base.model_dump(), gpu_resource=expected_gpu)
+    if resources.gpu_resource != expected_gpu:
         raise ValueError("The selected GPU resource is no longer available for this stage")
 
     labels = {
@@ -125,9 +98,11 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
         "traincloud.io/stage": stage,
         "traincloud.io/attempt": str(attempt),
     }
-    limits: dict[str, str | int] = {"memory": profile.memory_limit}
-    if profile.cpu_limit:
-        limits["cpu"] = profile.cpu_limit
+    cpu = str(resources.cpu_cores)
+    memory = f"{resources.memory_mib}Mi"
+    disk = f"{resources.disk_mib}Mi"
+    requests: dict[str, str | int] = {"cpu": cpu, "memory": memory, "ephemeral-storage": disk}
+    limits: dict[str, str | int] = dict(requests)
     if gpu:
         limits[settings.gpu_resource] = 1
     container = {
@@ -135,18 +110,15 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
         "image": (settings.training_image or settings.worker_image) if needs_trainer else settings.worker_image,
         "command": ["python", "-m", "traincloud.worker"],
         "args": ["--stage", stage, "--run", str(run_id), "--attempt", str(attempt)],
-        "env": [{"name": "LOGNAME", "value": "traincloud"}, {"name": "HOME", "value": "/tmp"}],
+        "env": [
+            {"name": "LOGNAME", "value": "traincloud"},
+            {"name": "HOME", "value": "/tmp"},
+            {"name": "OMP_NUM_THREADS", "value": cpu},
+        ],
         "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
-        "resources": {
-            "requests": {"cpu": profile.cpu_request, "memory": profile.memory_request},
-            "limits": limits,
-        },
+        "resources": {"requests": requests, "limits": limits},
         "volumeMounts": [{"name": "artifacts", "mountPath": "/artifacts"}],
     }
-    if profile.disk_mib is not None:
-        for quantities in container["resources"].values():
-            quantities["ephemeral-storage"] = f"{profile.disk_mib}Mi"
-        container["env"].append({"name": "OMP_NUM_THREADS", "value": profile.cpu_request})
     if stage == "grpo" and settings.allow_python_rewards:
         container["env"].append({"name": "ALLOW_PYTHON_REWARDS", "value": "true"})
     if settings.tracking_uri:

@@ -6,9 +6,8 @@ import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import UUID
 
-from traincloud.artifacts import artifact_path, run_directory, snapshot_checkpoint, write_json
+from traincloud.artifacts import artifact_path, snapshot_checkpoint, write_json
 from traincloud.prepare_model import dataset_for, dimension
 from traincloud.training_samples import causal_samples, instruction_samples, load_rows
 
@@ -19,33 +18,13 @@ def budget(name, configured):
         raise ValueError(f"Requested {configured} exceeds the deployment limit {name}={limit}")
 
 
-def select_model(root, config, upstream, *, allow_initialize=False, asset=None):
-    if asset is not None:
-        initialize = asset["format"] == "model_config"
-        if initialize and not allow_initialize:
-            raise ValueError("This stage requires a trained model")
-        return artifact_path(root, asset["path"]), initialize, asset["id"]
-    if "model_asset_id" in config:
-        if "model_run_id" in config:
-            raise ValueError("Choose either an imported model or a model run")
-        key = UUID(config["model_asset_id"])
-        path = root / "models" / str(key)
-        if not path.is_dir():
-            raise ValueError("Imported model does not exist")
-        return path, False, str(key)
-    if "model_run_id" in config:
-        attempt = dimension(config, "model_attempt", 1, 1, 999999)
-        run_id = UUID(config["model_run_id"])
-        result = json.loads((run_directory(root, run_id, attempt) / "result.json").read_text(encoding="utf-8"))
-        candidates = [(str(run_id), result)]
-    else:
-        candidates = [(item["id"], item["result"]) for item in reversed(upstream)]
-    for run_id, candidate in candidates:
-        if "model" in candidate:
-            return artifact_path(root, candidate["model"]), False, run_id
-        if allow_initialize and "model_config" in candidate:
-            return artifact_path(root, candidate["model_config"]), True, run_id
-    raise ValueError("Choose a model run or supply an upstream model stage")
+def select_model(root, asset, *, allow_initialize=False):
+    if not asset or "path" not in asset or "format" not in asset or "id" not in asset:
+        raise ValueError("Select a registered model asset version")
+    initialize = asset["format"] == "model_config"
+    if initialize and not allow_initialize:
+        raise ValueError("This stage requires a trained model")
+    return artifact_path(root, asset["path"]), initialize, asset["id"]
 
 
 def is_complete_checkpoint(path):
@@ -176,7 +155,7 @@ def run_training(root, output, request):
     from transformers import (AutoConfig, AutoModelForCausalLM, AutoTokenizer, Trainer,
                               TrainingArguments, set_seed)
 
-    config, upstream, stage = request["config"], request["upstream"], request["stage"]
+    config, stage = request["config"], request["stage"]
     from traincloud.training_config import validate_training, trainer_options
     validate_training(stage, config)
     use_cpu = os.getenv("TRAIN_DEVICE") == "cpu"
@@ -184,8 +163,7 @@ def run_training(root, output, request):
         raise RuntimeError("A CUDA device must be available for GPU training")
     set_seed(dimension(config, "seed", 42, 0, 2**31 - 1))
     inputs = request.get("inputs", {})
-    source, random_init, parent = select_model(root, config, upstream, allow_initialize=stage == "pretrain",
-                                               asset=inputs.get("model"))
+    source, random_init, parent = select_model(root, inputs.get("model"), allow_initialize=stage == "pretrain")
     tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=True, trust_remote_code=False)
     if tokenizer.eos_token_id is None:
         raise ValueError("The tokenizer must define an EOS token")
@@ -203,7 +181,7 @@ def run_training(root, output, request):
     budget("MAX_SEQUENCE_LENGTH", context)
     batch_size = dimension(config, "batch_size", 1, 1, 32)
     budget("MAX_TRAIN_BATCH_SIZE", batch_size)
-    dataset = dataset_for(root, config, upstream, inputs.get("dataset"))
+    dataset = dataset_for(root, inputs.get("dataset"))
     text_field = config.get("text_field", "text")
     cache = None
     if random_init and (preflight_file := source.parent / "preflight.json").is_file():
@@ -279,7 +257,7 @@ def run_training(root, output, request):
     checkpoint = complete_checkpoint(checkpoints)
     if checkpoint is None:
         raise RuntimeError("Training finished without a complete checkpoint")
-    return {"model": bundle.relative_to(root).as_posix(), "parent_model_run_id": parent,
+    return {"model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
             "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
             "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),

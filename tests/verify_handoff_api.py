@@ -41,7 +41,7 @@ def verify(base):
 
     rows = [{'text': f'Example {i} studies language models.', 'prompt': f'Number {i}?', 'completion': str(i)}
             for i in range(24)]
-    raw = call('/datasets?name=Handoff+HTTP+verification', '\n'.join(map(json.dumps, rows)).encode())['asset_version_id']
+    raw = call('/datasets?name=Handoff+HTTP+verification', '\n'.join(map(json.dumps, rows)).encode())['version_id']
     queue = call('/experiments', {'name': 'Handoff API verification 2026-12-05'})['id']
     prepared = task('prepare-data', {'source': raw}, {
         'fields': {'text': 'text', 'prompt': 'prompt', 'completion': 'completion'},
@@ -56,7 +56,7 @@ def verify(base):
     vid = checkpoint['id']
     versions = call('/asset-versions?kind=model&format=checkpoint&limit=100')
     assert vid in {v['id'] for v in versions}
-    assert all(v['asset_kind'] == 'model' and v['asset_name'] for v in versions)
+    assert all(v['kind'] == 'model' and v['name'] for v in versions)
     detail = call('/asset-versions/' + vid)
     assert detail['source_stage'] == 'pretrain' and detail['source_total_steps'] == 6 and detail['can_full_resume']
     collection = call('/assets/' + detail['asset_id'])
@@ -75,16 +75,15 @@ def verify(base):
         names = archive.getnames()
         assert 'model/config.json' in names and 'model/model.safetensors' in names
         assert all(name.startswith('model/') and 'optimizer' not in name for name in names)
-    imported = call('/models', archive_bytes)['asset_version_id']
+    imported = call('/models', archive_bytes)['version_id']
     evaluated = task('evaluate', {'dataset': dataset, 'model': imported}, queue=queue)
     report = output(evaluated, 'report')
     downloaded_report = json.loads(call('/asset-versions/' + report + '/download', binary=True))
     assert downloaded_report['metrics'] == evaluated['result']['metrics']
     consumer = next(c for c in call('/asset-versions/' + dataset)['consumers'] if c['id'] == evaluated['id'])
     assert consumer['status'] == 'succeeded' and consumer['experiment_name'] == 'Handoff API verification 2026-12-05'
-    summary = next(e for e in call('/experiments?mode=queue') if e['id'] == queue)
-    assert summary['mode'] == 'queue' and summary['task_count'] == summary['succeeded_count'] == 4
-    assert all(e['mode'] == 'workflow' for e in call('/experiments?mode=workflow'))
+    summary = next(e for e in call('/experiments') if e['id'] == queue)
+    assert summary['task_count'] == summary['succeeded_count'] == 4
     assert all('latest_format' in a for a in call('/assets'))
     print(json.dumps({'result': 'PASS', 'experiment': queue, 'checkpoint': vid,
                       'resume_first_step': resumed['result']['first_step'], 'promoted': promoted['id'],

@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from uuid import UUID
 
 from traincloud.artifacts import artifact_path, write_json
 from traincloud.training_samples import causal_samples, load_rows
@@ -11,33 +10,17 @@ from traincloud.training_samples import causal_samples, load_rows
 SPECIAL_TOKENS = ["<pad>", "<bos>", "<eos>", "<unk>"]
 
 
-def dataset_for(root: Path, config: dict, upstream: list[dict], asset=None) -> Path:
-    if asset is not None:
-        return artifact_path(root, asset["path"])
-    if "dataset_run_id" in config:
-        dataset_run = UUID(config["dataset_run_id"])
-        attempt = int(config.get("dataset_attempt", 1))
-        if attempt < 1:
-            raise ValueError("dataset_attempt must be positive")
-        location = root / "runs" / str(dataset_run) / "attempts" / str(attempt)
-        metadata = json.loads((location / "result.json").read_text(encoding="utf-8"))
-        if "counts" not in metadata:
-            raise ValueError("Selected run is not a prepared dataset")
-        return location
-    for previous in reversed(upstream):
-        if previous["stage"] == "prepare-data":
-            location = root / previous["result"]["dataset"]
-            if not location.resolve().is_relative_to(root.resolve()):
-                raise ValueError("Dataset output points outside the artifact volume")
-            return location
-    raise ValueError("Select a prepared dataset or add an upstream prepare-data stage")
+def dataset_for(root: Path, asset: dict | None) -> Path:
+    if not asset or "path" not in asset:
+        raise ValueError("Select a prepared dataset asset version")
+    return artifact_path(root, asset["path"])
 
 
-def prepare_model(root: Path, output: Path, config: dict, upstream: list[dict], dataset_asset=None) -> dict:
+def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | None = None) -> dict:
     from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
     from transformers import GPT2Config, PreTrainedTokenizerFast
 
-    dataset = dataset_for(root, config, upstream, dataset_asset)
+    dataset = dataset_for(root, dataset_asset)
     train_file = dataset / "train.jsonl"
     field = config.get("text_field", "text")
     options = config.get("gpt2", {})

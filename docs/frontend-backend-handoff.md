@@ -53,12 +53,12 @@
 | 提交入口 | 传参 |
 | --- | --- |
 | `POST /api/tasks` 与 `POST /api/experiments/{id}/tasks` | 顶层传 `resources`，可与 `resume_checkpoint_id` 同用 |
-| `POST /api/pipelines` | 每个 `stages[]` 项单独传 `resources`，与 `config` 同级 |
+| `POST /api/experiments` | 传入 `tasks[]` 批量原子创建时，每个任务项单独传 `resources`，与 `config` 同级 |
 | `POST /api/imports/huggingface/model` 和 `dataset` | 请求体传 `resources`，与 `repo_id` 同级 |
 
-三项必须同时填写且为正整数。禁止额外字段、在 `config` 内嵌套资源或同时传旧版 `container_profile`。格式无效、阶段未开放或已知没有单台节点可同时满足三项时返回 422。旧版 ID 的传参方式保持不变，均省略时沿用 `standard`。资源快照保存在 `run.container_profile`，详情返回 `id=custom`、CPU 与内存的请求和上限、`disk_mib`、`gpu_resource` 等字段。旧记录可缺少磁盘值。重试沿用已保存的资源，新建断点续训任务可另选资源。
+三项必须同时填写且为正整数。禁止额外字段或在 `config` 内嵌套资源；格式无效、阶段未开放或已知没有单台节点可同时满足三项时返回 422。省略 `resources` 时按阶段默认资源填充。解析后的资源保存在 `run.resources`（含 `cpu_cores`、`memory_mib`、`disk_mib`、`gpu_resource`），重试沿用已保存的资源，新建断点续训任务可另选资源。
 
-[推荐逻辑](../web/src/resources.ts) 在浏览器内计算。数据处理参考上传大小或样本行数。模型准备按 GPT-2 配置估算参数量。训练和评估参考已登记的参数量、模型包大小、批量、序列长度和加载进程数，GRPO 还考虑生成条数和长度。流水线可沿用上游模型配置估算，断点续训读取原任务配置。缺失信息时采用阶段初值并说明依据。模型参数、激活值和数据处理的内存开销均为经验估算，不能保证任务不会超出内存或显存。临时磁盘不包含共享产物。详见 [README](../README.md#容器配置)。
+[推荐逻辑](../web/src/shared/domain/resources.ts) 在浏览器内计算。数据处理参考上传大小或样本行数。模型准备按 GPT-2 配置估算参数量。训练和评估参考已登记的参数量、模型包大小、批量、序列长度和加载进程数，GRPO 还考虑生成条数和长度。多阶段实验可沿用上游模型配置估算，断点续训读取原任务配置。缺失信息时采用阶段初值并说明依据。模型参数、激活值和数据处理的内存开销均为经验估算，不能保证任务不会超出内存或显存。临时磁盘不包含共享产物。详见 [README](../README.md#容器配置)。
 
 ## 2026-12-12 前后端联调
 

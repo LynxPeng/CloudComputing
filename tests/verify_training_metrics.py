@@ -53,7 +53,7 @@ def verify(base, resume=False):
         return next(v['id'] for v in run['outputs'] if v['format']==fmt)
 
     rows = [{'text':f'Example {i} teaches a small language model.', 'prompt':f'Choose color {i}:', 'completion':['red','blue','green'][i%3]} for i in range(24)]
-    raw = call('/tasks/' + task_ids[0])['inputs']['source']['id'] if task_ids else call('/datasets', ('\n'.join(map(json.dumps, rows))).encode())['asset_version_id']
+    raw = call('/tasks/' + task_ids[0])['inputs']['source']['id'] if task_ids else call('/datasets', ('\n'.join(map(json.dumps, rows))).encode())['version_id']
     data = task('prepare-data', {'source':raw}, {'fields':{'text':'text','prompt':'prompt','completion':'completion'}, 'validation_fraction':.125, 'test_fraction':.125})
     dataset = version(data, 'prepared_dataset')
     prepared = task('prepare-model', {'dataset':dataset}, {'gpt2':{'n_layer':1,'n_embd':32,'n_head':2,'n_positions':64},'vocab_size':300,'sequence_length':32})

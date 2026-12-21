@@ -18,7 +18,7 @@ def overview(request: Request, account: SignedIn):
         total = sum(tasks.values())
         tasks = {status: tasks.get(status, 0) for status in ['waiting','submitted','pending','running','succeeded','failed','canceling','canceled','blocked']}
         tasks['total'] = total
-        queue_count = conn.execute("SELECT count(*) FROM pipeline WHERE mode='queue' AND (%s::uuid IS NULL OR owner_id=%s)", scope).fetchone()['count']
+        experiment_count = conn.execute("SELECT count(*) FROM pipeline WHERE (%s::uuid IS NULL OR owner_id=%s)", scope).fetchone()['count']
         versions = conn.execute('SELECT count(*) FROM asset_version v JOIN asset a ON a.id=v.asset_id WHERE (%s::uuid IS NULL OR a.owner_id=%s)', scope).fetchone()['count']
         recent_tasks = conn.execute('''SELECT r.id, r.stage, r.status, r.pipeline_id AS experiment_id,
             p.name AS experiment_name, r.created_at, r.updated_at FROM run r LEFT JOIN pipeline p ON p.id=r.pipeline_id
@@ -33,7 +33,7 @@ def overview(request: Request, account: SignedIn):
             LEFT JOIN run r ON (r.created_at AT TIME ZONE 'UTC')::date=d.day AND (%s::uuid IS NULL OR r.owner_id=%s)
             GROUP BY d.day ORDER BY d.day''', scope).fetchall()
         return {'assets': {kind: assets.get(kind, 0) for kind in ['model','dataset','report']},
-                'versions': versions, 'experiments': queue_count, 'tasks': tasks,
+                'versions': versions, 'experiments': experiment_count, 'tasks': tasks,
                 'recent_tasks': recent_tasks, 'recent_assets': recent_assets, 'activity': activity,
                 'updated_at': conn.execute('SELECT now() AS time').fetchone()['time']}
 

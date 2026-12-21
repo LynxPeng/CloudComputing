@@ -19,7 +19,7 @@ class DashboardApiTests(unittest.TestCase):
         self.login('owner')
 
     def test_overview_counts_all_records_and_scopes_owner(self):
-        raw = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['asset_version_id']
+        raw = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['version_id']
         for i in range(103):
             response = self.client.post('/api/tasks', json={'stage':'prepare-data', 'inputs':{'source':raw}})
             self.assertEqual(response.status_code, 202)

@@ -1,0 +1,71 @@
+import { describe, expect, test } from 'vitest';
+import { draftConfig, parseResources, resourcePlan } from '@/shared/domain/resources';
+import type { StageCapacity } from '@/shared/domain/types';
+
+const unknown: StageCapacity = { gpu_resource: null, capacities: null };
+const draft = { cpu: '2', memory: '2.5', disk: '4.1' };
+
+describe('resources', () => {
+  test('custom CPU uses whole cores and GiB is rounded up to MiB', () => {
+    expect(parseResources(draft)).toEqual({ cpu_cores: 2, memory_mib: 2560, disk_mib: 4199 });
+    for (const cpu of ['', '0', '1.5', '-2', 'NaN', 'Infinity']) {
+      expect(parseResources({ ...draft, cpu })).toBeNull();
+    }
+    expect(parseResources({ ...draft, disk: '0' })).toBeNull();
+    expect(parseResources({ ...draft, memory: '-1' })).toBeNull();
+  });
+
+  test('estimates follow model size, input rows, token load and generations while edits stick', () => {
+    const small = { config: { batch_size: 1 }, model: { parameters: 1e6 } };
+    const base = resourcePlan('sft', unknown, small);
+    for (const workload of [
+      { ...small, config: { batch_size: 4, sequence_length: 512 } },
+      { ...small, model: { parameters: 90e6 } },
+      { ...small, dataset: { counts: { train: 1000000 } } },
+    ]) {
+      const current = resourcePlan('sft', unknown, workload, draft);
+      expect(current.recommended.memory).toBeGreaterThan(base.recommended.memory);
+      expect(current.resources).toEqual(parseResources(draft));
+    }
+    const grpo = (n: number) => resourcePlan('grpo', unknown, { config: { num_generations: n } });
+    expect(grpo(8).recommended.memory).toBeGreaterThan(grpo(2).recommended.memory);
+    const prepare = (n: number) =>
+      resourcePlan('prepare-model', unknown, { config: { gpt2: { n_layer: n, n_embd: 768 } } });
+    expect(prepare(24).recommended.memory).toBeGreaterThan(prepare(1).recommended.memory);
+  });
+
+  test('all three requests must fit the same node, unavailable stages cannot submit', () => {
+    const caps: StageCapacity = {
+      ...unknown,
+      capacities: [
+        { cpu_cores: 1, memory_mib: 5000, disk_mib: 8192 },
+        { cpu_cores: 2, memory_mib: 3000, disk_mib: 4000 },
+      ],
+    };
+    const check = (capacity: StageCapacity | undefined, fields = draft) =>
+      resourcePlan('sft', capacity, { config: {} }, fields).resources;
+    expect(check(caps)).toBeNull();
+    expect(check(caps, { ...draft, cpu: '1' })).toBeTruthy();
+    expect(check(undefined)).toBeNull();
+    expect(check({ ...caps, capacities: [] })).toBeNull();
+  });
+
+  test('advanced JSON changes the estimate and malformed drafts keep rendering', () => {
+    const config = draftConfig({}, '{"max_rows_per_split":800000}', true);
+    const plan = resourcePlan('import-dataset', unknown, { config });
+    expect(plan.recommended.disk).toBeGreaterThan(resourcePlan('import-dataset', unknown, { config: {} }).recommended.disk);
+    expect(draftConfig(config, '{', true)).toEqual({});
+  });
+
+  test('oversized estimates warn even when the user opts for a smaller allocation', () => {
+    const caps: StageCapacity = { ...unknown, capacities: [{ cpu_cores: 2, memory_mib: 4096, disk_mib: 8192 }] };
+    const workload = { config: {}, model: { parameters: 500e6 } };
+    const automatic = resourcePlan('sft', caps, workload);
+    expect(automatic.estimateTooLarge).toBe(true);
+    expect(automatic.resources).toBeNull();
+    const manual = resourcePlan('sft', caps, workload, draft);
+    expect(manual.estimateTooLarge).toBe(true);
+    expect(manual.resources).toEqual(parseResources(draft));
+    expect(resourcePlan('sft', caps, { config: {} }, draft).estimateTooLarge).toBe(false);
+  });
+});

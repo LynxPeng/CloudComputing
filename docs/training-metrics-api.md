@@ -39,16 +39,17 @@ NaN/Inf 序列化为 `null`，同时在 `invalid_metrics` 中列出指标名，�
 
 `GET /api/tasks/{id}/metrics/series?attempt=1&keys=loss,eval_loss,grad_norm,learning_rate&max_points=1000&start_step=0&end_step=10000`
 
-返回 `attempt`、`x_axis: "step"`、`sampling: "minmax"` 和按指标名组织的 `series`。每条序列包含：
+返回 `attempt`、`x_axis: "step"`、`sampling: "minmax"`、按指标名组织的 `series`，以及按指标名映射的 `invalid_metrics`（记录每个指标出现 NaN/Inf 的步数列表）。每条序列包含：
 
 - `label`、`group`、`description`、`unit`：用于图例、分组、提示和单位。
 - `count`：所选区间内有效原始点数；`sampled` 表示是否降采样。
 - `latest`、`min`、`max`：该区间统计。
 - `points`：`{step, value, timestamp, elapsed_seconds}` 数组。
+- `invalid_steps`：该指标出现 NaN/Inf 的步数数组。
 
-不传 `keys` 时自动发现全部数值指标。`max_points` 范围为 4–10000，默认 1000；超过上限时按点顺序分桶保留最小/最大值及首尾点。长序列采用渐进式 min/max 压缩，每条曲线内存至多保存约两倍 `max_points` 个候选点；保留极值，但不保证等间距采样。统计字段始终来自全部原始点。NaN/Inf 不进入曲线数值点，诊断读取原始日志中的 `invalid_metrics`。旧日志没有时间戳时返回 null。
+不传 `keys` 时自动发现全部数值指标。`max_points` 范围为 4–10000，默认 1000；超过上限时按点顺序分桶保留最小/最大值及首尾点。长序列采用渐进式 min/max 压缩，每条曲线内存至多保存约两倍 `max_points` 个候选点；保留极值，但不保证等间距采样。统计字段始终来自全部原始点。NaN/Inf 不进入曲线数值点，其步数随 `invalid_steps` 与顶层 `invalid_metrics` 一并返回。旧日志没有时间戳时返回 null。
 
-两组接口同时支持 `/api/runs/{id}/...` 兼容路径，使用既有会话与任务归属权限。现有前端继续使用旧指标数组；新增图表可以直接使用 `series` 的元数据和点数组。后端不预先平滑数据，前端需要平滑时应同时保留原始值。
+接口统一使用 `/api/tasks/{task_id}/...` 路径，使用既有会话与任务归属权限。前端图表直接消费 `/metrics/series` 单接口（包含异常步数诊断），不再额外轮询 `/metrics`；后端不预先平滑数据，前端需要平滑时同时保留原始值。
 
 ## 实机验证
 

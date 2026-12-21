@@ -81,15 +81,26 @@ def downsample(points, maximum):
     return [points[i] for i in sorted(chosen)]
 
 
-def curve_series(records, keys=None, max_points=1000, start_step=None, end_step=None):
+def curve_bundle(records, keys=None, max_points=1000, start_step=None, end_step=None):
     values = {}
     totals = {}
+    invalid: dict[str, list[int | float]] = {}
     for row in records:
         step = row.get('step')
         if type(step) not in (int, float) or not math.isfinite(step):
             continue
         if (start_step is not None and step < start_step) or (end_step is not None and step > end_step):
             continue
+        raw_invalid = row.get('invalid_metrics')
+        if isinstance(raw_invalid, list):
+            for metric_key in raw_invalid:
+                if not isinstance(metric_key, str) or metric_key in RESERVED:
+                    continue
+                if keys is not None and metric_key not in keys:
+                    continue
+                steps = invalid.setdefault(metric_key, [])
+                if not steps or steps[-1] != step:
+                    steps.append(step)
         for key, value in row.items():
             if key in RESERVED or (keys is not None and key not in keys):
                 continue
@@ -111,5 +122,11 @@ def curve_series(records, keys=None, max_points=1000, start_step=None, end_step=
         unit = 'bytes' if key.endswith('_bytes') else 'seconds' if key.endswith('_seconds') else 'ratio' if key.endswith('_fraction') else 'scalar'
         result[key] = {'label': label, 'group': group, 'description': description, 'unit': unit,
                        **totals[key], 'sampled': totals[key]['count'] > max_points,
-                       'points': downsample(points, max_points)}
-    return result
+                       'points': downsample(points, max_points),
+                       'invalid_steps': invalid.get(key, [])}
+    return result, invalid
+
+
+def curve_series(records, keys=None, max_points=1000, start_step=None, end_step=None):
+    series, _ = curve_bundle(records, keys, max_points, start_step, end_step)
+    return series

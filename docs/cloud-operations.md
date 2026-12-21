@@ -1,6 +1,6 @@
 # 云端服务器运维交接
 
-核对日期为 2026-12-20（UTC+8）。本文记录 TrainCloud 云端服务器的部署情况。更换服务器、证书方案或发布流程后，直接修订对应章节。IP、版本和资源量以操作前的查询结果为准。
+访问与证书核对日期为 2026-12-21，其余信息核对日期为 2026-12-20（UTC+8）。本文记录 TrainCloud 云端服务器的部署情况。更换服务器、证书方案或发布流程后，直接修订对应章节。IP、版本和资源量以操作前的查询结果为准。
 
 | 要做的事 | 先看这里 |
 |---|---|
@@ -18,6 +18,7 @@
 |---|---|
 | [主入口](https://101.200.144.116/) | 主节点 TCP 443 → Web Pod 8443 |
 | [备用入口](https://101.200.144.116:7443/) | 主节点 TCP 7443 → Web Pod 7443，与主入口共用站点和证书 |
+| [王菁芃大作业.site](https://xn--vhq83a48sdq1apwprwb.site/) | 同一站点，443 和 7443 按 SNI 使用域名证书。公网访问受限，见[域名](#域名) |
 | [HTTP 跳转](http://101.200.144.116:7080/) | 7080 返回 308，保留路径和查询参数，转到同一主机的 HTTPS 7443 |
 | TCP 80 | 平时没有网页监听。Certbot 的 HTTP-01 验证临时占用此端口，需保持公网可达 |
 
@@ -27,9 +28,18 @@
 
 ### 域名
 
-`王菁芃大作业.site` 的 ASCII 名为 `xn--vhq83a48sdq1apwprwb.site`。阿里云已启用根记录 `@ A 101.200.144.116`，TTL 600 秒。`dns3.hichina.com`、`dns4.hichina.com` 均已返回此 IP。未配置 `www`。
+`王菁芃大作业.site` 的 ASCII 名为 `xn--vhq83a48sdq1apwprwb.site`。阿里云根记录 `@ A 101.200.144.116`，TTL 600 秒。2026-12-21 本机和 `223.5.5.5` 均已解析到主节点。域名证书只覆盖根域名。
 
-用户已反馈完成实名操作。核对时注册商接口仍返回 `NONAUDIT`，注册局显示 `clientHold`，公共 DNS 返回 `NXDOMAIN`。先复查[注册局状态](https://rdap.radix.host/rdap/domain/xn--vhq83a48sdq1apwprwb.site)和公共解析，避免重复添加 A 记录。锁定解除、ICP 备案和域名证书分别确认。云端服务器尚未确认完成备案，非标准端口同样适用[阿里云备案要求](https://help.aliyun.com/zh/icp-filing/basic-icp-service/user-guide/icp-filing-server-access-information-check)。现有证书仅覆盖公网 IPv4。
+域名证书上线后，Windows curl 公网直连 443、7443 一度通过证书校验并返回首页 200，后续复测两个端口均在握手时被重置。同机 Node.js 在两个端口均验证了域名证书并取得 TrainCloud 首页 200。域名 HTTP 7080 返回阿里云 `403 Non-compliance ICP Filing`。IP 入口仍正常。请在[阿里云备案控制台](https://bsn.console.aliyun.com/)核实备案及接入状态，解除限制后复测公网访问和 HTTP-01 续期。非标准端口同样适用[阿里云备案要求](https://help.aliyun.com/zh/icp-filing/basic-icp-service/user-guide/icp-filing-server-access-information-check)。
+
+### 域名证书与自动续期
+
+主节点使用现有 Certbot 独立签发 Let's Encrypt 证书 `traincloud-domain`。首张证书到期时间为北京时间 2027-03-20 23:51:37。续期配置在 `/etc/letsencrypt/renewal/traincloud-domain.conf`，证书链与私钥位于 `/etc/letsencrypt/live/traincloud-domain/`。
+
+- `traincloud-domain-tls.timer` 已启用，每天 05:10 和 17:10 起随机延后最多 45 分钟检查，错开 IP 证书任务。手动触发同名服务成功，当前证书尚未到续期时间。主节点验证 443、7443 均返回首页 200，证书指纹与磁盘一致。
+- **域名模拟续期尚未通过。** 两次 [HTTP-01](https://letsencrypt.org/docs/challenge-types/#http-01-challenge) 验证均在 80 端口收到 403，重试日志见主节点 `/opt/traincloud/domain-tls/renew-test.log`。解除限制后执行 `/opt/traincloud/ip-tls/env/bin/certbot renew --cert-name traincloud-domain --dry-run --no-random-sleep-on-renew`，确认通过后再核对真实续期及线上证书。
+- `/opt/traincloud/domain-tls/apply` 校验域名及证书链，只合并更新 `traincloud/traincloud-tls` 的 `domain.crt`、`domain.key`。IP 脚本继续维护 `tls.crt`、`tls.key`。避免用单张证书整体替换 Secret。脚本等待挂载同步，按需检查并热加载 Nginx，校验两个端口的域名证书指纹和首页。
+- 主节点 `/opt/traincloud/static-1220/deploy/overlays/cpu-demo/` 的 `default.conf` 包含 IP 默认站点和域名站点，二者引用 `site.inc` 共用页面、限流和代理配置。`kustomization.yaml` 一并生成这两个文件。线上直接更新现用 ConfigMap，重新渲染时名称哈希会变化。仓库通用 CPU 模板仍仅使用默认证书。变更前的 Nginx 配置和清单备份在 `/opt/traincloud/domain-tls/`。
 
 ### IP 证书与自动续期
 
@@ -42,7 +52,7 @@
 | `/etc/systemd/system/traincloud-ip-tls.timer` 和同名 `.service` | 定时器已启用。主机时间每天 02:10 和 14:10 起随机延后最多 45 分钟检查一次 |
 | `/opt/traincloud/ip-tls/apply` | 续期检查成功后校验 IP 和证书链，按需更新 `traincloud/traincloud-tls`，等待 Pod 内 `/etc/traincloud/tls` 同步，校验 Nginx 配置、热加载并验证两个端口 |
 
-- 若证书即将过期，先检查定时器、服务日志、80 端口占用和公网可达性。若磁盘证书已更新而线上仍旧，依次比较磁盘、Secret 的公开证书、Pod 挂载和公网证书。更换 IP 时同步更新证书申请和 `apply` 内的目标地址。新增域名证书时注意定时任务会维护当前 Secret，避免互相覆盖。
+- 若证书即将过期，先检查定时器、服务日志、80 端口占用和公网可达性。若磁盘证书已更新而线上仍旧，依次比较磁盘、Secret 的公开证书、Pod 挂载和公网证书。更换 IP 时同步更新域名 A 记录、IP 证书申请和 IP `apply` 内的目标地址。
 - 原 Chrome 会话曾在拿到新证书后仍显示红色警告，原因尚未确认。独立 Chrome 会话、Windows 和 Node.js 均验证通过。再遇到时对照浏览器证书、全新会话、直连和代理路径，在警告解除前不要输入凭据。保留证书校验。
 
 ## 服务器与网络
@@ -132,8 +142,8 @@ kubectl top nodes
 kubectl -n traincloud get deploy,sts,pods,jobs,pvc -o wide
 kubectl -n traincloud get deploy -o custom-columns='NAME:.metadata.name,REV:.spec.template.metadata.annotations.traincloud\.io/revision,READY:.status.readyReplicas'
 kubectl -n traincloud get events --field-selector type=Warning --sort-by=.lastTimestamp | tail -10
-systemctl list-timers traincloud-ip-tls.timer --no-pager
-journalctl -u traincloud-ip-tls.service -n 8 --no-pager
+systemctl list-timers traincloud-ip-tls.timer traincloud-domain-tls.timer --no-pager
+journalctl -u traincloud-ip-tls.service -u traincloud-domain-tls.service -n 16 --no-pager
 '@
 workbench exec -i $master -r $region --timeout 60 -c $check
 ```
@@ -143,8 +153,11 @@ workbench exec -i $master -r $region --timeout 60 -c $check
 从本机检查地址、跳转和公共证书信任。`verify=0` 且最终返回 200 表示 curl 完成了证书校验并取得首页。
 
 ```powershell
-foreach ($url in 'https://101.200.144.116/', 'https://101.200.144.116:7443/', 'http://101.200.144.116:7080/') {
-    curl.exe -fsSL --max-time 12 -o NUL -w 'HTTP %{http_code} verify=%{ssl_verify_result} %{url_effective}\n' $url
+$domain = 'xn--vhq83a48sdq1apwprwb.site'
+foreach ($name in $domain, '101.200.144.116') {
+    foreach ($url in "https://$name/", "https://${name}:7443/", "http://${name}:7080/") {
+        curl.exe --noproxy '*' -fsSL --max-time 12 -o NUL -w 'HTTP %{http_code} verify=%{ssl_verify_result} %{url_effective}\n' $url
+    }
 }
 Resolve-DnsName xn--vhq83a48sdq1apwprwb.site -Type A -Server dns3.hichina.com
 Resolve-DnsName xn--vhq83a48sdq1apwprwb.site -Type A -Server 223.5.5.5
@@ -152,7 +165,7 @@ Resolve-DnsName xn--vhq83a48sdq1apwprwb.site -Type A -Server 223.5.5.5
 
 ## 验收范围
 
-- 三节点 Ready，网页、API、控制器和数据库各一份就绪。已验证两类账号、权限隔离、跨节点文件读写、两个 HTTPS 入口、7080 跳转和模拟续期。真实的下一次自动续期仍需通过定时器日志核对。
+- 三节点 Ready，网页、API、控制器和数据库各一份就绪。已验证两类账号、权限隔离、跨节点文件读写、IP 的两个 HTTPS 入口、IP 的 7080 跳转和 IP 证书模拟续期。域名验证结果见[域名证书与自动续期](#域名证书与自动续期)。真实的下一次自动续期仍需通过定时器日志核对。
 - 两台工作节点都已加载 PyTorch `2.10.0+cpu`、Transformers `4.57.6`、TRL `0.24.0`、Datasets `4.4.1` 和 PyArrow `26.0.1`，检查覆盖 Trainer 与 GRPOTrainer 导入和 CPU 张量运算。
 - `demo` 的 `K3s deployment check` 数据准备任务 `a0a860a0-8946-467e-a2fe-545049c8ade0` 由调度器放到 `worker-02`，20 条样本划分为训练 12、验证 4、测试 4，已登记产物。历史任务查平台数据库，Kubernetes 中完成的 Job 可能已清理。
 - 云端服务器尚未执行实际模型训练，暂无七阶段训练、双任务并发、峰值内存或训练速度的实测结论。用户此前要求部署时不跑训练。其他环境的证据见[实施进度](implementation-progress.md)。

@@ -15,34 +15,18 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from traincloud.database import Database
 from traincloud.dashboard_api import router as dashboard_router
 from traincloud.hub_api import router as hub_router
 from traincloud.official_examples import router as examples_router
 from traincloud.accounts import AccountStore
-from traincloud.asset_api import authorize_upload_collection, resolve_profile, router as asset_router
+from traincloud.asset_api import authorize_upload_collection, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
 from traincloud.artifacts import run_directory
 from traincloud.prepare_data import MAX_UPLOAD_BYTES, PARQUET_MEDIA_TYPE
 from traincloud.model_import import MAX_MODEL_BYTES, unpack_model
-from traincloud.workflow import STAGE_ORDER, StageRequest, uses_python_reward
-
-
-class PipelineRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    name: str = Field(min_length=1, max_length=128)
-    stages: list[StageRequest] = Field(min_length=1, max_length=7)
-
-    @model_validator(mode="after")
-    def validate_workflow(self):
-        if any(step.stage.startswith('import-') for step in self.stages):
-            raise ValueError('Hub imports are independent tasks or queue tasks, not training pipeline stages')
-        positions = [STAGE_ORDER[step.stage] for step in self.stages]
-        if positions != sorted(set(positions)):
-            raise ValueError("Stages must be unique and follow the training order")
-        return self
 
 
 @asynccontextmanager
@@ -109,7 +93,7 @@ async def upload_dataset(request: Request, account: SignedIn, name: str | None =
     await run_in_threadpool(authorize_upload_collection, request.app.state.database, collection_id, account.id, "dataset")
     uploads = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
-    asset_id = uuid4()
+    version_id = uuid4()
     media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     source_format = "parquet" if media_type == PARQUET_MEDIA_TYPE else "jsonl"
     checksum = hashlib.sha256()
@@ -128,14 +112,14 @@ async def upload_dataset(request: Request, account: SignedIn, name: str | None =
             os.fsync(stream.fileno())
         if size == 0:
             raise HTTPException(status_code=400, detail="Dataset is empty")
-        temporary.replace(uploads / f"{asset_id}.{source_format}")
+        temporary.replace(uploads / f"{version_id}.{source_format}")
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
     metadata = {"bytes": size, "sha256": checksum.hexdigest(), "source_format": source_format}
-    await run_in_threadpool(request.app.state.database.register_asset, "dataset", asset_id, account.id,
-                            f"uploads/{asset_id}.{source_format}", name, metadata, collection_id)
-    return {"asset_id": asset_id, "asset_version_id": asset_id, "collection_id": collection_id or asset_id, **metadata}
+    await run_in_threadpool(request.app.state.database.register_asset, "dataset", version_id, account.id,
+                            f"uploads/{version_id}.{source_format}", name, metadata, collection_id)
+    return {"asset_id": collection_id or version_id, "version_id": version_id, **metadata}
 
 
 @app.post("/api/models", status_code=status.HTTP_201_CREATED)
@@ -144,7 +128,7 @@ async def upload_model(request: Request, account: SignedIn, name: str | None = Q
     await run_in_threadpool(authorize_upload_collection, request.app.state.database, collection_id, account.id, "model")
     models = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "models"
     models.mkdir(parents=True, exist_ok=True)
-    asset_id = uuid4()
+    version_id = uuid4()
     count = 0
     checksum = hashlib.sha256()
     with TemporaryDirectory(dir=models) as temporary:
@@ -163,11 +147,11 @@ async def upload_model(request: Request, account: SignedIn, name: str | None = Q
             await run_in_threadpool(unpack_model, archive, pending)
         except (ValueError, tarfile.TarError, OSError, EOFError) as error:
             raise HTTPException(status_code=422, detail=f"Invalid model archive: {error}") from error
-        pending.rename(models / str(asset_id))
+        pending.rename(models / str(version_id))
     metadata = {"sha256": checksum.hexdigest(), "bytes": count}
-    await run_in_threadpool(request.app.state.database.register_asset, "model", asset_id, account.id,
-                            f"models/{asset_id}", name, metadata, collection_id)
-    return {"model_asset_id": asset_id, "asset_version_id": asset_id, "collection_id": collection_id or asset_id, **metadata}
+    await run_in_threadpool(request.app.state.database.register_asset, "model", version_id, account.id,
+                            f"models/{version_id}", name, metadata, collection_id)
+    return {"asset_id": collection_id or version_id, "version_id": version_id, **metadata}
 
 
 @app.get("/healthz")
@@ -177,123 +161,75 @@ def health(request: Request):
     return {"status": "ok"}
 
 
-@app.post("/api/pipelines", status_code=status.HTTP_202_ACCEPTED)
-def submit_pipeline(payload: PipelineRequest, request: Request, account: SignedIn):
-    db = request.app.state.database
-    if account.owner_scope is not None:
-        for step in payload.stages:
-            authorize_stage_inputs(db, step, account.id)
-    profiles = {item.stage: resolve_profile(item) for item in payload.stages}
-    pipeline_id = db.submit(payload.name, [(item.stage, item.config) for item in payload.stages], account.id,
-                            profiles=profiles)
-    return {"id": pipeline_id}
-
-
-def authorize_stage_inputs(db: Database, step: StageRequest, owner_id: UUID):
-    config = step.config
-    for key, kind in (("asset_id", "dataset"), ("model_asset_id", "model")):
-        if key in config and not db.owns_asset(kind, config_uuid(config, key), owner_id):
-            raise HTTPException(404, f"Referenced {kind} was not found")
-    for key in ("dataset_run_id", "model_run_id", "baseline_model_run_id"):
-        if key in config and db.run(config_uuid(config, key), owner_id) is None:
-            raise HTTPException(404, "Referenced run was not found")
-    if uses_python_reward(step):
-        raise HTTPException(403, "Python reward execution requires administrator access")
-
-
-def config_uuid(config: dict, key: str) -> UUID:
-    try:
-        return UUID(str(config[key]))
-    except ValueError as error:
-        raise HTTPException(422, f"{key} must be a UUID") from error
-
-
-@app.get("/api/pipelines")
-def pipelines(request: Request, account: SignedIn):
-    return request.app.state.database.list_pipelines(account.owner_scope)
-
-
-@app.get("/api/pipelines/{pipeline_id}")
-def pipeline(pipeline_id: UUID, request: Request, account: SignedIn):
-    result = request.app.state.database.pipeline(pipeline_id, account.owner_scope)
+@app.post("/api/tasks/{task_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
+def cancel(task_id: UUID, request: Request, account: SignedIn):
+    result = request.app.state.database.request_cancel(task_id, account.owner_scope)
     if result is None:
-        raise HTTPException(status_code=404, detail="Pipeline not found")
-    return result
-
-
-@app.post("/api/tasks/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
-@app.post("/api/runs/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
-def cancel(run_id: UUID, request: Request, account: SignedIn):
-    result = request.app.state.database.request_cancel(run_id, account.owner_scope)
-    if result is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+        raise HTTPException(status_code=404, detail="Task not found")
     if result not in {"canceling", "canceled"}:
-        raise HTTPException(status_code=409, detail=f"Run is already {result}")
+        raise HTTPException(status_code=409, detail=f"Task is already {result}")
     return {"status": result}
 
 
-@app.post("/api/tasks/{run_id}/retry", status_code=status.HTTP_202_ACCEPTED)
-@app.post("/api/runs/{run_id}/retry", status_code=status.HTTP_202_ACCEPTED)
-def retry(run_id: UUID, request: Request, account: SignedIn, resume: bool = True):
+@app.post("/api/tasks/{task_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+def retry(task_id: UUID, request: Request, account: SignedIn, resume: bool = True):
     try:
-        attempt = request.app.state.database.retry(run_id, account.owner_scope,
+        attempt = request.app.state.database.retry(task_id, account.owner_scope,
                                                      Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), resume)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     if attempt is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+        raise HTTPException(status_code=404, detail="Task not found")
     return {"attempt": attempt, "resume": resume}
 
 
-@app.get("/api/tasks/{run_id}/metrics")
-@app.get("/api/runs/{run_id}/metrics")
-def metrics(run_id: UUID, request: Request, account: SignedIn,
+@app.get("/api/tasks/{task_id}/metrics")
+def metrics(task_id: UUID, request: Request, account: SignedIn,
             attempt: int | None = Query(default=None, ge=1),
             after: int | None = Query(default=None, ge=0),
             limit: int = Query(default=500, ge=1, le=10000)):
     from traincloud.metric_series import read_records
-    run = request.app.state.database.run(run_id, account.owner_scope)
+    run = request.app.state.database.run(task_id, account.owner_scope)
     if run is None or (attempt is not None and attempt > run['attempt']):
-        raise HTTPException(status_code=404, detail="Run attempt not found")
+        raise HTTPException(status_code=404, detail="Task attempt not found")
     selected_attempt = attempt or run['attempt']
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
-    path = run_directory(root, run_id, selected_attempt) / 'metrics.jsonl'
+    path = run_directory(root, task_id, selected_attempt) / 'metrics.jsonl'
     records, cursor = read_records(path, after, limit)
     return {'attempt': selected_attempt, 'metrics': records, 'next_cursor': cursor}
 
 
-@app.get('/api/tasks/{run_id}/metrics/series')
-@app.get('/api/runs/{run_id}/metrics/series')
-def metric_curves(run_id: UUID, request: Request, account: SignedIn,
+@app.get('/api/tasks/{task_id}/metrics/series')
+def metric_curves(task_id: UUID, request: Request, account: SignedIn,
                   attempt: int | None = Query(default=None, ge=1),
                   keys: str | None = Query(default=None, max_length=4096),
                   max_points: int = Query(default=1000, ge=4, le=10000),
                   start_step: int | None = Query(default=None, ge=0),
                   end_step: int | None = Query(default=None, ge=0)):
-    from traincloud.metric_series import curve_series, iter_records
-    run = request.app.state.database.run(run_id, account.owner_scope)
+    from traincloud.metric_series import curve_bundle, iter_records
+    run = request.app.state.database.run(task_id, account.owner_scope)
     if run is None or (attempt is not None and attempt > run['attempt']):
-        raise HTTPException(status_code=404, detail='Run attempt not found')
+        raise HTTPException(status_code=404, detail='Task attempt not found')
     if start_step is not None and end_step is not None and end_step < start_step:
         raise HTTPException(status_code=422, detail='end_step must be >= start_step')
     selected_attempt = attempt or run['attempt']
     root = Path(os.getenv('ARTIFACT_ROOT', '/artifacts'))
-    path = run_directory(root, run_id, selected_attempt) / 'metrics.jsonl'
+    path = run_directory(root, task_id, selected_attempt) / 'metrics.jsonl'
     selected_keys = {key.strip() for key in keys.split(',') if key.strip()} if keys is not None else None
     records = (row for _, row in iter_records(path) if row is not None)
+    series, invalid_metrics = curve_bundle(records, selected_keys, max_points, start_step, end_step)
     return {'attempt': selected_attempt, 'x_axis': 'step', 'sampling': 'minmax',
-            'series': curve_series(records, selected_keys, max_points, start_step, end_step)}
+            'series': series, 'invalid_metrics': invalid_metrics}
 
 
-@app.get("/api/tasks/{run_id}/observations")
-@app.get("/api/runs/{run_id}/observations")
-def observations(run_id: UUID, request: Request, account: SignedIn, attempt: int | None = Query(default=None, ge=1)):
-    run = request.app.state.database.run(run_id, account.owner_scope)
+@app.get("/api/tasks/{task_id}/observations")
+def observations(task_id: UUID, request: Request, account: SignedIn, attempt: int | None = Query(default=None, ge=1)):
+    run = request.app.state.database.run(task_id, account.owner_scope)
     if run is None or (attempt is not None and attempt > run["attempt"]):
-        raise HTTPException(status_code=404, detail="Run attempt not found")
+        raise HTTPException(status_code=404, detail="Task attempt not found")
     selected_attempt = attempt or run["attempt"]
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
-    directory = run_directory(root, run_id, selected_attempt)
+    directory = run_directory(root, task_id, selected_attempt)
     log_limit = 64 * 1024
     log = None
     truncated = False
@@ -319,16 +255,15 @@ def observations(run_id: UUID, request: Request, account: SignedIn, attempt: int
     return {"attempt": selected_attempt, "log": log, "log_truncated": truncated, "rollouts": samples}
 
 
-@app.get("/api/tasks/{run_id}/export")
-@app.get("/api/runs/{run_id}/export")
-def download_model(run_id: UUID, request: Request, account: DownloadAccount):
+@app.get("/api/tasks/{task_id}/export")
+def download_model(task_id: UUID, request: Request, account: DownloadAccount):
     from traincloud.training import artifact_path
 
-    run = request.app.state.database.run(run_id, account.owner_scope)
+    run = request.app.state.database.run(task_id, account.owner_scope)
     if not run or run["status"] != "succeeded" or "export" not in (run["result"] or {}):
         raise HTTPException(status_code=404, detail="Model export is not available")
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
     path = artifact_path(root, run["result"]["export"])
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Model export no longer exists")
-    return FileResponse(path, media_type="application/gzip", filename=f"model-{run_id}.tar.gz")
+    return FileResponse(path, media_type="application/gzip", filename=f"model-{task_id}.tar.gz")

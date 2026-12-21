@@ -25,10 +25,13 @@ def chars(*paths):
 
 def groups(available):
     # Disjoint ranges prevent a second download for shared characters.
-    components = SRC / "components"
     login = set(range(32, 127)) | set(map(ord, "\u00a0·•●…—，。！？：、（）「」正在验证登录状态暂时无法连接服务请稍后重试您已退出登录"))
-    login.update(chars(components / "LoginPage.tsx"))
-    home = chars(SRC / "App.tsx", SRC / "types.ts", components / "WorkspaceHome.tsx")
+    login.update(chars(SRC / "features" / "auth" / "ui" / "LoginPage.tsx"))
+    home = chars(
+        SRC / "app" / "App.tsx",
+        SRC / "shared" / "domain" / "types.ts",
+        SRC / "features" / "workspace" / "ui" / "WorkspaceHome.tsx",
+    )
     home.update(map(ord, "对比样本集语料测试数据名称版本公开领域超长项目一二三四五六七八九十"))
     ui = chars(*sorted(SRC.rglob("*.tsx")), *sorted(SRC.rglob("*.ts")))
     for name, points in (("login", login), ("workspace", home), ("console", ui)):

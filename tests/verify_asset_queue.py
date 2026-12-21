@@ -48,7 +48,7 @@ def verify(base):
 
     data = [{"text": f"Example {i} studies small language models and their inputs.",
              "prompt": f"Give the example number {i}.", "completion": str(i)} for i in range(32)]
-    raw = call("/datasets?name=Checkpoint+fork+corpus", "\n".join(map(json.dumps, data)).encode())["asset_version_id"]
+    raw = call("/datasets?name=Checkpoint+fork+corpus", "\n".join(map(json.dumps, data)).encode())["version_id"]
     original_queue = queue("Assets: original queue")
     split_options = {"fields": {"text": "text", "prompt": "prompt", "completion": "completion"},
                      "validation_fraction": .125, "test_fraction": .125}
