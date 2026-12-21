@@ -162,7 +162,7 @@ class ModelLineageTests(unittest.TestCase):
         batch = Mock()
         batch.read_namespaced_job.side_effect = ApiException(status=404)
         batch.create_namespaced_job.return_value.metadata.uid = "training-job"
-        controller = Controller(db, batch, None, JobSettings("demo", "worker", "pvc", "gpu"), root, [])
+        controller = Controller(db, batch, None, JobSettings("demo", "worker", "pvc", "nvidia.com/gpu"), root, [])
         # First reconcile locks upstream outputs into run_asset_input, second creates the Job.
         controller.reconcile(training)
         controller.reconcile(training)
