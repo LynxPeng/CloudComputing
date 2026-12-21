@@ -202,6 +202,21 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 普通用户的实验、任务、指标、导出和上传产物复用按账号归属校验。管理员可以查看和管理全部实验，包括升级前的历史实验。`/healthz` 继续供集群探针使用。
 
+## 官方测试示例
+
+登录后，在「发起任务 → 单个任务」的输入下拉框中选择「官方示例」。第一次试用可选「继续预训练」配 Tiny Shakespeare 和 nanoGPT 风格的 GPT-2，或选「指令微调」配英文加法指令和 Micro BERT。先把训练总步数设为 2，使用标准容器即可检查任务、指标和模型产出。你也可以从「模型与检查点」或「数据集」打开「官方示例」，先登记资产再发起任务。
+
+| 示例 | 内容 | 适用测试 |
+| --- | --- | --- |
+| nanoGPT 风格 · GPT-2 | 14,848 个参数，Hugging Face GPT-2 格式 | 继续预训练、指令微调、GRPO、评估与导出 |
+| Micro BERT · 因果解码器 | 15,444 个参数，`BertLMHeadModel`，`is_decoder=true` | 同上，按从左到右的顺序预测下一个词元 |
+| Tiny Shakespeare | 完整 1,115,394 字符，`text`，训练 / 验证 / 测试各 1,961 / 109 / 109 条 | 分词、因果语言建模、困惑度 |
+| 英文加法指令 | 100 道不重复的个位数加法题，按 80 / 10 / 10 划分 | `prompt` 和 `completion` 用于指令微调、精确匹配评估，`target` 供 GRPO 精确匹配奖励使用，`text` 可直接分词 |
+
+两个模型都附带用 Tiny Shakespeare 前 90% 内容训练 500 步的权重和字节级分词器，上下文长度为 256。选择这些模型会读取已有权重。要从随机权重开始，请先用「分词与模型」生成初始化配置。原生 nanoGPT 检查点和双向 BERT 掩码训练不在此示例的支持范围内。两款模型均用于流程测试，未针对加法训练。
+
+语料来自 [nanoGPT 字符级示例](https://github.com/karpathy/nanoGPT/blob/master/data/shakespeare_char/prepare.py) 使用的 [char-rnn Tiny Shakespeare](https://github.com/karpathy/char-rnn/blob/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare/input.txt)。本项目将后 10% 等分为验证和测试段，每段按最多 512 字符写入 JSONL。用项目训练环境执行 `python examples/build_official_models.py <原始input.txt路径>` 可校验语料并重新训练。运行服务直接读仓库中已打包的文件，无需访问外网或再次训练。
+
 ## 资产和实验队列 API
 
 工作台可先展示资产和任务。实验是一条按添加顺序执行的队列。用户也可以提交独立任务，直接使用自己的任何已登记版本。各实验队列以及独立任务共享 Kubernetes 资源池。

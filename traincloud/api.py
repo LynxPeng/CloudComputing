@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from traincloud.database import Database
 from traincloud.dashboard_api import router as dashboard_router
 from traincloud.hub_api import router as hub_router
+from traincloud.official_examples import router as examples_router
 from traincloud.accounts import AccountStore
 from traincloud.asset_api import authorize_upload_collection, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
@@ -42,6 +43,7 @@ app.include_router(auth_router)
 app.include_router(asset_router)
 app.include_router(dashboard_router)
 app.include_router(hub_router)
+app.include_router(examples_router)
 
 
 @app.exception_handler(RequestValidationError)

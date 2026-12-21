@@ -7,6 +7,8 @@ import {
   type AssetSummary,
   type LaunchPreset,
 } from '@/shared/domain/types';
+import type { ExampleVersion } from '@/shared/domain/officialExamples';
+import { OfficialExamples } from '@/shared/ui/OfficialExamples';
 import { ModelViewSwitch } from './ModelTreeView';
 
 const { Title, Text } = Typography;
@@ -22,6 +24,7 @@ export function AssetListSidebar({
   onSelectAsset,
   onOpenTree,
   onOpenUpload,
+  onSelectExample,
   onLaunch,
 }: {
   kind: AssetKind;
@@ -34,6 +37,7 @@ export function AssetListSidebar({
   onSelectAsset: (assetId: string) => void;
   onOpenTree: () => void;
   onOpenUpload: () => void;
+  onSelectExample: (version: ExampleVersion) => void | Promise<void>;
   onLaunch: (preset: LaunchPreset) => void;
 }) {
   return (
@@ -46,6 +50,8 @@ export function AssetListSidebar({
       </div>
 
       {kind === 'model' && <ModelViewSwitch tree={false} onChange={onOpenTree} />}
+
+      {kind !== 'report' && <OfficialExamples key={kind} kind={kind} onSelect={onSelectExample} />}
 
       {kind !== 'report' && (
         <Button icon={<UploadOutlined />} block onClick={onOpenUpload}>

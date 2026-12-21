@@ -18,6 +18,7 @@ import {
 } from '@ant-design/icons';
 import { downloadUrl } from '@/shared/domain/portal';
 import { stageMeta } from '@/shared/domain/stages';
+import { OfficialExamples } from '@/shared/ui/OfficialExamples';
 import {
   formatDateTime,
   formatParameters,
@@ -276,6 +277,15 @@ export function ModelTreeView({ initialAssetId, initialVersionId, onUpload, ...a
           <h2>模型与检查点</h2>
         </div>
         <ModelViewSwitch tree onChange={() => actions.onList(selected)} />
+        <OfficialExamples
+          kind="model"
+          onSelect={({ id }) => {
+            setSearch('');
+            setFocus(id);
+            setTarget(id);
+            void refetch();
+          }}
+        />
         <div className="mt-import">
           <Button icon={<UploadOutlined />} onClick={onUpload}>
             导入模型

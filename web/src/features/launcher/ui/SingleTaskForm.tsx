@@ -1,4 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { registerExample, useOfficialExamples } from '@/shared/api/examplesApi';
+import { registeredExample, supportsExample, type OfficialExample } from '@/shared/domain/officialExamples';
 import { draftConfig, resourcePlan, type ResourceDrafts } from '@/shared/domain/resources';
 import {
   defaultStageConfig,
@@ -82,6 +84,7 @@ export function SingleTaskForm({
   const [submitError, setSubmitError] = useState('');
 
   const { data: catalog, isLoading: loadingCatalog, error: catalogError } = useLauncherCatalog(true);
+  const { data: examples = [], isError: examplesFailed } = useOfficialExamples(true);
   const assets = useMemo(() => catalog?.assets ?? [], [catalog]);
   const experiments = useMemo(() => catalog?.experiments ?? [], [catalog]);
   const versions = useMemo(() => catalog?.versions ?? [], [catalog]);
@@ -113,9 +116,15 @@ export function SingleTaskForm({
   const submitTaskMutation = useSubmitTask();
   const submitting = createQueueMutation.isPending || submitTaskMutation.isPending;
 
+  function exampleFor(value?: string) {
+    const version = versions.find((v) => 'ver:' + v.id === value);
+    return version ? registeredExample(version, examples) : examples.find((e) => 'example:' + e.id === value);
+  }
+
   function inputMetadata(slot: InputSlotKey) {
     if (forkMode === 'resume') return sourceTask?.inputs?.[slot]?.metadata;
-    return versions.find((v) => inputs[slot] === 'ver:' + v.id)?.metadata;
+    const selected = inputs[slot];
+    return versions.find((v) => selected === 'ver:' + v.id)?.metadata ?? exampleFor(selected)?.metadata;
   }
 
   const plan = resourcePlan(
@@ -141,6 +150,8 @@ export function SingleTaskForm({
       Object.fromEntries(
         requiredSlotsFor(nextStage).flatMap(({ slot, formats }) => {
           const selected = current[slot];
+          const example = exampleFor(selected);
+          if (example) return supportsExample(example, slot, nextStage) ? [[slot, selected]] : [];
           const format = selected?.startsWith('ver:')
             ? versions.find((v) => 'ver:' + v.id === selected)?.format
             : queueTasks
@@ -184,6 +195,10 @@ export function SingleTaskForm({
         targetExperimentId = selectedExperimentId;
       }
 
+      if (targetQueueMode === 'new' && !newQueueName.trim()) {
+        throw new Error('请输入新实验队列名称');
+      }
+
       let body: Record<string, unknown>;
       if (forkMode === 'resume') {
         if (!resumeCheckpointId) throw new Error('请选择要恢复的检查点版本');
@@ -203,20 +218,32 @@ export function SingleTaskForm({
           throw new Error('请在容器配置中填写资源。');
         }
         const resolvedInputs: Record<string, string | { task_id: string }> = {};
+        const selections = new Map<InputSlotKey, OfficialExample>();
         for (const spec of requiredSlotsFor(stage)) {
           const val = inputs[spec.slot];
           if (!val) {
             if (spec.required) throw new Error(`请选择「${SLOT_LABELS[spec.slot] ?? spec.slot}」`);
             continue;
           }
+          const item = exampleFor(val);
+          if (item && !supportsExample(item, spec.slot, stage, parsedConfig.metric)) {
+            throw new Error('请重新选择与任务匹配的官方示例');
+          }
           if (val.startsWith('task:')) {
             if (!queueTasks.some((t) => 'task:' + t.id === val) || targetQueueMode !== 'existing') {
               throw new Error('请重新选择当前队列的上游任务');
             }
             resolvedInputs[spec.slot] = { task_id: val.slice(5) };
+          } else if (val.startsWith('ver:')) {
+            resolvedInputs[spec.slot] = val.slice(4);
+          } else if (item) {
+            selections.set(spec.slot, item);
           } else {
-            resolvedInputs[spec.slot] = val.startsWith('ver:') ? val.slice(4) : val;
+            throw new Error('请重新选择任务输入');
           }
+        }
+        for (const [slot, item] of selections) {
+          resolvedInputs[slot] = (await registerExample(item)).id;
         }
         body = {
           stage,
@@ -227,7 +254,6 @@ export function SingleTaskForm({
       }
 
       if (targetQueueMode === 'new') {
-        if (!newQueueName.trim()) throw new Error('请输入新实验队列名称');
         const created = await createQueueMutation.mutateAsync(newQueueName.trim());
         targetExperimentId = created.id;
         setSelectedExperimentId(created.id);
@@ -420,9 +446,19 @@ export function SingleTaskForm({
               ))}
             </div>
 
+            {examplesFailed && <p role="status">官方示例加载失败，仍可选择已登记资产。</p>}
             <div className="form-grid-2" style={{ marginTop: '1rem' }}>
               {requiredSlotsFor(stage).map((spec) => {
-                const compatibleVersions = versions.filter((v) => spec.formats.includes(v.format));
+                const options = examples.filter((item) => supportsExample(item, spec.slot, stage, config.metric));
+                const selected = exampleFor(inputs[spec.slot]);
+                const compatibleVersions = versions.filter((v) => {
+                  if (!spec.formats.includes(v.format)) return false;
+                  const item = registeredExample(v, examples);
+                  return (
+                    !item ||
+                    (options.includes(item) && (isAdmin || 'ver:' + v.id === inputs[spec.slot] || v.name !== item.name))
+                  );
+                });
                 const compatibleQueueTasks = queueTasks.filter((t) =>
                   spec.formats.includes(STAGE_OUTPUT_FORMAT[t.stage]),
                 );
@@ -443,6 +479,20 @@ export function SingleTaskForm({
                             ? `请选择${SLOT_LABELS[spec.slot] ?? spec.slot}…`
                             : '不选择'}
                       </option>
+                      {selected && !options.includes(selected) && (
+                        <option disabled value={inputs[spec.slot]}>
+                          请重新选择与任务匹配的示例
+                        </option>
+                      )}
+                      {options.length > 0 && (
+                        <optgroup label="官方示例">
+                          {options.map((item) => (
+                            <option key={item.id} value={'example:' + item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                       {compatibleQueueTasks.length > 0 && (
                         <optgroup label="同队列上游任务产出（自动锁定）">
                           {compatibleQueueTasks.map((t) => (
@@ -460,7 +510,8 @@ export function SingleTaskForm({
                         ))}
                       </optgroup>
                     </select>
-                    {compatibleVersions.length === 0 && !loadingCatalog && (
+                    {selected && <span className="field-hint muted">{selected.description}</span>}
+                    {!options.length && !compatibleVersions.length && !compatibleQueueTasks.length && !loadingCatalog && (
                       <span className="field-hint muted">
                         暂无兼容版本（需要：{spec.formats.map((f) => ASSET_FORMAT_META[f]?.label ?? f).join(' / ')}）
                       </span>

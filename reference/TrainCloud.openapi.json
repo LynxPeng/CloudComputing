@@ -1182,6 +1182,144 @@
         "security": []
       }
     },
+    "/api/examples": {
+      "get": {
+        "summary": "List Examples",
+        "operationId": "list_examples_api_examples_get",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Example"
+                  },
+                  "title": "Response List Examples Api Examples Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "资产与版本"
+        ],
+        "description": "登录后查看离线官方测试模型与数据集，返回内容版本及来源。浏览不会创建个人资产。"
+      }
+    },
+    "/api/examples/{example_id}/use": {
+      "post": {
+        "summary": "Use Example",
+        "operationId": "use_example_api_examples__example_id__use_post",
+        "parameters": [
+          {
+            "name": "example_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Example Id"
+            },
+            "description": "官方示例 ID，来自 GET /api/examples。"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Revision"
+            },
+            "description": "对应示例的 revision，固定所选文件内容。"
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExampleVersion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "未知的官方示例。"
+          },
+          "409": {
+            "description": "目录版本已更新或已发布文件不完整。"
+          }
+        },
+        "tags": [
+          "资产与版本"
+        ],
+        "description": "按目录中的内容版本登记本人资产，重复使用返回同一版本。响应 id 可直接用作任务输入，asset_id 指向资产集合。"
+      }
+    },
     "/api/assets": {
       "get": {
         "summary": "List Assets",
@@ -1334,7 +1472,7 @@
         "tags": [
           "模型血缘"
         ],
-        "description": "列出模型系列及选中系列的节点。按实际输入、检查点和提升记录建立关系，未指定版本时选取最近更新的系列。"
+        "description": "列出模型系列及选中系列的节点。按实际输入、检查点和提升记录建立关系，未指定版本时选取最近更新的系列。官方示例根节点通过 example_id 标识来源。"
       }
     },
     "/api/assets/{asset_id}": {
@@ -4525,6 +4663,69 @@
           "task_index"
         ],
         "title": "ExperimentTaskRef"
+      },
+      "Example": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "model",
+              "dataset"
+            ],
+            "title": "Kind"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "description",
+          "revision",
+          "metadata"
+        ],
+        "title": "Example"
+      },
+      "ExampleVersion": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "id"
+        ],
+        "title": "ExampleVersion"
       }
     },
     "securitySchemes": {

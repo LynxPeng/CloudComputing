@@ -2,6 +2,7 @@ import { Alert, Button, Tag, Typography } from 'antd';
 import { stageMeta } from '@/shared/domain/stages';
 import {
   ASSET_FORMAT_META,
+  isRecord,
   shortId,
   SLOT_LABELS,
   STATUS_META,
@@ -53,7 +54,7 @@ export function VersionLineagePanel({
           <h5 className="lineage-col-title">上游输入版本（{upstreamEntries.length}）</h5>
           {upstreamEntries.length === 0 ? (
             <Text type="secondary" style={{ fontSize: 12 }}>
-              直接上传或无上游资产记录
+              无上游资产记录
             </Text>
           ) : (
             <div className="lineage-node-list">
@@ -98,7 +99,9 @@ export function VersionLineagePanel({
               </Button>
             ) : (
               <Text type="secondary" style={{ fontSize: 12 }}>
-                来源：用户直接上传
+                {isRecord(detail.metadata?.source) && detail.metadata.source.provider === 'traincloud'
+                  ? '来源为 TrainCloud 官方示例'
+                  : '由用户上传或导入'}
               </Text>
             )}
           </div>

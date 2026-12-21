@@ -13,6 +13,7 @@ import { downloadUrl } from '@/shared/domain/portal';
 import {
   ASSET_FORMAT_META,
   formatDateTime,
+  isRecord,
   type AssetDetail,
   type AssetKind,
   type AssetVersion,
@@ -218,7 +219,12 @@ export function AssetVersionCard({
                 onClick={() =>
                   onLaunch({
                     mode: 'task',
-                    stage: 'pretrain',
+                    stage:
+                      isRecord(version.metadata?.source) && version.metadata.source.provider === 'traincloud'
+                        ? Array.isArray(version.metadata.fields) && version.metadata.fields.includes('completion')
+                          ? 'sft'
+                          : 'continue-pretrain'
+                        : 'pretrain',
                     inputs: { dataset: version.id },
                   })
                 }

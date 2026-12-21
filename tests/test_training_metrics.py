@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from traincloud.metric_series import read_records, curve_bundle, curve_series
 
@@ -37,7 +38,10 @@ class MetricSeriesTests(unittest.TestCase):
         self.assertEqual(len(result['eval_loss']['points']), 1)
         self.assertEqual(curve_series(rows, keys=['eval_loss'], max_points=40)['eval_loss']['count'], 1)
 
-    def test_callback_records_real_gradients_without_changing_them(self):
+    @patch("traincloud.training.time")
+    def test_callback_records_real_gradients_without_changing_them(self, clock):
+        # A warm optimizer can finish within one Windows clock tick.
+        clock.monotonic.side_effect = [0., .1, .4, .5, .6]
         import torch
         from traincloud.training import training_recorder
         with TemporaryDirectory() as folder:
@@ -63,6 +67,6 @@ class MetricSeriesTests(unittest.TestCase):
             self.assertAlmostEqual(rows[0]['grad_rms'], math.sqrt(2))
             self.assertEqual(rows[0]['grad_zero_fraction'], .5)
             self.assertEqual(rows[0]['learning_rate_used'], .1)
-            self.assertGreater(rows[0]['tokens_per_second'], 0)
+            self.assertEqual(rows[0]['tokens_per_second'], 16.)
             self.assertNotIn('grad_norm_post_clip', rows[1])
             self.assertTrue(torch.equal(before, model.weight.grad))

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App as AntdApp, Button, Card, Empty, Input, Space, Tag, Typography } from 'antd';
 import { CopyOutlined, EditOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons';
 import {
@@ -9,6 +10,7 @@ import {
 } from '@/shared/domain/types';
 import { useCopyText } from '@/shared/hooks/useCopyText';
 import {
+  assetKeys,
   useAssetDetail,
   useAssetsList,
   usePromoteCheckpoint,
@@ -51,6 +53,7 @@ export function AssetsView({
   onOpenTask: (taskId: string) => void;
 }) {
   const { message } = AntdApp.useApp();
+  const queryClient = useQueryClient();
   const copyText = useCopyText();
 
   const [selectedId, setSelectedId] = useState<string | undefined>(initialAssetId);
@@ -210,6 +213,12 @@ export function AssetsView({
               setTreeView(true);
             }}
             onOpenUpload={() => setDialog({ type: 'upload', appendToCurrent: false })}
+            onSelectExample={async ({ asset_id, id }) => {
+              setSearch('');
+              await queryClient.invalidateQueries({ queryKey: assetKeys.all });
+              setSelectedId(asset_id);
+              setExpandedVersionId(id);
+            }}
             onLaunch={onLaunch}
           />
 
