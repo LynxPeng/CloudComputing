@@ -14,6 +14,14 @@
 
 本地已通过前端测试与生产构建。浏览器检查使用模拟接口，覆盖普通用户和管理员、320 至 1440 px 的五种窗口宽度，以及空数据、长名称、资源等待、上游受阻、异常指标和请求失败后的刷新。本轮未连接真实集群，未做线上发布验收。
 
+## 官方示例
+
+在模型分支图、资产列表或单任务输入中选择[官方示例](../README.md#官方测试示例)。分支图根节点的 `example_id` 及资产版本的 `metadata.source.provider = traincloud` 标识示例来源。任务表单按数据字段过滤，SFT 和精确匹配评估需要 `prompt`、`completion`，GRPO 需要 `prompt`。目录无法加载时仍可选择个人资产。
+
+1. 登录后调用 `GET /api/examples` 获取 `id`、`kind`、`name`、`description`、`revision` 和 `metadata`。浏览不改变资产计数。
+2. 调用 `POST /api/examples/{example_id}/use?revision={revision}`，携带写请求头。成功返回 200，`asset_id` 用于查看资产集合，`id` 是任务输入版本。未知示例返回 404，缺少版本返回 422，版本过期或存储校验失败返回 409。按错误信息刷新目录或检查存储。
+3. 用返回的版本 UUID 填充 `inputs.model`、`inputs.dataset` 或 `inputs.baseline`。示例登记与任务提交分开，提交失败时可直接复用已登记版本。相同账号重复选用同一内容，返回原版本并保留个人改名。其他账号单独登记，使用相同文件。更新示例会新增版本，已提交任务仍引用原版本。
+
 ## 联调入口
 
 普通用户从 `/` 登录，管理员从 `/admin` 登录。管理端的账号管理和工作台分别为 `/admin/users` 和 `/admin/workspace`。模型、数据集、任务和报告分别使用 `/models`、`/datasets`、`/tasks`、`/reports`，管理端在这些路径前加 `/admin`。刷新与重新登录保留所在分区和页面。

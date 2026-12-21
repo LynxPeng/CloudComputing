@@ -15,6 +15,7 @@ export type ModelNode = Omit<AssetVersion, 'metadata' | 'format' | 'name'> & {
   experiment_name: string | null;
   source_status: JobState | null;
   repo_id: string | null;
+  example_id?: string | null;
 };
 
 export type ModelFamily = {

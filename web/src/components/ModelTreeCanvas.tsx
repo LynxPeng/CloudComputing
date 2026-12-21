@@ -29,6 +29,7 @@ export function nodeLabel(node: ModelNode) {
   if (node.relation === 'promotion') return node.name;
   if (node.format === 'checkpoint') return `第 ${node.step} 步`;
   if (node.format === 'model_config') return '模型配置';
+  if (node.example_id) return '官方示例';
   if (node.relation === 'root') return node.repo_id ? 'Hub 模型' : '导入模型';
   return node.source_stage ? stageName(node) + '模型' : '模型';
 }
