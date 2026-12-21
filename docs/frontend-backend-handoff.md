@@ -34,15 +34,23 @@
 
 ## 任务容器配置
 
-登录后请求 `GET /api/container-profiles`。响应按阶段名索引，每阶段的第一项是标准档。列表为空表示该阶段当前不可用。界面展示 `cpu_request`、`cpu_limit`、`memory_request` 和 `memory_limit`。CPU 上限为空表示未设限，`gpu_resource` 非空表示该阶段申请一个 GPU 额度。列表表示部署允许提交的规格，节点空闲量由调度器在执行时判断。
+登录后请求 `GET /api/container-capacity`。返回按阶段索引的 `gpu_resource` 和 `capacities`。缺少阶段表示未开放。每个容量组合来自同一台节点的可分配总量，CPU 向下取整。相同容量只展示一次。API 缓存节点信息 10 秒，不返回节点名称或地址。空数组表示没有符合要求的节点。容量未知时返回 null，界面提示容量未知，由 Kubernetes 处理调度。
+
+例如，申请 2 核、3.5 GiB 内存和 5 GiB 临时磁盘时提交以下字段。
+
+```json
+{"resources":{"cpu_cores":2,"memory_mib":3584,"disk_mib":5120}}
+```
 
 | 提交入口 | 传参 |
 | --- | --- |
-| `POST /api/tasks` 与 `POST /api/experiments/{id}/tasks` | 请求体顶层传 `"container_profile": "compute"`，可与 `resume_checkpoint_id` 同用 |
-| `POST /api/pipelines` | 每个 `stages[]` 项单独传 `container_profile`，与 `config` 同级 |
-| `POST /api/imports/huggingface/model` 和 `dataset` | 查询参数 `?container_profile=memory`，导入请求体保持原样 |
+| `POST /api/tasks` 与 `POST /api/experiments/{id}/tasks` | 顶层传 `resources`，可与 `resume_checkpoint_id` 同用 |
+| `POST /api/pipelines` | 每个 `stages[]` 项单独传 `resources`，与 `config` 同级 |
+| `POST /api/imports/huggingface/model` 和 `dataset` | 请求体传 `resources`，与 `repo_id` 同级 |
 
-省略时使用 `standard`。后端按阶段验证 ID，不接受任意资源对象或未开放的档位。无效配置返回 422。提交时把解析后的资源快照单独存入 `run.container_profile`，任务详情及实验中的任务返回该对象，旧任务可能为 null。原任务重试沿用已有快照，新建断点续训任务可另选档位。已保存的 GPU 资源与新部署不匹配时，控制器在创建 Job 前将任务标为失败并说明原因。规格表见 [README](../README.md#容器配置)。
+三项必须同时填写且为正整数。禁止额外字段、在 `config` 内嵌套资源或同时传旧版 `container_profile`。格式无效、阶段未开放或已知没有单台节点可同时满足三项时返回 422。旧版 ID 的传参方式保持不变，均省略时沿用 `standard`。资源快照保存在 `run.container_profile`，详情返回 `id=custom`、CPU 与内存的请求和上限、`disk_mib`、`gpu_resource` 等字段。旧记录可缺少磁盘值。重试沿用已保存的资源，新建断点续训任务可另选资源。
+
+[推荐逻辑](../web/src/resources.ts) 在浏览器内计算。数据处理参考上传大小或样本行数。模型准备按 GPT-2 配置估算参数量。训练和评估参考已登记的参数量、模型包大小、批量、序列长度和加载进程数，GRPO 还考虑生成条数和长度。流水线可沿用上游模型配置估算，断点续训读取原任务配置。缺失信息时采用阶段初值并说明依据。模型参数、激活值和数据处理的内存开销均为经验估算，不能保证任务不会超出内存或显存。临时磁盘不包含共享产物。详见 [README](../README.md#容器配置)。
 
 ## 2026-12-12 前后端联调
 

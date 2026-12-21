@@ -2051,6 +2051,57 @@
         "description": "查询实验及其按位置排列的任务，查看每项任务的阶段、状态和依赖。"
       }
     },
+    "/api/container-capacity": {
+      "get": {
+        "summary": "Container Capacity",
+        "operationId": "container_capacity_api_container_capacity_get",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/StageCapacity"
+                  },
+                  "title": "Response Container Capacity Api Container Capacity Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "训练任务"
+        ],
+        "description": "按可用阶段查询单节点容量。各项为可分配总量，不扣除在途任务。CPU 取整核，内存和临时磁盘按 MiB 计。缺少阶段表示未开放，capacities 为空数组表示无符合规格的节点，null 表示容量未知。"
+      }
+    },
     "/api/container-profiles": {
       "get": {
         "summary": "List Container Profiles",
@@ -2239,7 +2290,7 @@
             }
           }
         ],
-        "description": "提交独立任务并锁定输入版本。完整恢复时指定检查点，沿用原阶段、输入和配置。返回 202 表示已受理。 每个阶段可用 container_profile 指定容器规格 ID，默认 standard。"
+        "description": "提交独立任务并锁定输入版本。完整恢复时指定检查点，沿用原阶段、输入和配置。返回 202 表示已受理。 每个阶段可在 config 同级传 resources，指定 cpu_cores、memory_mib 和 disk_mib。与旧版 container_profile 互斥，均省略时沿用标准档。"
       }
     },
     "/api/tasks/{task_id}": {
@@ -2375,7 +2426,7 @@
         "tags": [
           "实验队列"
         ],
-        "description": "向 FIFO 队列末尾追加任务。输入可指定资产版本，也可引用同一队列中已有的上游任务。返回队列位置和任务 ID。 每个阶段可用 container_profile 指定容器规格 ID，默认 standard。"
+        "description": "向 FIFO 队列末尾追加任务。输入可指定资产版本，也可引用同一队列中已有的上游任务。返回队列位置和任务 ID。 每个阶段可在 config 同级传 resources，指定 cpu_cores、memory_mib 和 disk_mib。与旧版 container_profile 互斥，均省略时沿用标准档。"
       }
     },
     "/api/overview": {
@@ -2453,14 +2504,14 @@
         "summary": "Submit Model",
         "operationId": "submit_model_api_imports_huggingface_model_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ModelImport"
+                "$ref": "#/components/schemas/ModelImportRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "202": {
@@ -2491,13 +2542,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "default": "standard",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Container Profile"
             },
-            "description": "对应导入阶段可选的容器规格 ID，省略时使用标准配置。"
+            "description": "旧版规格 ID。填写 resources 后请省略此参数。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2527,7 +2584,7 @@
             }
           }
         ],
-        "description": "提交 Hugging Face 模型导入任务。返回任务 ID 后可查询下载进度，导入完成后使用登记的模型版本。"
+        "description": "提交 Hugging Face 模型导入任务。返回任务 ID 后可查询下载进度，导入完成后使用登记的模型版本。 可在请求体顶层通过 resources 设置 CPU、内存和临时磁盘。"
       }
     },
     "/api/imports/huggingface/dataset": {
@@ -2535,14 +2592,14 @@
         "summary": "Submit Dataset",
         "operationId": "submit_dataset_api_imports_huggingface_dataset_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetImport"
+                "$ref": "#/components/schemas/DatasetImportRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "202": {
@@ -2573,13 +2630,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "default": "standard",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Container Profile"
             },
-            "description": "对应导入阶段可选的容器规格 ID，省略时使用标准配置。"
+            "description": "旧版规格 ID。填写 resources 后请省略此参数。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -2609,7 +2672,7 @@
             }
           }
         ],
-        "description": "按指定仓库、数据划分和字段映射提交数据集导入任务，返回可查询进度的任务 ID。"
+        "description": "按指定仓库、数据划分和字段映射提交数据集导入任务，返回可查询进度的任务 ID。 可在请求体顶层通过 resources 设置 CPU、内存和临时磁盘。"
       }
     },
     "/api/imports/{task_id}": {
@@ -3190,7 +3253,7 @@
             }
           }
         ],
-        "description": "按训练顺序一次提交一至七个不重复的阶段，返回流水线 ID。Hub 导入需单独提交。 每个阶段可用 container_profile 指定容器规格 ID，默认 standard。"
+        "description": "按训练顺序一次提交一至七个不重复的阶段，返回流水线 ID。Hub 导入需单独提交。 每个阶段可在 config 同级传 resources，指定 cpu_cores、memory_mib 和 disk_mib。与旧版 container_profile 互斥，均省略时沿用标准档。"
       }
     },
     "/api/pipelines/{pipeline_id}": {
@@ -4423,71 +4486,6 @@
         ],
         "title": "Credentials"
       },
-      "DatasetImport": {
-        "properties": {
-          "repo_id": {
-            "type": "string",
-            "maxLength": 192,
-            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)?[A-Za-z0-9][A-Za-z0-9_.-]*$",
-            "title": "Repo Id"
-          },
-          "revision": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_./-]+$",
-            "title": "Revision",
-            "default": "main"
-          },
-          "subset": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 128,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subset"
-          },
-          "splits": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "propertyNames": {
-              "enum": [
-                "train",
-                "validation",
-                "test"
-              ]
-            },
-            "type": "object",
-            "title": "Splits"
-          },
-          "fields": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Fields"
-          },
-          "max_rows_per_split": {
-            "type": "integer",
-            "maximum": 1000000,
-            "minimum": 1,
-            "title": "Max Rows Per Split",
-            "default": 10000
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "repo_id"
-        ],
-        "title": "DatasetImport"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4500,30 +4498,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "ModelImport": {
-        "properties": {
-          "repo_id": {
-            "type": "string",
-            "maxLength": 192,
-            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)?[A-Za-z0-9][A-Za-z0-9_.-]*$",
-            "title": "Repo Id"
-          },
-          "revision": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_./-]+$",
-            "title": "Revision",
-            "default": "main"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "repo_id"
-        ],
-        "title": "ModelImport"
       },
       "Name": {
         "properties": {
@@ -4632,6 +4606,17 @@
             ],
             "title": "Stage"
           },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContainerResources"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "自定义容器资源，三项均为正整数，不能与旧规格 ID 同时指定"
+          },
           "container_profile": {
             "type": "string",
             "maxLength": 64,
@@ -4684,6 +4669,17 @@
               "import-dataset"
             ],
             "title": "Stage"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContainerResources"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "自定义容器资源，三项均为正整数，不能与旧规格 ID 同时指定"
           },
           "container_profile": {
             "type": "string",
@@ -5128,6 +5124,18 @@
               }
             ],
             "title": "Gpu Resource"
+          },
+          "disk_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Mib"
           }
         },
         "type": "object",
@@ -5141,6 +5149,184 @@
           "gpu_resource"
         ],
         "title": "ContainerProfile"
+      },
+      "ContainerResources": {
+        "properties": {
+          "cpu_cores": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Cpu Cores",
+            "description": "整核 CPU，虚拟机上按 vCPU 计"
+          },
+          "memory_mib": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Memory Mib",
+            "description": "容器内存，单位 MiB"
+          },
+          "disk_mib": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Disk Mib",
+            "description": "本地临时磁盘，单位 MiB，不含共享产物卷"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cpu_cores",
+          "memory_mib",
+          "disk_mib"
+        ],
+        "title": "ContainerResources"
+      },
+      "DatasetImportRequest": {
+        "properties": {
+          "repo_id": {
+            "type": "string",
+            "maxLength": 192,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)?[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "title": "Repo Id"
+          },
+          "revision": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_./-]+$",
+            "title": "Revision",
+            "default": "main"
+          },
+          "subset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subset"
+          },
+          "splits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "train",
+                "validation",
+                "test"
+              ]
+            },
+            "type": "object",
+            "title": "Splits"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fields"
+          },
+          "max_rows_per_split": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Max Rows Per Split",
+            "default": 10000
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContainerResources"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "repo_id"
+        ],
+        "title": "DatasetImportRequest"
+      },
+      "ModelImportRequest": {
+        "properties": {
+          "repo_id": {
+            "type": "string",
+            "maxLength": 192,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)?[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "title": "Repo Id"
+          },
+          "revision": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_./-]+$",
+            "title": "Revision",
+            "default": "main"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContainerResources"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "repo_id"
+        ],
+        "title": "ModelImportRequest"
+      },
+      "StageCapacity": {
+        "properties": {
+          "gpu_resource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Resource"
+          },
+          "capacities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ContainerResources"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacities",
+            "description": "按单节点可分配总量校验，非实时空闲量。null 表示未知"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gpu_resource",
+          "capacities"
+        ],
+        "title": "StageCapacity"
       }
     },
     "securitySchemes": {

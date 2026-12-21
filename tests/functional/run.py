@@ -211,6 +211,7 @@ def registration_and_upload(root, origin, password):
         profiles = client.get("/api/container-profiles").raise_for_status().json()
         if profiles["prepare-data"][0]["id"] != "standard":
             raise RuntimeError("Missing default data preparation profile")
+        client.get("/api/container-capacity").raise_for_status()
         uploaded = post("models", 201, headers={"Content-Type": "application/gzip"},
                         content=(root / "sample.tar.gz").read_bytes()).json()
         version = uploaded["asset_version_id"]

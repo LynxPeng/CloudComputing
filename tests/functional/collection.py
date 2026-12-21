@@ -162,6 +162,7 @@ def build_collection(origin, password, data, contract, live):
         f" && b.nodes.some(n => n.id === '{checkpoint}') && b.nodes.some(n => n.relation === 'promotion')")
 
     get("container-profiles", "b.sft[0].id === 'standard' && b['import-model'][0].gpu_resource === null")
+    get("container-capacity", "b['prepare-data'].gpu_resource === null && 'capacities' in b.sft")
     post("experiments", {"name": "FIFO"}, 201, save=("queue", "id"))
     get("experiments?mode=queue", "b.length === 1 && b[0].name === 'FIFO'")
     post("experiments/{{queue}}/tasks", {"stage": "prepare-data", "inputs": {"source": "{{raw}}"}},
@@ -174,7 +175,11 @@ def build_collection(origin, password, data, contract, live):
     post("tasks", {"stage": "sft", "inputs": inputs, "config": {"unknown": True}}, 422)
     post("tasks", {"stage": "sft", "inputs": {**inputs, "dataset": "{{raw}}"}}, 422)
     post("tasks", {"stage": "sft", "inputs": inputs, "resume_checkpoint_id": checkpoint}, 422)
-    post("tasks", {"stage": "sft", "inputs": inputs}, 202, "b.status === 'waiting'", save=("task", "id"))
+    resources = {"cpu_cores": 2, "memory_mib": 3584, "disk_mib": 5120}
+    post("tasks", {"stage": "sft", "inputs": inputs, "resources": {**resources, "cpu_cores": 1.5}}, 422)
+    post("tasks", {"stage": "sft", "inputs": inputs, "resources": resources}, 202,
+         "b.status === 'waiting'", save=("task", "id"))
+    get("tasks/{{task}}", "b.container_profile.cpu_request === '2' && b.container_profile.disk_mib === 5120")
     post("tasks", {"stage": "sft", "resume_checkpoint_id": checkpoint, "container_profile": "compute"},
          202, save=("resumed", "id"))
     get("tasks/{{resumed}}", f"b.inputs.resume.id === '{checkpoint}' && b.config.steps === 10"

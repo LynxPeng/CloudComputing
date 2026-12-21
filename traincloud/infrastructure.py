@@ -26,6 +26,25 @@ PATHS = {
 _cache = None
 _cache_time = 0
 _lock = Lock()
+_worker_nodes = None
+_worker_expiry = 0
+_worker_lock = Lock()
+
+
+def worker_nodes():
+    """Read only node inventory for admission. A missing inventory is not zero capacity."""
+    global _worker_nodes, _worker_expiry
+    with _worker_lock:
+        if time.monotonic() >= _worker_expiry:
+            try:
+                config.load_incluster_config()
+                with client.ApiClient() as api:
+                    result = collect(api, PATHS["nodes"])
+                _worker_nodes = result["items"] if result["status"] == "ok" else None
+            except ConfigException:
+                _worker_nodes = None
+            _worker_expiry = time.monotonic() + 10
+        return _worker_nodes
 
 
 def number(value):

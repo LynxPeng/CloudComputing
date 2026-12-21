@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 IMPORT_STAGES = frozenset({'import-model', 'import-dataset'})
@@ -45,6 +45,17 @@ class JobSettings:
                 raise ValueError("NFS requires a server and an absolute artifact path")
 
 
+class ContainerResources(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    cpu_cores: int = Field(ge=1, le=2**31 - 1, description="整核 CPU，虚拟机上按 vCPU 计")
+    memory_mib: int = Field(ge=1, le=2**31 - 1, description="容器内存，单位 MiB")
+    disk_mib: int = Field(ge=1, le=2**31 - 1, description="本地临时磁盘，单位 MiB，不含共享产物卷")
+
+    def fits(self, capacity: "ContainerResources") -> bool:
+        return (self.cpu_cores <= capacity.cpu_cores and self.memory_mib <= capacity.memory_mib
+                and self.disk_mib <= capacity.disk_mib)
+
+
 class ContainerProfile(BaseModel):
     id: str
     name: str
@@ -53,6 +64,15 @@ class ContainerProfile(BaseModel):
     memory_request: str
     memory_limit: str
     gpu_resource: str | None
+    disk_mib: int | None = Field(default=None, ge=1)
+
+    @classmethod
+    def custom(cls, resources: ContainerResources, gpu_resource: str | None):
+        cpu = str(resources.cpu_cores)
+        memory = f"{resources.memory_mib}Mi"
+        return cls(id="custom", name="自定义", cpu_request=cpu, cpu_limit=cpu,
+                   memory_request=memory, memory_limit=memory, disk_mib=resources.disk_mib,
+                   gpu_resource=gpu_resource)
 
 
 def container_profiles(stage: str, device: str, gpu_resource: str,
@@ -123,6 +143,10 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
         },
         "volumeMounts": [{"name": "artifacts", "mountPath": "/artifacts"}],
     }
+    if profile.disk_mib is not None:
+        for quantities in container["resources"].values():
+            quantities["ephemeral-storage"] = f"{profile.disk_mib}Mi"
+        container["env"].append({"name": "OMP_NUM_THREADS", "value": profile.cpu_request})
     if stage == "grpo" and settings.allow_python_rewards:
         container["env"].append({"name": "ALLOW_PYTHON_REWARDS", "value": "true"})
     if settings.tracking_uri:
