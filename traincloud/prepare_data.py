@@ -4,7 +4,10 @@ import hashlib
 import io
 import json
 import math
+import os
 import random
+import re
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import UUID
 
@@ -57,7 +60,22 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
     source = artifact_path(root, asset["path"])
     if source.stat().st_size > MAX_UPLOAD_BYTES:
         raise ValueError("Uploaded dataset exceeds the supported size")
-    raw = source.read_bytes()
+    storage = "shared"
+    gallery = re.fullmatch(r"gallery/[a-z0-9-]+/([0-9a-f]{64})/raw.jsonl", asset["path"])
+    if gallery and os.getenv("GALLERY_HDFS") == "true":
+        from traincloud.hdfs import publish, download
+        digest = gallery[1]
+        path = f"/traincloud/gallery/{digest}.jsonl"
+        publish(source, path, source.stat().st_size)
+        with TemporaryDirectory() as directory:
+            local = Path(directory) / "raw.jsonl"
+            download(path, local, digest)
+            raw = local.read_bytes()
+        storage = "hdfs"
+    else:
+        raw = source.read_bytes()
+    if gallery and hashlib.sha256(raw).hexdigest() != gallery[1]:
+        raise ValueError("Gallery source checksum mismatch")
     source_format = source.suffix[1:]
     rows = jsonl_rows(raw) if source_format == "jsonl" else parquet_rows(raw, dict.fromkeys(fields.values()))
     seen: set[str] = set()
@@ -69,13 +87,14 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
             if not isinstance(row, dict):
                 raise TypeError("Expected an object")
             mapped = {name: row[field] for name, field in fields.items()}
-            mapped = {name: value.strip() if isinstance(value, str) else value for name, value in mapped.items()}
+            if config.get("trim", True):
+                mapped = {name: value.strip() if isinstance(value, str) else value for name, value in mapped.items()}
             key = json.dumps(mapped, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError, KeyError) as exc:
             raise ValueError(f"Invalid {source_format} record at row {row_number}: {exc}") from exc
         if any(value is None or value == "" or value == [] for value in mapped.values()):
             removed["empty"] += 1
-        elif key in seen:
+        elif config.get("deduplicate", True) and key in seen:
             removed["duplicates"] += 1
         else:
             seen.add(key)
@@ -85,15 +104,21 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
     if not samples:
         raise ValueError("No usable dataset rows remain")
 
-    random.Random(config.get("seed", 42)).shuffle(samples)
+    if config.get("shuffle", True):
+        random.Random(config.get("seed", 42)).shuffle(samples)
     validation_end = int(len(samples) * validation)
     test_end = validation_end + int(len(samples) * test)
     splits = {"validation": samples[:validation_end], "test": samples[validation_end:test_end],
               "train": samples[test_end:]}
+    if not config.get("shuffle", True):
+        cut = len(samples) - test_end
+        splits = {"train": samples[:cut], "validation": samples[cut:cut + validation_end],
+                  "test": samples[cut + validation_end:]}
     for split, records in splits.items():
         with (output / f"{split}.jsonl").open("w", encoding="utf-8", newline="\n") as file:
             for record in records:
                 file.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
     return {"counts": {name: len(rows) for name, rows in splits.items()}, "removed": removed,
+            "source_storage": storage,
             "source_sha256": hashlib.sha256(raw).hexdigest(), "asset_id": str(asset_id),
             "dataset": output.relative_to(root).as_posix(), "source_format": source_format, "preview": preview}

@@ -283,6 +283,7 @@ def run_training(root, output, request):
     if checkpoint is None:
         raise RuntimeError("Training finished without a complete checkpoint")
     return {**evidence, "model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
+            "architecture": model.config.model_type,
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
             "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
             "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),

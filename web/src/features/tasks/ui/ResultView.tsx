@@ -101,12 +101,12 @@ function PrepareDataResult({ result }: { result: Record<string, unknown> }) {
         <div className="stat-card">
           <span className="stat-label">可用样本总数</span>
           <strong className="stat-value">{complete ? formatNumber(totalUsable, 0) : '—'}</strong>
-          <span className="stat-sub">已完成清洗与去重</span>
+          <span className="stat-sub">已按配置处理</span>
         </div>
         <div className="stat-card">
           <span className="stat-label">原始数据格式</span>
           <strong className="stat-value">{sourceFormat}</strong>
-          <span className="stat-sub">已转为标准 JSONL 分集</span>
+          <span className="stat-sub">{result.source_storage === 'hdfs' ? '从 HDFS 读取并校验' : '已转为标准 JSONL 分集'}</span>
         </div>
         <div className="stat-card">
           <span className="stat-label">去重移除</span>

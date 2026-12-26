@@ -1,5 +1,9 @@
 # 云端服务器运维交接
 
+## 广场原始数据与 HDFS（2026-12-26）
+
+复用现有 WebHDFS HA、双副本和网络策略，无需新增常驻服务。API 与控制器应共同设置 WEBHDFS_ENABLED=true。命中 gallery/ 的原始输入时控制器向数据准备 Job 添加访问标签与 GALLERY_HDFS 环境变量。可用 `kubectl -n traincloud-hdfs exec jn-0 -- hdfs dfs -ls /traincloud/gallery` 核对公共源文件的摘要及副本数。任务结果 source_storage 表示真实读取位置，源文件摘要应与所选版本一致。排错时先检查 NameNode 角色、Job 标签和数据节点网络。未通过校验时任务失败。
+
 ## 组件管控（2026-12-26）
 
 管理入口为 `/admin#components`。云端 traincloud-stream/live 在 worker-02 运行 relay、flink、ops 三个容器，后者使用离线控制面镜像、tc-ops ConfigMap、ops-db Secret 和单独挂载的服务账号令牌。重建 live 时按[组件管控部署](../deploy/ops/README.md)恢复补丁。受限发布程序不会更新此处的 RBAC、脚本或 jar。投递器已读取 stream_gate，旧 jar 回退副本位于 worker-02 的 /opt/traincloud/stream/before-ops.jar.bak。

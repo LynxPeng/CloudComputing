@@ -2,9 +2,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { TaskLauncher } from '@/features/launcher';
+import Gallery from '@/features/gallery/Gallery';
 import { jsonResponse, renderWithProviders } from './testUtils';
 
 const mockCapacities = {
+  pretrain: { gpu_resource: null, capacities: [{ cpu_cores: 4, memory_mib: 8192, disk_mib: 16384 }] },
+  'prepare-model': { gpu_resource: null, capacities: [{ cpu_cores: 4, memory_mib: 8192, disk_mib: 16384 }] },
   sft: { gpu_resource: null, capacities: [{ cpu_cores: 4, memory_mib: 8192, disk_mib: 16384 }] },
   'prepare-data': { gpu_resource: null, capacities: [{ cpu_cores: 4, memory_mib: 8192, disk_mib: 16384 }] },
   'import-model': { gpu_resource: null, capacities: [{ cpu_cores: 4, memory_mib: 8192, disk_mib: 16384 }] },
@@ -66,6 +69,12 @@ function mockLauncherFetch() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith('/api/container-capacity')) return jsonResponse(mockCapacities);
+    if (url.endsWith('/api/gallery')) return jsonResponse({
+      storage:'hdfs', architectures:[{name:'BERT', id:'bert', family:'BertLMHeadModel', description:'因果解码'}],
+      sources:[{name:'raw', id:'addition', revision:'abc', metadata:{rows:2, fields:['text'],
+        source:{}, preview:[{text:'hello'},{text:'world'}]}}],
+    });
+    if (url.endsWith('/api/gallery/addition/use?revision=abc')) return jsonResponse({id:'ver-raw-1'});
     if (url.includes('/api/assets?')) return jsonResponse([]);
     if (url.includes('/api/experiments?')) return jsonResponse([]);
     if (url.includes('/api/asset-versions?')) return jsonResponse(mockVersions);
@@ -84,6 +93,42 @@ function mockLauncherFetch() {
 }
 
 describe('TaskLauncher & Composer interaction', () => {
+  test('previews raw data and selects a private version for processing', async () => {
+    const user = userEvent.setup();
+    mockLauncherFetch();
+    const launch = vi.fn();
+    renderWithProviders(<Gallery models={false} onLaunch={launch} />);
+    await user.click(await screen.findByText('样本 2'));
+    expect(screen.getByText('world')).toBeInTheDocument();
+    await user.click(screen.getByText('处理原始数据'));
+    await waitFor(() => expect(launch).toHaveBeenCalledWith({
+      mode:'task',stage:'prepare-data',inputs:{source:'ver-raw-1'},sourceFields:['text'],
+    }));
+  });
+
+  test('sends the selected architecture and pins both upstream outputs when training on raw data', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockLauncherFetch();
+    const launch = vi.fn();
+    const gallery = renderWithProviders(<Gallery models onLaunch={launch} />);
+    await user.click(await screen.findByText('配置训练'));
+    await waitFor(() => expect(launch).toHaveBeenCalled());
+    gallery.unmount();
+    const created = vi.fn();
+    renderWithProviders(<TaskLauncher isAdmin={false} preset={launch.mock.calls[0][0]} onClose={vi.fn()}
+      onTaskCreated={vi.fn()} onPipelineCreated={created} />);
+    const submit = await screen.findByText(/提交训练实验（共 3 个阶段）/);
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    await waitFor(() => expect(created).toHaveBeenCalled());
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/experiments'));
+    expect(JSON.parse(String(call![1]?.body)).tasks).toMatchObject([
+      {stage:'prepare-data',inputs:{source:'ver-raw-1'}},
+      {stage:'prepare-model',config:{architecture:'bert'}, inputs:{dataset:{task_index:0}}},
+      {stage:'pretrain',inputs:{dataset:{task_index:0},model:{task_index:1}}},
+    ]);
+  });
+
   test('submits a single SFT task after selecting required dataset and model inputs', async () => {
     const user = userEvent.setup();
     const fetchMock = mockLauncherFetch();

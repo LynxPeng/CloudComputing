@@ -22,6 +22,13 @@ class StageRequest(BaseModel):
     def training_parameters(self):
         from traincloud.training_config import validate_training
         validate_training(self.stage, self.config)
+        if self.stage == "prepare-model":
+            from traincloud.prepare_model import model_dimensions
+            model_dimensions(self.config)
+        if self.stage == "prepare-data":
+            for key in ("shuffle", "trim", "deduplicate"):
+                if key in self.config and type(self.config[key]) is not bool:
+                    raise ValueError(f"{key} must be a boolean")
         if self.stage.startswith('import-'):
             from traincloud.huggingface_import import ModelImport, DatasetImport
             (ModelImport if self.stage=='import-model' else DatasetImport).model_validate(self.config)

@@ -1,4 +1,4 @@
-"""Prepare a versioned tokenizer and GPT-2 configuration from user settings."""
+"""Prepare a versioned tokenizer and a causal language model configuration."""
 
 import json
 from pathlib import Path
@@ -8,6 +8,11 @@ from traincloud.training_samples import causal_samples, load_rows
 
 
 SPECIAL_TOKENS = ["<pad>", "<bos>", "<eos>", "<unk>"]
+ARCHITECTURES = [
+    {"id": "gpt2", "name": "nanoGPT 风格", "family": "GPT-2", "description": "学习式位置嵌入，适合小规模文本生成实验。"},
+    {"id": "bert", "name": "BERT", "family": "BertLMHeadModel", "description": "因果解码模式，预测下一个词元，不执行双向掩码训练。"},
+    {"id": "llama", "name": "Llama", "family": "LlamaForCausalLM", "description": "旋转位置编码、RMSNorm 和门控前馈层，适合比较现代解码器结构。"},
+]
 
 
 def dataset_for(root: Path, asset: dict | None) -> Path:
@@ -16,16 +21,15 @@ def dataset_for(root: Path, asset: dict | None) -> Path:
     return artifact_path(root, asset["path"])
 
 
-def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | None = None) -> dict:
-    from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
-    from transformers import GPT2Config, PreTrainedTokenizerFast
-
-    dataset = dataset_for(root, dataset_asset)
-    train_file = dataset / "train.jsonl"
-    field = config.get("text_field", "text")
-    options = config.get("gpt2", {})
+def model_dimensions(config):
+    arch = config.get("architecture", "gpt2")
+    if arch not in [item["id"] for item in ARCHITECTURES]:
+        raise ValueError("不支持的模型架构")
+    if "gpt2" in config and ("shape" in config or arch != "gpt2"):
+        raise ValueError("gpt2 是旧版 GPT-2 参数，请统一使用 shape")
+    options = config.get("shape", config.get("gpt2", {}))
     if not isinstance(options, dict) or set(options) - {"n_layer", "n_embd", "n_head", "n_positions"}:
-        raise ValueError("gpt2 must contain only n_layer, n_embd, n_head or n_positions")
+        raise ValueError("shape must contain only n_layer, n_embd, n_head or n_positions")
     layers = dimension(options, "n_layer", 6, 1, 24)
     hidden = dimension(options, "n_embd", 384, 32, 1024)
     heads = dimension(options, "n_head", 6, 1, 16)
@@ -34,6 +38,19 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
     sequence_length = dimension(config, "sequence_length", min(128, context), 8, context)
     if hidden % heads:
         raise ValueError("n_embd must be divisible by n_head")
+    if arch == "llama" and (hidden // heads) % 2:
+        raise ValueError("Llama 每个注意力头的维度必须是偶数")
+    return arch, layers, hidden, heads, context, vocab, sequence_length
+
+
+def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | None = None) -> dict:
+    from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+    from transformers import BertConfig, GPT2Config, LlamaConfig, PreTrainedTokenizerFast
+
+    dataset = dataset_for(root, dataset_asset)
+    train_file = dataset / "train.jsonl"
+    field = config.get("text_field", "text")
+    arch, layers, hidden, heads, context, vocab, sequence_length = model_dimensions(config)
 
     def training_text():
         with train_file.open(encoding="utf-8") as source:
@@ -54,9 +71,22 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
         tokenizer_object=backend, model_max_length=context, pad_token="<pad>",
         bos_token="<bos>", eos_token="<eos>", unk_token="<unk>",
     )
-    model = GPT2Config(vocab_size=len(tokenizer), n_layer=layers, n_embd=hidden, n_head=heads,
-                       n_positions=context, bos_token_id=tokenizer.bos_token_id,
-                       eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id)
+    common = dict(vocab_size=len(tokenizer), bos_token_id=tokenizer.bos_token_id,
+                  eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id,
+                  tie_word_embeddings=True)
+    block = dict(hidden_size=hidden, num_hidden_layers=layers, num_attention_heads=heads,
+                 max_position_embeddings=context, intermediate_size=4 * hidden)
+    # The CPU preparation image has no torch. Count shared token embeddings once.
+    parameter_count = (len(tokenizer) + context) * hidden + layers * (12 * hidden**2 + 13 * hidden)
+    if arch == "bert":
+        model = BertConfig(**common, **block, is_decoder=True, add_cross_attention=False)
+        parameter_count += hidden**2 + 7 * hidden + len(tokenizer)
+    elif arch == "llama":
+        model = LlamaConfig(**common, **block, num_key_value_heads=heads)
+        parameter_count = len(tokenizer) * hidden + layers * (16 * hidden**2 + 2 * hidden) + hidden
+    else:
+        model = GPT2Config(**common, n_layer=layers, n_embd=hidden, n_head=heads, n_positions=context)
+        parameter_count += 2 * hidden
     bundle = output / "initialization"
     tokenizer.save_pretrained(bundle)
     model.save_pretrained(bundle)
@@ -84,14 +114,12 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
                 stream.write(json.dumps({"input_ids": sample["input_ids"]}) + "\n")
         splits[split] = {**stats, "samples": len(samples), "packed_tokens": sum(len(row["input_ids"]) for row in samples)}
 
-    # GPT-2 ties the LM head to token embeddings and uses the default 4x MLP width.
-    parameter_count = (len(tokenizer) + context) * hidden + layers * (12 * hidden**2 + 13 * hidden) + 2 * hidden
     preflight = output / "preflight.json"
     write_json(preflight, {"dataset": dataset.relative_to(root).as_posix(), "text_field": field,
                            "sequence_length": sequence_length, "parameter_count": parameter_count,
                            "tokenizer_vocab_size": len(tokenizer), "model_context_length": context,
                            "splits": splits})
-    return {"model_config": bundle.relative_to(root).as_posix(), "architecture": "gpt2",
+    return {"model_config": bundle.relative_to(root).as_posix(), "architecture": arch,
             "vocab_size": len(tokenizer), "context_length": context, "initialization": "from-config",
             "parameters": parameter_count, "preflight": preflight.relative_to(root).as_posix(),
             "sample_cache": cache.relative_to(root).as_posix(), "sample_sequence_length": sequence_length,

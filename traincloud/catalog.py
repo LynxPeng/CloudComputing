@@ -157,7 +157,7 @@ def register_result(connection, run, result):
     kind, format, key = OUTPUTS[run["stage"]]
     if key not in result:
         return
-    metadata = {field: result[field] for field in ("counts", "source_sha256", "parameters", "architecture", "metrics", "source")
+    metadata = {field: result[field] for field in ("counts", "source_sha256", "source_storage", "parameters", "architecture", "metrics", "source")
                 if field in result and (field != "metrics" or format == "report")}
     metadata["input_versions"] = input_snapshot(connection, run)
     add_version(connection, asset_id=output_collection(run, kind),

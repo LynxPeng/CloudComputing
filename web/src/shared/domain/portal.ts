@@ -1,10 +1,13 @@
 import type { Role } from './types';
 
-export type AppTab = 'home' | 'cluster' | 'admin' | 'models' | 'datasets' | 'tasks' | 'reports' | 'profile' | 'billing';
+export type AppTab = 'home' | 'cluster' | 'admin' | 'models' | 'datasets' | 'tasks' | 'reports' | 'profile' | 'billing'
+  | 'architectures' | 'corpora';
 type Page = { tab: AppTab; label: string; path: string };
 
 const workspace = [
   { tab: 'profile', label: '个人资料', path: '/profile' },
+  { tab: 'architectures', label: '模型广场', path: '/gallery/models' },
+  { tab: 'corpora', label: '数据广场', path: '/gallery/data' },
   { tab: 'models', label: '模型与检查点', path: '/models' },
   { tab: 'datasets', label: '数据集', path: '/datasets' },
   { tab: 'tasks', label: '任务与实验', path: '/tasks' },

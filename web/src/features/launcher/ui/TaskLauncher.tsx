@@ -60,7 +60,7 @@ export function TaskLauncher({
       {!capacities && !profilesFailed && <p role="status">正在加载容器配置…</p>}
 
       {launcherMode === 'pipeline' ? (
-        <Composer capacities={capacities} isAdmin={isAdmin} onClose={onClose} onCreated={onPipelineCreated} />
+        <Composer preset={preset} capacities={capacities} isAdmin={isAdmin} onClose={onClose} onCreated={onPipelineCreated} />
       ) : (
         <SingleTaskForm
           capacities={capacities}

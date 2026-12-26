@@ -114,7 +114,8 @@ export function defaultStageConfig(stage: Stage): Record<string, unknown> {
         text_field: 'text',
         vocab_size: 8192,
         sequence_length: 128,
-        gpt2: { n_layer: 6, n_embd: 384, n_head: 6, n_positions: 256 },
+        architecture: 'gpt2',
+        shape: { n_layer: 6, n_embd: 384, n_head: 6, n_positions: 256 },
       };
     case 'pretrain':
     case 'continue-pretrain':
@@ -179,10 +180,12 @@ export function cleanEmptyStrings(obj: Record<string, unknown>): Record<string, 
 const positive = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback);
 
 export function estimateGptParameters(config: Record<string, unknown>): number {
-  const gpt = isRecord(config.gpt2) ? config.gpt2 : {};
+  const gpt = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : {};
   const width = positive(gpt.n_embd, 384);
   const layers = positive(gpt.n_layer, 6);
   const vocab = positive(config.vocab_size, 8192);
   const context = positive(gpt.n_positions, 256);
-  return (vocab + context) * width + layers * (12 * width ** 2 + 13 * width) + 2 * width;
+  if (config.architecture === 'llama') return vocab * width + layers * (16 * width ** 2 + 2 * width) + width;
+  const base = (vocab + context) * width + layers * (12 * width ** 2 + 13 * width);
+  return base + (config.architecture === 'bert' ? width ** 2 + 7 * width + vocab : 2 * width);
 }

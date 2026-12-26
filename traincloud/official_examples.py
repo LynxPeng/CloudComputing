@@ -108,8 +108,8 @@ def bundle(key):
                    revision=revision, metadata=metadata), files
 
 
-def publish(root, example, files):
-    relative = f"examples/{example.id}/{example.revision}"
+def publish(root, example, files, *, prefix="examples"):
+    relative = f"{prefix}/{example.id}/{example.revision}"
     target = artifact_path(root, relative)
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -127,7 +127,7 @@ def publish(root, example, files):
     if (not target.is_dir() or {p.name for p in target.iterdir()} != files.keys()
             or any(not (target / name).is_file() or (target / name).is_symlink() or (target / name).read_bytes() != data
                    for name, data in files.items())):
-        raise HTTPException(409, "官方示例文件不完整或已改变，请联系管理员检查存储")
+        raise HTTPException(409, "公共资源文件不完整或已改变，请联系管理员检查存储")
     return relative
 
 

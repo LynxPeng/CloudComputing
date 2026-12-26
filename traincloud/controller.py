@@ -124,6 +124,11 @@ class Controller:
                     self.update(connection, run_id, "failed", message=str(exc))
                     return
                 inputs = catalog.worker_inputs(connection, run_id)
+                if (self.settings.webhdfs and run["stage"] == "prepare-data"
+                        and inputs.get("source", {}).get("path", "").startswith("gallery/")):
+                    template = job_spec["spec"]["template"]
+                    template["metadata"]["labels"]["traincloud.io/webhdfs"] = "enabled"
+                    template["spec"]["containers"][0]["env"].append({"name": "GALLERY_HDFS", "value": "true"})
                 resume = run["resume_checkpoint"] or inputs.get("resume", {}).get("path")
                 try:
                     scope_artifacts(job_spec, run, inputs, resume)

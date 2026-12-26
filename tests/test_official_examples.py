@@ -23,6 +23,53 @@ from traincloud.training import run_training
 
 
 class ExampleTests(unittest.TestCase):
+    @patch.dict(os.environ, TRAIN_DEVICE="cpu", HF_HUB_OFFLINE="1", GALLERY_HDFS="true")
+    def test_gallery_prepare_and_train_from_scratch(self):
+        from uuid import uuid4
+        from transformers import AutoConfig, AutoModelForCausalLM, set_seed
+        from traincloud.gallery import raw_bundle
+        from traincloud.prepare_data import prepare_data
+        from traincloud.prepare_model import prepare_model
+        import torch
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            item, files = raw_bundle("calendar-zh")
+            directory = examples.publish(root, item, files, prefix="gallery")
+            raw = {"id": str(uuid4()), "path": directory + "/raw.jsonl"}
+            dataset = root / "processed"
+            dataset.mkdir()
+            def copy_source(path, target, digest):
+                self.assertEqual(path, f"/traincloud/gallery/{item.revision}.jsonl")
+                self.assertEqual(item.revision, digest)
+                target.write_bytes(files["raw.jsonl"])
+            with patch("traincloud.hdfs.publish") as publish, patch("traincloud.hdfs.download", copy_source):
+                result = prepare_data(root, dataset, {"shuffle": False, "fields": {"text": "prompt"}}, raw)
+                publish.assert_called_once()
+            self.assertEqual(result["source_storage"], "hdfs")
+            self.assertEqual(result["counts"], {"train": 294, "test": 36, "validation": 36})
+            self.assertEqual(result["preview"][0], {"text": "2024年1月1日是星期几？"})
+            data = {"path": "processed", "format": "prepared_dataset", "id": str(uuid4())}
+            for arch in ["gpt2", "bert", "llama"]:
+                with self.subTest(arch=arch):
+                    dest = root / arch
+                    dest.mkdir()
+                    out = prepare_model(root, dest, {"architecture": arch, "vocab_size": 300,
+                        "sequence_length": 32, "shape": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64}}, data)
+                    config = AutoConfig.from_pretrained(root / out["model_config"], local_files_only=True)
+                    self.assertEqual(config.model_type, arch)
+                    if arch == "bert":
+                        self.assertTrue(config.is_decoder)
+                    set_seed(42)
+                    before = AutoModelForCausalLM.from_config(config)
+                    self.assertEqual(before.num_parameters(), out["parameters"])
+                    inputs = {"dataset": data, "model": {"id": str(uuid4()), "path": out["model_config"], "format": "model_config"}}
+                    trained = run_training(root, dest, {"inputs": inputs, "stage": "pretrain",
+                        "config": {"steps": 1, "sequence_length": 32, "eval_strategy": "no"}})
+                    self.assertEqual(trained["steps"], 1)
+                    after = AutoModelForCausalLM.from_pretrained(root / trained["model"], local_files_only=True)
+                    self.assertFalse(torch.equal(before.get_input_embeddings().weight, after.get_input_embeddings().weight))
+
     def test_concurrent_first_use_and_damaged_storage(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -102,6 +149,30 @@ class ExampleApiTests(unittest.TestCase):
     bootstrap = test_auth_api.AuthApiTests.bootstrap
     login = test_auth_api.AuthApiTests.login
     create_user = test_auth_api.AuthApiTests.create_user
+
+    def test_gallery_private_raw_and_validation(self):
+        self.assertEqual(self.client.get("/api/gallery").status_code, 401)
+        self.bootstrap()
+        self.login("admin")
+        self.create_user("alice")
+        self.create_user("bob")
+        self.login("alice")
+        source = self.client.get("/api/gallery").json()["sources"][0]
+        self.assertEqual(self.client.get("/api/assets").json(), [])
+        url = "/api/gallery/" + source["id"] + "/use?revision="
+        self.assertEqual(self.client.post(url + "old").status_code, 409)
+        result = self.client.post(url + source["revision"]).json()
+        self.assertEqual(result, self.client.post(url + source["revision"]).json())
+        path = "/api/asset-versions/" + result["id"]
+        self.assertEqual(self.client.get(path).json()["format"], "raw_dataset")
+        task = {"stage": "prepare-data", "inputs": {"source": result["id"]}}
+        self.assertEqual(self.client.post("/api/tasks", json=task).status_code, 202)
+        invalid = {"stage": "prepare-model", "inputs": {}, "config": {"architecture": "unknown"}}
+        self.assertEqual(self.client.post("/api/tasks", json=invalid).status_code, 422)
+        self.login("bob")
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.post("/api/tasks", json=task).status_code, 404)
+        self.assertNotEqual(result, self.client.post(url + source["revision"]).json())
 
     def test_use_pin_download_and_isolation(self):
         self.assertEqual(self.client.get("/api/examples").status_code, 401)

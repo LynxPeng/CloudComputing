@@ -56,9 +56,9 @@ export function ConfigView({ run }: { run: Run }) {
   }
 
   const fieldsMap = isRecord(config.fields) ? config.fields : null;
-  const gpt2 = isRecord(config.gpt2) ? config.gpt2 : null;
+  const gpt2 = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : null;
   const rewards = Array.isArray(config.rewards) ? config.rewards.filter(isRecord) : null;
-  const scalarEntries = entries.filter(([key]) => !['fields', 'gpt2', 'rewards'].includes(key));
+  const scalarEntries = entries.filter(([key]) => !['fields', 'shape', 'gpt2', 'rewards'].includes(key));
 
   return (
     <div className="result-stack">
@@ -96,7 +96,7 @@ export function ConfigView({ run }: { run: Run }) {
 
       {gpt2 && (
         <div className="subpanel">
-          <h4 className="subpanel-title">GPT-2 模型结构配置</h4>
+          <h4 className="subpanel-title">{String(config.architecture ?? 'gpt2').toUpperCase()} 模型结构配置</h4>
           <div className="stat-grid">
             <div className="stat-card">
               <span className="stat-label">Transformer 层数 (n_layer)</span>

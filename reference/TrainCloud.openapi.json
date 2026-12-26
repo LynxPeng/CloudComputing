@@ -1182,6 +1182,146 @@
         "security": []
       }
     },
+    "/api/gallery": {
+      "get": {
+        "summary": "浏览模型广场和数据广场",
+        "operationId": "gallery_api_gallery_get",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gallery"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需登录"
+          }
+        },
+        "description": "返回可随机初始化的因果语言模型架构、未划分的 JSONL 原始数据及样本预览。storage 标记处理原始数据时使用的存储。prepare-model 可传入 architecture（gpt2、bert 或 llama）和 shape（n_head、n_layer、n_embd、n_positions），BERT 采用因果解码模式。",
+        "tags": [
+          "资产与版本"
+        ]
+      }
+    },
+    "/api/gallery/{source_id}/use": {
+      "post": {
+        "summary": "登记广场原始数据版本",
+        "operationId": "register_source_api_gallery__source_id__use_post",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "description": "来自广场 sources 的原始数据 ID。"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Revision"
+            },
+            "description": "原始 JSONL 版本的 SHA-256。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExampleVersion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需登录"
+          },
+          "404": {
+            "description": "原始数据不存在"
+          },
+          "409": {
+            "description": "版本冲突"
+          }
+        },
+        "description": "为当前用户登记 raw_dataset，重复选用同一版本返回相同 ID。使用 prepare-data 的 inputs.source 引用该 ID，按 fields 映射，通过 trim、deduplicate、shuffle 和划分比例生成自己的数据集。版本不一致返回 409。",
+        "tags": [
+          "资产与版本"
+        ]
+      }
+    },
     "/api/examples": {
       "get": {
         "summary": "List Examples",
@@ -5192,6 +5332,72 @@
           "task_index"
         ],
         "title": "ExperimentTaskRef"
+      },
+      "Architecture": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "gpt2",
+              "bert",
+              "llama"
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "family",
+          "description"
+        ],
+        "title": "Architecture"
+      },
+      "Gallery": {
+        "properties": {
+          "architectures": {
+            "items": {
+              "$ref": "#/components/schemas/Architecture"
+            },
+            "type": "array",
+            "title": "Architectures"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Example"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "hdfs",
+              "shared"
+            ],
+            "title": "Storage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "architectures",
+          "sources",
+          "storage"
+        ],
+        "title": "Gallery"
       },
       "Example": {
         "properties": {

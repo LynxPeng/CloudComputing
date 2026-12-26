@@ -17,6 +17,7 @@ import {
   type AssetVersion,
   type CapacityCatalog,
   type Experiment,
+  type LaunchPreset,
   type PipelineStage as Stage,
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
@@ -36,8 +37,8 @@ type UploadedDataset = { id: string; name: string; bytes: number; format: string
 type UploadedModel = { id: string; name: string; bytes: number };
 type UploadedReward = { id: string; name: string; functions: string[] };
 
-function makeDraft(stage: Stage): DraftStage {
-  const cfg = defaultStageConfig(stage);
+function makeDraft(stage: Stage, patch: Record<string, unknown> = {}): DraftStage {
+  const cfg = { ...defaultStageConfig(stage), ...patch };
   return {
     stage,
     inputs: {},
@@ -71,19 +72,38 @@ function defaultSlotValue(
   return '';
 }
 
+function gallerySteps(preset?: LaunchPreset): DraftStage[] {
+  if (!preset?.architecture) return [makeDraft('prepare-data')];
+  const prepare = makeDraft('prepare-model', {
+    architecture: preset.architecture, shape: {n_layer: 2, n_embd: 128, n_head: 4, n_positions: 256}, vocab_size: 2048,
+  });
+  const train = makeDraft('pretrain');
+  if (preset.inputs?.source) {
+    const raw = makeDraft('prepare-data');
+    raw.inputs.source = 'ver:' + preset.inputs.source;
+    return [raw, prepare, train];
+  }
+  if (preset.inputs?.dataset) {
+    prepare.inputs.dataset = train.inputs.dataset = 'ver:' + preset.inputs.dataset;
+  }
+  return [prepare, train];
+}
+
 export function Composer({
+  preset,
   capacities,
   isAdmin,
   onClose,
   onCreated,
 }: {
+  preset?: LaunchPreset;
   capacities: CapacityCatalog | null;
   isAdmin: boolean;
   onClose: () => void;
   onCreated: (item: Experiment) => void;
 }) {
-  const [name, setName] = useState('');
-  const [steps, setSteps] = useState<DraftStage[]>([makeDraft('prepare-data')]);
+  const [name, setName] = useState(preset?.architecture ? preset.architecture.toUpperCase() + ' 预训练' : '');
+  const [steps, setSteps] = useState<DraftStage[]>(() => gallerySteps(preset));
   const [drafts, setDrafts] = useState<ResourceDrafts>({});
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -494,6 +514,7 @@ export function Composer({
                   <TaskStageParams
                     stage={step.stage}
                     config={step.config}
+                    sourceFields={versions.find(v => 'ver:' + v.id === step.inputs.source)?.metadata.fields}
                     isAdmin={isAdmin}
                     onUpdate={(patch) => updateStageConfig(step.stage, patch)}
                   />

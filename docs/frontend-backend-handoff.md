@@ -1,5 +1,11 @@
 # TrainCloud 前后端交接文档
 
+## 模型广场与数据广场
+
+用户入口为 `/gallery/models` 与 `/gallery/data`，管理员入口加 `/admin` 前缀。登录后 `GET /api/gallery` 返回 architectures、sources、storage。只浏览不登记资产。`POST /api/gallery/{source_id}/use?revision=内容摘要` 返回本人的 asset_id 和原始版本 id。重复选用同一版本复用 ID，旧版本请求返回 409。使用入口会话与标准写请求头。
+
+原始版本传给 prepare-data 的 inputs.source。fields 键为输出列，值为源列。trim、deduplicate、shuffle 默认开启。prepare-model 支持 architecture 为 gpt2、bert、llama，shape 包含 n_layer、n_embd、n_head、n_positions。旧 GPT-2 配置仍接受 gpt2 对象。预训练引用 model_config，数据集与模型配置的依赖通过原子实验的 task_index 绑定。详见[广场说明](../README.md#模型广场与数据广场)。
+
 ## 管理员组件管控
 
 `/admin#components` 调用 `GET /api/admin/components`。items 中的 actions 决定按钮，expected 是操作时必须回传的目标。数据缺失或过期时隐藏指标。history 展示最近 20 条记录，active 为活动任务数。详见[操作范围与安装](../deploy/ops/README.md)。

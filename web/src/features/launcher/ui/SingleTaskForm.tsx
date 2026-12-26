@@ -77,9 +77,13 @@ export function SingleTaskForm({
   });
   const [resumeCheckpointId, setResumeCheckpointId] = useState(preset?.resumeCheckpoint?.id ?? '');
   const [outputAssetId, setOutputAssetId] = useState(preset?.outputAssetId ?? '');
-  const [config, setConfig] = useState<Record<string, unknown>>(() => defaultStageConfig(preset?.stage ?? 'sft'));
+  const [config, setConfig] = useState<Record<string, unknown>>(() => ({
+    ...defaultStageConfig(preset?.stage ?? 'sft'),
+    ...(preset?.stage === 'prepare-data' && preset.sourceFields
+      ? { fields: Object.fromEntries(preset.sourceFields.map(f => [f, f])) } : {}),
+  }));
   const [jsonMode, setJsonMode] = useState(false);
-  const [rawJson, setRawJson] = useState(() => JSON.stringify(defaultStageConfig(preset?.stage ?? 'sft'), null, 2));
+  const [rawJson, setRawJson] = useState(() => JSON.stringify(config, null, 2));
   const [drafts, setDrafts] = useState<ResourceDrafts>({});
   const [submitError, setSubmitError] = useState('');
 
@@ -575,7 +579,8 @@ export function SingleTaskForm({
                   />
                 </label>
               ) : (
-                <TaskStageParams stage={stage} config={config} isAdmin={isAdmin} onUpdate={updateConfig} />
+                <TaskStageParams stage={stage} config={config} isAdmin={isAdmin} onUpdate={updateConfig}
+                  sourceFields={inputMetadata('source')?.fields} />
               )}
             </div>
           </section>

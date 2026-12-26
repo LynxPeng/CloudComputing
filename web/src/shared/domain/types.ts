@@ -145,6 +145,8 @@ export type ExperimentDetail = {
 };
 
 export type LaunchPreset = {
+  architecture?: 'gpt2' | 'bert' | 'llama';
+  sourceFields?: string[];
   mode?: 'task' | 'pipeline';
   stage?: Stage;
   forkMode?: 'weights' | 'resume';

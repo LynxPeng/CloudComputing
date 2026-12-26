@@ -239,6 +239,9 @@ def registration_and_upload(root, origin, password, run):
                 "expected": "database", "reason": "接口验收"}).raise_for_status().json()
             assert action["state"] == "succeeded"
         examples = client.get("/api/examples").raise_for_status().json()
+        gallery = client.get("/api/gallery").raise_for_status().json()
+        raw = next(item for item in gallery["sources"] if item["id"] == "calendar-zh")
+        assert client.post("/api/gallery/calendar-zh/use", params={"revision": raw["revision"]}).raise_for_status().json()["id"]
         dataset = next(item for item in examples if item["id"] == "tiny-shakespeare")
         selected = post("examples/tiny-shakespeare/use", 200, params={"revision": dataset["revision"]}).json()
         version = client.get("/api/asset-versions/" + selected["id"]).raise_for_status().json()

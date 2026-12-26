@@ -34,6 +34,12 @@ class PrepareDataTests(unittest.TestCase):
             self.assertCountEqual(sum(datasets.values(), []), ["Alpha", "Beta", "Gamma", "Delta"])
             self.assertEqual(report["removed"], {"duplicates": 1, "empty": 1})
             self.assertEqual(prepare_data(root, prepared, options, source)["source_sha256"], report["source_sha256"])
+            options.update(trim=False, deduplicate=False, shuffle=False)
+            result = prepare_data(root, prepared, options, source)
+            self.assertEqual(result["counts"], {"train": 3, "validation": 1, "test": 1})
+            values = [json.loads(line)["text"] for split in ("train", "validation", "test")
+                      for line in (prepared / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(values, entries[:-1])
 
     @unittest.skipUnless(find_spec("pyarrow"), "PyArrow is installed in the data worker")
     def test_parquet_ingest_preserves_nested_fields_and_reports_preview(self):

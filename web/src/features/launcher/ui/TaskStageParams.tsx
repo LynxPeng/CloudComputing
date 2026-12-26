@@ -6,11 +6,13 @@ import { TrainingFields } from './TrainingFields';
 export function TaskStageParams({
   stage,
   config,
+  sourceFields,
   isAdmin,
   onUpdate,
 }: {
   stage: Stage;
   config: Record<string, unknown>;
+  sourceFields?: unknown;
   isAdmin: boolean;
   onUpdate: (patch: Record<string, unknown>) => void;
 }) {
@@ -18,6 +20,7 @@ export function TaskStageParams({
     const valFrac = Number(config.validation_fraction ?? 0.1);
     const testFrac = Number(config.test_fraction ?? 0.1);
     const fields = isRecord(config.fields) ? (config.fields as Record<string, string>) : { text: 'text' };
+    const columns = Array.isArray(sourceFields) ? sourceFields.filter((key): key is string => typeof key === 'string') : [];
     return (
       <div className="stage-form-body">
         <div className="form-grid-3">
@@ -53,13 +56,21 @@ export function TaskStageParams({
           </label>
         </div>
         <div className="preset-bar">
+          {([['trim', '去除首尾空白'], ['deduplicate', '删除重复记录'], ['shuffle', '划分前打乱']] as const).map(([key,label]) =>
+            <label key={key}><input type="checkbox" checked={config[key] !== false}
+              onChange={e => onUpdate({ [key]: e.target.checked })} /> {label}</label>)}
+        </div>
+        <div className="preset-bar">
           <span className="muted text-xs">字段映射预设：</span>
+          {columns.length > 0 && <button type="button" className="btn-ghost btn-xs"
+            onClick={() => onUpdate({ fields:Object.fromEntries(columns.map(key => [key,key])) })}>保留全部字段</button>}
           <button type="button" className="btn-ghost btn-xs" onClick={() => onUpdate({ fields: { text: 'text' } })}>
             纯文本 (text)
           </button>
           <button
             type="button"
             className="btn-ghost btn-xs"
+            disabled={!!columns.length && (!columns.includes('prompt') || !columns.includes('completion'))}
             onClick={() => onUpdate({ fields: { prompt: 'prompt', completion: 'completion' } })}
           >
             SFT (prompt/completion)
@@ -67,21 +78,36 @@ export function TaskStageParams({
           <button
             type="button"
             className="btn-ghost btn-xs"
+            disabled={!!columns.length && (!columns.includes('prompt') || !columns.includes('target'))}
             onClick={() => onUpdate({ fields: { prompt: 'prompt', target: 'target' } })}
           >
             GRPO (prompt/target)
           </button>
-          <details className="provenance-details">
+          {!columns.length && <details className="provenance-details">
             <summary>当前映射</summary>
             <code>{JSON.stringify(fields)}</code>
-          </details>
+          </details>}
         </div>
+        {columns.length > 0 && <div className="form-grid-3">
+          {Object.entries(fields).map(([key, value]) =>
+            <label key={key} className="form-field"><span>输出 {key} 的来源</span>
+              <select required value={columns.includes(value) ? value : ''} onChange={event => {
+                const next = { ...fields, [key]:event.target.value };
+                if (!event.target.value) delete next[key];
+                onUpdate({fields:next});
+              }}>
+                {!columns.includes(value) && <option value="" disabled>请选择原始字段</option>}
+                {columns.map(field => <option key={field} value={field}>{field}</option>)}
+                {Object.keys(fields).length > 1 && <option value="">移除此字段</option>}
+              </select>
+            </label>)}
+        </div>}
       </div>
     );
   }
 
   if (stage === 'prepare-model') {
-    const gpt2 = isRecord(config.gpt2) ? config.gpt2 : {};
+    const gpt2 = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : {};
     const layers = Number(gpt2.n_layer ?? 6);
     const hidden = Number(gpt2.n_embd ?? 384);
     const heads = Number(gpt2.n_head ?? 6);
@@ -90,6 +116,28 @@ export function TaskStageParams({
     const params = estimateGptParameters(config);
     return (
       <div className="stage-form-body">
+        <div className="form-grid-4">
+          <label className="form-field">
+            <span>模型架构</span>
+            <select value={String(config.architecture ?? 'gpt2')}
+              onChange={e => onUpdate({ architecture: e.target.value, shape: gpt2, gpt2: undefined })}>
+              <option value="gpt2">nanoGPT 风格 · GPT-2</option>
+              <option value="bert">BERT · 因果解码</option>
+              <option value="llama">Llama</option>
+            </select>
+          </label>
+          <label className="form-field"><span>注意力头数</span>
+            <input type="number" min={1} max={16} value={heads}
+              onChange={e => onUpdate({ shape: { ...gpt2, n_head: Number(e.target.value) }, gpt2: undefined })} />
+          </label>
+          <label className="form-field"><span>上下文长度</span>
+            <input type="number" min={16} max={4096} value={context}
+              onChange={e => onUpdate({ shape: { ...gpt2, n_positions: Number(e.target.value) }, gpt2: undefined })} />
+          </label>
+          <label className="form-field"><span>训练文本字段</span>
+            <input required value={String(config.text_field ?? 'text')} onChange={e => onUpdate({text_field:e.target.value})} />
+          </label>
+        </div>
         <div className="form-grid-4">
           <label className="form-field">
             <span>词表大小</span>
@@ -118,7 +166,7 @@ export function TaskStageParams({
               min={1}
               max={24}
               value={layers}
-              onChange={(e) => onUpdate({ gpt2: { ...gpt2, n_layer: Number(e.target.value) || 1 } })}
+              onChange={(e) => onUpdate({ gpt2: undefined, shape: { ...gpt2, n_layer: Number(e.target.value) || 1 } })}
             />
           </label>
           <label className="form-field">
@@ -129,7 +177,7 @@ export function TaskStageParams({
               max={1024}
               step={32}
               value={hidden}
-              onChange={(e) => onUpdate({ gpt2: { ...gpt2, n_embd: Number(e.target.value) || 32 } })}
+              onChange={(e) => onUpdate({ gpt2: undefined, shape: { ...gpt2, n_embd: Number(e.target.value) || 32 } })}
             />
           </label>
         </div>
