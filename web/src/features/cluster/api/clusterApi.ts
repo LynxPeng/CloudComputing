@@ -33,7 +33,7 @@ type ClusterNode = ClusterIdentity & {
   metrics_at: string | null;
 };
 
-type ClusterPod = ClusterIdentity & {
+export type ClusterPod = ClusterIdentity & {
   node: string;
   phase: string;
   reason: string | null;

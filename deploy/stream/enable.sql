@@ -17,3 +17,4 @@ INSERT INTO stream_cursor(run_id,attempt)
     ON CONFLICT DO NOTHING;
 GRANT SELECT,UPDATE(published) ON stream_outbox TO tc_stream;
 GRANT INSERT,SELECT(id) ON stream_result TO tc_stream;
+GRANT SELECT ON stream_gate TO tc_stream;

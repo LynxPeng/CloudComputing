@@ -2527,6 +2527,135 @@
         "description": "汇总可见资产、版本、队列和任务数量，返回近期任务、资产及最近七天的活动。"
       }
     },
+    "/api/admin/components": {
+      "get": {
+        "summary": "查询组件状态和操作历史",
+        "operationId": "components_api_admin_components_get",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "会话无效"
+          },
+          "403": {
+            "description": "需要管理员权限或写请求头"
+          }
+        },
+        "description": "限管理员。items 包含 Redis、HDFS、Kafka、Flink、Kueue 和 PostgreSQL 的状态、采样时间、指标、实例、可用操作 actions 与当前目标 expected。active 为活动任务数，history 为最近 20 条操作。状态过期时请等待采集恢复。",
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
+    },
+    "/api/admin/components/actions": {
+      "post": {
+        "summary": "执行组件管理操作",
+        "operationId": "submit_operation_api_admin_components_actions_post",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "会话无效"
+          },
+          "403": {
+            "description": "需要管理员权限或写请求头"
+          },
+          "409": {
+            "description": "操作冲突"
+          }
+        },
+        "description": "限管理员。提交页面读取的 expected、组件显示名 confirmation、原因和唯一 request_id。仅允许 actions 中的操作。相同请求可复用编号查询状态，内容冲突、繁忙或目标变化返回 409。202 表示已受理，按 id 查看 history 中的 queued、running、succeeded、failed 或 unknown。结果未知时先核实组件状态。",
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
+    },
     "/api/admin/cluster": {
       "get": {
         "summary": "Cluster",
@@ -4122,6 +4251,68 @@
   },
   "components": {
     "schemas": {
+      "ComponentCommand": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "redis",
+              "hdfs",
+              "kafka",
+              "flink",
+              "kueue",
+              "postgres"
+            ],
+            "title": "Component"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "inspect",
+              "snapshot",
+              "failover",
+              "pause",
+              "resume",
+              "hold",
+              "checkpoint",
+              "analyze"
+            ],
+            "title": "Action"
+          },
+          "expected": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Expected"
+          },
+          "confirmation": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Confirmation"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "component",
+          "action",
+          "expected",
+          "confirmation",
+          "reason"
+        ],
+        "title": "ComponentCommand"
+      },
       "Account": {
         "properties": {
           "id": {

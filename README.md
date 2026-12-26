@@ -1,5 +1,7 @@
 # TrainCloud
 
+管理员可从「集群管理 → [组件管控](deploy/ops/README.md)」查看 Redis、HDFS、Kafka、Flink、Kueue 和 PostgreSQL 的实例与运行状态，执行巡检、快照、主备切换、队列控制等受限操作并查看操作记录。管理入口为 `/admin#components`。
+
 云端 API 使用 [Redis 与 Sentinel](deploy/redis/README.md) 共享训练曲线、SSE 回放、节点容量及监控快照，也加速登录限流、注销和验证码防重放检查。Redis 异常时自动回源。未启用 Redis 的部署沿用原有行为。
 
 云端任务详情支持 [Kafka、Flink 和 SSE 实时监测](deploy/stream/README.md)。训练时查看增量曲线、日志、30 秒统计、异常提示和模拟积分预估，结束后核对账单。订阅参数及断线续读见[训练监测接口](docs/training-metrics-api.md)。

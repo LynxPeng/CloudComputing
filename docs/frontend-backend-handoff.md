@@ -1,5 +1,11 @@
 # TrainCloud 前后端交接文档
 
+## 管理员组件管控
+
+`/admin#components` 调用 `GET /api/admin/components`。items 中的 actions 决定按钮，expected 是操作时必须回传的目标。数据缺失或过期时隐藏指标。history 展示最近 20 条记录，active 为活动任务数。详见[操作范围与安装](../deploy/ops/README.md)。
+
+`POST /api/admin/components/actions` 使用管理端会话和写请求头，传入 UUID request_id、component、action、expected、组件显示名 confirmation 和 2 至 160 字的 reason。202 表示已受理。按 id 查询操作记录，queued、running 为未完成，succeeded、failed 和 unknown 分别表示成功、失败和待核实。状态冲突返回 409，刷新后重新确认。客户端不自动重发。
+
 ## 实时监测 S1～S5
 
 任务详情通过带入口会话的 fetch 订阅 [SSE](training-metrics-api.md)，同一执行共用一条连接。重连沿用最后事件 ID。运行中每条曲线展示最近 600 点，日志保留末尾 65536 个字符。8 秒无数据恢复原查询，收到 end 后刷新历史曲线和日志。警告按类型显示最新触发步，积分区分预估与结算。切换任务或执行时终止旧连接。

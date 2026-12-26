@@ -38,7 +38,8 @@ public final class Bridge {
                 java.util.List<java.util.concurrent.Future<RecordMetadata>> sent = new java.util.ArrayList<>();
                 try (ResultSet rows = query.executeQuery(
                         "SELECT id,run_id||':'||attempt, (to_jsonb(o)-'published')::text "
-                        + "FROM stream_outbox o WHERE NOT published ORDER BY id LIMIT 64")) {
+                        + "FROM stream_outbox o WHERE NOT published AND NOT EXISTS "
+                        + "(SELECT FROM stream_gate WHERE paused_until > now()) ORDER BY id LIMIT 64")) {
                     while (rows.next()) {
                         sent.add(kafka.send(new ProducerRecord<>(TOPIC, rows.getString(2), rows.getString(3))));
                         ack.setLong(1, rows.getLong(1));

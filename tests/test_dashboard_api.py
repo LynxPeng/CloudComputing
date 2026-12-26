@@ -1,4 +1,5 @@
 import unittest
+from uuid import uuid4
 from unittest.mock import patch
 import test_auth_api
 from traincloud.api import app
@@ -45,3 +46,47 @@ class DashboardApiTests(unittest.TestCase):
             response = self.client.get('/api/admin/cluster')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['status'], 'partial')
+
+    @patch("traincloud.operations.cluster_snapshot", return_value={"pods": []})
+    def test_component_permissions_idempotency_and_audit(self, snapshot):
+        base = "/api/admin/components"
+        cmd = dict(request_id=str(uuid4()), component="postgres", action="analyze",
+                   expected="database", confirmation="PostgreSQL", reason="更新统计")
+        send = lambda **kw: self.client.post(base + "/actions", json={**cmd, **kw})
+        self.assertEqual(self.client.get(base).status_code, 403)
+        self.assertEqual(send().status_code, 403)
+        snapshot.assert_not_called()
+        self.login("admin")
+        self.assertEqual(send(action="failover").status_code, 422)
+        self.assertEqual(send(script="noop").status_code, 422)
+        self.assertEqual(send(confirmation="redis").status_code, 422)
+        self.assertEqual(send().json()["state"], "succeeded")
+        self.assertEqual(send().json()["state"], "succeeded")
+        self.assertEqual(send(reason="不同内容").status_code, 409)
+        body = self.client.get(base).json()
+        self.assertEqual(len(body["history"]), 1)
+        self.assertEqual(body["history"][0]["actor_name"], "admin")
+        self.assertEqual(body["items"][0]["actions"], [])
+
+    @patch("traincloud.operations.cluster_snapshot")
+    def test_component_controls_require_fresh_healthy_samples_and_idle_worker(self, snapshot):
+        snapshot.return_value = {"pods": [dict(name=f"cache-{n}", namespace="traincloud-redis",
+              ready=2, containers=2, phase="Running") for n in range(3)]}
+        base = "/api/admin/components"
+        self.login("admin")
+        def send(expected="cache-0", action="failover"):
+            return self.client.post(base + "/actions", json=dict(request_id=str(uuid4()),
+                component="redis", action=action, expected=expected, confirmation="Redis", reason="演练"))
+        with app.state.database.connect() as conn:
+            conn.execute("""INSERT INTO ops_reading(component,value)
+                VALUES ('redis','{"primary":"cache-0","healthy":true}')""")
+        self.assertEqual(send("cache-1").status_code, 409)
+        self.assertEqual(send().json()["state"], "queued")
+        self.assertEqual(send(action="inspect").status_code, 409)
+        with app.state.database.connect() as conn:
+            conn.execute("UPDATE ops_request SET created_at=now()-interval '60 seconds'")
+            conn.execute("UPDATE ops_reading SET sampled_at=now()-interval '60 seconds'")
+        data = self.client.get(base).json()
+        self.assertEqual(data["history"][0]["state"], "failed")
+        self.assertEqual(data["items"][0]["status"], "stale")
+        self.assertEqual(send().status_code, 409)

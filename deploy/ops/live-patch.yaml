@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: live, namespace: traincloud-stream}
+spec:
+  template:
+    spec:
+      serviceAccountName: tc-ops
+      automountServiceAccountToken: false
+      containers:
+        - name: ops
+          image: traincloud/control-plane:static-cpu-altcha-v1
+          imagePullPolicy: IfNotPresent
+          command: [python, -B, /ops/agent.py]
+          envFrom:
+            - secretRef: {name: ops-db}
+          resources:
+            requests: {cpu: "0", memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: agent, mountPath: /ops, readOnly: true}
+            - {name: api-access, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true}
+      volumes:
+        - name: agent
+          configMap: {name: tc-ops}
+        - name: api-access
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, expirationSeconds: 3600}
+              - configMap:
+                  name: kube-root-ca.crt
+                  items: [{key: ca.crt, path: ca.crt}]
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef: {fieldPath: metadata.namespace}

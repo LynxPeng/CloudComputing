@@ -27,3 +27,8 @@ CREATE TABLE IF NOT EXISTS stream_result (
     analysis JSONB NOT NULL,
     processed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
+
+CREATE TABLE IF NOT EXISTS stream_gate (
+    id BOOLEAN PRIMARY KEY CHECK (id),
+    paused_until TIMESTAMPTZ NOT NULL
+);

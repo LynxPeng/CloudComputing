@@ -233,6 +233,11 @@ def registration_and_upload(root, origin, password, run):
             admin.post("/api/auth/login", json={"email": "admin@example.org", "password": password}).raise_for_status()
             admin.put("/api/admin/tenants/" + bill["id"], json={"enabled": True, "policy": bill["policy"]}).raise_for_status()
             check_stream(admin, run)
+            assert len(admin.get("/api/admin/components").raise_for_status().json()["items"]) == 6
+            action = admin.post("/api/admin/components/actions", json={"request_id": str(uuid4()),
+                "component": "postgres", "action": "inspect", "confirmation": "PostgreSQL",
+                "expected": "database", "reason": "接口验收"}).raise_for_status().json()
+            assert action["state"] == "succeeded"
         examples = client.get("/api/examples").raise_for_status().json()
         dataset = next(item for item in examples if item["id"] == "tiny-shakespeare")
         selected = post("examples/tiny-shakespeare/use", 200, params={"revision": dataset["revision"]}).json()

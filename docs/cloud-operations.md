@@ -1,5 +1,11 @@
 # 云端服务器运维交接
 
+## 组件管控（2026-12-26）
+
+管理入口为 `/admin#components`。云端 traincloud-stream/live 在 worker-02 运行 relay、flink、ops 三个容器，后者使用离线控制面镜像、tc-ops ConfigMap、ops-db Secret 和单独挂载的服务账号令牌。重建 live 时按[组件管控部署](../deploy/ops/README.md)恢复补丁。受限发布程序不会更新此处的 RBAC、脚本或 jar。投递器已读取 stream_gate，旧 jar 回退副本位于 worker-02 的 /opt/traincloud/stream/before-ops.jar.bak。
+
+已复核三个容器就绪、五个外部组件的采样、两个 NameNode 角色和 Flink 手动检查点完成。live 重建期间短时出现连接未就绪，后续采样恢复。此轮未在生产执行切主或暂停准入、投递。
+
 ## Redis 共享缓存（2026-12-26）
 
 traincloud-redis 命名空间运行三组 Redis 7.4.12 与 Sentinel，数据卷 data-cache-0 至 data-cache-2。受限 API 凭据存于 traincloud 的 traincloud-cache，内部凭据存于 traincloud-redis 的 cache-credentials。云端 API 的 Deployment 单独叠加 [client.yaml](../deploy/redis/client.yaml)，用 redis-py-741 ConfigMap 挂载已验证的 redis-py 7.4.1 wheel。应用更新时保留补丁。部署、检查与回退见 [Redis 运维说明](../deploy/redis/README.md)。Redis 仅缓存可重建数据，不能替代 PostgreSQL 备份。

@@ -244,6 +244,10 @@ def build_collection(origin, password, data, contract, live):
     post("admin/users", {**credentials("created"), "username": "duplicate"}, 409)
     get("admin/users", "b.some(u => u.username === 'created') && b.every(u => !('password' in u))")
     get("admin/cluster", "b.status === 'partial' && b.sources.nodes === 'unavailable'")
+    get("admin/components", "b.items.length === 6")
+    post("admin/components/actions", {"component": "postgres", "action": "inspect",
+         "request_id": "fd524944-678c-44a4-bda1-54104269ef43", "expected": "database",
+         "confirmation": "PostgreSQL", "reason": "接口验收"}, 202, "b.state === 'succeeded'")
     post("rewards", reward, 201, "b.functions.includes('score') && b.sha256.length === 64")
     post("rewards", {"source": "x = 1"}, 422)
     post("auth/logout", None, 204)

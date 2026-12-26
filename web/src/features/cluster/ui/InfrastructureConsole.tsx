@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react';
 import { formatBytes, formatDateTime, formatNumber } from '@/shared/domain/types';
 import { useNavIndicator } from '@/shared/lib/motion';
 import { useClusterSnapshot, type ClusterIdentity } from '../api/clusterApi';
+import { ComponentConsole } from './ComponentConsole';
+import { useQueryClient } from '@tanstack/react-query';
 
 const sections = [
   { key: 'overview', label: '集群概览' },
+  { key: 'components', label: '组件管控' },
   { key: 'nodes', label: '节点与硬件' },
   { key: 'workloads', label: '工作负载' },
   { key: 'network', label: '网关与服务' },
@@ -78,7 +81,10 @@ function Meter({
 export function InfrastructureConsole() {
   const { data, isError, isFetching, refetch } = useClusterSnapshot();
   const error = isError ? '数据更新失败，请重试' : '';
-  const [section, setSection] = useState<(typeof sections)[number]['key']>('overview');
+  const client = useQueryClient();
+  const [section, setSection] = useState<(typeof sections)[number]['key']>(
+    window.location.hash === '#components' ? 'components' : 'overview',
+  );
   const nav = useNavIndicator(section);
   const [namespace, setNamespace] = useState('');
   const [search, setSearch] = useState('');
@@ -121,7 +127,10 @@ export function InfrastructureConsole() {
             {data ? `更新于 ${formatDateTime(data.updated_at)}` : error ? '' : '正在读取集群数据…'}
           </span>
         </div>
-        <button className="btn-secondary" disabled={isFetching} onClick={() => void refetch()}>
+        <button className="btn-secondary" disabled={isFetching} onClick={() => {
+          void refetch();
+          if (section === 'components') void client.invalidateQueries({queryKey:['admin', 'components']});
+        }}>
           刷新
         </button>
       </header>
@@ -139,6 +148,9 @@ export function InfrastructureConsole() {
             className={section === s.key ? 'active' : ''}
             onClick={() => {
               setSection(s.key);
+              if (s.key === 'components' || section === 'components') {
+                window.history.replaceState(null, '', window.location.pathname + (s.key === 'components' ? '#components' : ''));
+              }
               setSearch('');
               setNamespace('');
             }}
@@ -148,6 +160,7 @@ export function InfrastructureConsole() {
           </button>
         ))}
       </nav>
+      {section === 'components' && <ComponentConsole />}
       {data && visible && (
         <>
           {(section === 'overview' || section === 'nodes') && (
@@ -343,7 +356,7 @@ export function InfrastructureConsole() {
               </section>
             </div>
           )}
-          {!['overview', 'nodes'].includes(section) && (
+          {!['overview', 'nodes', 'components'].includes(section) && (
             <div className="inventory-tools">
               <input
                 aria-label="搜索资源"
