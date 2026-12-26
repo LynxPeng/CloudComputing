@@ -1,5 +1,7 @@
 # TrainCloud
 
+云端 API 使用 [Redis 与 Sentinel](deploy/redis/README.md) 共享训练曲线、SSE 回放、节点容量及监控快照，也加速登录限流、注销和验证码防重放检查。Redis 异常时自动回源。未启用 Redis 的部署沿用原有行为。
+
 云端任务详情支持 [Kafka、Flink 和 SSE 实时监测](deploy/stream/README.md)。训练时查看增量曲线、日志、30 秒统计、异常提示和模拟积分预估，结束后核对账单。订阅参数及断线续读见[训练监测接口](docs/training-metrics-api.md)。
 
 云端 HDFS 支持 NameNode 主备自动切换。训练客户端会探测当前 Active，切换时重试元数据请求。安装、原位迁移、故障演练和恢复边界见 [HDFS 高可用说明](deploy/cluster/ha/README.md)。

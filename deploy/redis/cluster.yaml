@@ -1,0 +1,154 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: redis-internal, namespace: traincloud-redis}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: tc-cache}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traincloud}}
+          podSelector: {matchLabels: {app: traincloud-api}}
+      ports:
+        - {port: 6379}
+        - {port: 26379}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis, namespace: traincloud-redis}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: tc-cache}
+  ports:
+    - {name: data, port: 6379}
+    - {name: sentinel, port: 26379}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: cache, namespace: traincloud-redis}
+spec:
+  minAvailable: 2
+  selector: {matchLabels: {app: tc-cache}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: cache, namespace: traincloud-redis}
+spec:
+  replicas: 3
+  serviceName: redis
+  podManagementPolicy: Parallel
+  selector: {matchLabels: {app: tc-cache}}
+  template:
+    metadata: {labels: {app: tc-cache}}
+    spec:
+      automountServiceAccountToken: false
+      tolerations:
+        - {key: traincloud.io/worker, value: cpu, effect: NoSchedule}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: {matchLabels: {app: tc-cache}}
+              topologyKey: kubernetes.io/hostname
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: prepare
+          image: &image redis:7.4.12-alpine
+          imagePullPolicy: IfNotPresent
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          envFrom: &credentials
+            - secretRef: {name: cache-credentials}
+          volumeMounts: &disk
+            - {name: data, mountPath: /data}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              cd /data
+              domain=redis.traincloud-redis.svc.cluster.local
+              host=$HOSTNAME.$domain
+              seed=cache-0.$domain
+              if [ ! -s redis.conf ]; then
+                cat > redis.tmp <<EOF
+              bind 0.0.0.0
+              dir /data
+              requirepass $INTERNAL
+              masterauth $INTERNAL
+              user cache on >$CLIENT ~tc:v1:* -@all +ping +get +set +client|setinfo
+              replica-announce-ip $host
+              min-replicas-to-write 1
+              min-replicas-max-lag 5
+              repl-diskless-sync-delay 1
+              maxmemory 64mb
+              maxmemory-policy allkeys-lru
+              appendonly yes
+              appendfsync everysec
+              save 300 100
+              EOF
+                if [ "$HOSTNAME" != cache-0 ]; then
+                  echo "replicaof $seed 6379" >> redis.tmp
+                fi
+                mv redis.tmp redis.conf
+              fi
+              if [ ! -s sentinel.conf ]; then
+                until getent hosts "$seed" >/dev/null; do sleep 1; done
+                cat > sentinel.tmp <<EOF
+              bind 0.0.0.0
+              port 26379
+              dir /data
+              requirepass $INTERNAL
+              user cache on >$CLIENT -@all +ping +sentinel|masters +sentinel|get-master-addr-by-name +client|setinfo
+              sentinel resolve-hostnames yes
+              sentinel announce-hostnames yes
+              sentinel announce-ip $host
+              sentinel monitor traincloud $seed 6379 2
+              sentinel auth-pass traincloud $INTERNAL
+              sentinel down-after-milliseconds traincloud 5000
+              sentinel failover-timeout traincloud 30000
+              sentinel parallel-syncs traincloud 1
+              EOF
+                mv sentinel.tmp sentinel.conf
+              fi
+      containers:
+        - name: redis
+          image: *image
+          imagePullPolicy: IfNotPresent
+          securityContext: *restricted
+          command: ["redis-server", "/data/redis.conf"]
+          envFrom: *credentials
+          resources:
+            requests: {cpu: "0", memory: 80Mi}
+            limits: {cpu: 500m, memory: 240Mi}
+          volumeMounts: *disk
+          readinessProbe:
+            exec: {command: [sh, -ec, 'REDISCLI_AUTH="$INTERNAL" redis-cli ping | grep -qx PONG']}
+            timeoutSeconds: 3
+            periodSeconds: 5
+        - name: sentinel
+          image: *image
+          imagePullPolicy: IfNotPresent
+          securityContext: *restricted
+          command: ["redis-server", "/data/sentinel.conf", "--sentinel"]
+          envFrom: *credentials
+          resources:
+            requests: {cpu: "0", memory: 24Mi}
+            limits: {cpu: 250m, memory: 64Mi}
+          volumeMounts: *disk
+          readinessProbe:
+            exec: {command: [sh, -ec, 'REDISCLI_AUTH="$INTERNAL" redis-cli -p 26379 ping | grep -qx PONG']}
+            timeoutSeconds: 3
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}

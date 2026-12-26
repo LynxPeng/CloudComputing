@@ -44,6 +44,8 @@
 
 ## 部署与技术路线
 
+- 云端 API 使用[可选 Redis 共享缓存](deploy/redis/README.md)，由三节点 Sentinel 管理主从切换。热点曲线、SSE 回放、集群视图按权限和版本隔离。Redis 失效必须能回源，缓存不得单独授予访问权、消耗验证码、分配配额或结算费用。凭据只注入 API。基础设施和客户端依赖独立于应用发布。
+
 - 云端流式计算 S1～S5 按 [部署说明](deploy/stream/README.md) 维护。PostgreSQL 事务发件箱经 Kafka 发送到 Flink，处理结果按事件 ID 幂等落库。任务 SSE 按用户权限和 attempt 隔离，保留历史曲线与日志接口。告警只提示，实时费用为预估，最终账单由原结算逻辑生成。流处理基础设施独立于应用发布。
 
 - 云端 HDFS 使用逻辑命名空间 traincloud、双 NameNode、三 JournalNode、三 ZooKeeper 和双 ZKFC 自动选主。客户端需检查 Active 并处理切换窗口，保留 DataNode 跳转白名单。已有卷迁移和复测按 [HA 运维说明](deploy/cluster/ha/README.md) 执行，禁止重启时格式化或重置仲裁状态。

@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traincloud-api
+  namespace: traincloud
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: PYTHONPATH
+              value: /opt/cache-client/redis.whl
+            - name: REDIS_SENTINELS
+              value: cache-0.redis.traincloud-redis.svc.cluster.local:26379,cache-1.redis.traincloud-redis.svc.cluster.local:26379,cache-2.redis.traincloud-redis.svc.cluster.local:26379
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: traincloud-cache, key: REDIS_PASSWORD}
+          volumeMounts:
+            - {name: redis-client, mountPath: /opt/cache-client, readOnly: true}
+      volumes:
+        - name: redis-client
+          configMap: {name: redis-py-741}

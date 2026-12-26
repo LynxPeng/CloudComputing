@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from traincloud.database import Database
+from traincloud.hot_cache import cache
 from traincloud.dashboard_api import router as dashboard_router
 from traincloud.billing_api import router as billing_router
 from traincloud.stream_api import router as stream_router
@@ -220,10 +221,22 @@ def metric_curves(task_id: UUID, request: Request, account: SignedIn,
     root = Path(os.getenv('ARTIFACT_ROOT', '/artifacts'))
     path = run_directory(root, task_id, selected_attempt) / 'metrics.jsonl'
     selected_keys = {key.strip() for key in keys.split(',') if key.strip()} if keys is not None else None
+    # Authorize first. A newly appended record changes the key even within the TTL.
+    key = None
+    if cache.addresses and path.is_file():
+        stat = path.stat()
+        key = cache.key("curves", account.owner_scope, task_id, selected_attempt, stat.st_mtime_ns,
+                        stat.st_size, keys, max_points, start_step, end_step)
+        hit = cache.get(key)
+        if isinstance(hit, dict) and hit.get("attempt") == selected_attempt and "series" in hit:
+            return hit
     records = (row for _, row in iter_records(path) if row is not None)
     series, invalid_metrics = curve_bundle(records, selected_keys, max_points, start_step, end_step)
-    return {'attempt': selected_attempt, 'x_axis': 'step', 'sampling': 'minmax',
-            'series': series, 'invalid_metrics': invalid_metrics}
+    response = {'attempt': selected_attempt, 'x_axis': 'step', 'sampling': 'minmax',
+                'series': series, 'invalid_metrics': invalid_metrics}
+    if key:
+        cache.put(key, response, 60)
+    return response
 
 
 @app.get("/api/tasks/{task_id}/observations")

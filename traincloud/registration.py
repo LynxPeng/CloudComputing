@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from altcha import v2 as altcha
 
 from traincloud.database import Database
+from traincloud.hot_cache import cache
 
 CHALLENGE_SECONDS = 120
 
@@ -73,7 +74,10 @@ def verify_captcha(token: str, db: Database) -> bool:
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
         return False
 
-    # Consume the signed nonce exactly once, even across API replicas and failed registrations.
+    replay = cache.key("captcha", params.nonce)
+    if cache.get(replay) is True:
+        return False
+    # The unique constraint also covers cache expiry, eviction and failover.
     with db.connect() as connection:
         connection.execute("DELETE FROM auth_used_captcha WHERE expires_at <= clock_timestamp()")
         used = connection.execute(
@@ -82,6 +86,7 @@ def verify_captcha(token: str, db: Database) -> bool:
                ON CONFLICT DO NOTHING RETURNING nonce""",
             (params.nonce, params.expires_at, params.expires_at),
         ).fetchone()
+    cache.put(replay, True, params.expires_at - time.time())
     return used is not None
 
 

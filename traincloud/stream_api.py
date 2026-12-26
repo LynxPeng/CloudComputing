@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from traincloud.auth_api import SignedIn, current_account
 from traincloud.metric_series import curve_bundle
+from traincloud.hot_cache import cache
 
 router = APIRouter()
 LIMIT = 64
@@ -18,6 +19,10 @@ MAX_ID = 2**63 - 1
 
 
 def read_batch(db, task_id, attempt, after, owner):
+    key = cache.key("events", owner, task_id, attempt, after)
+    cached = cache.get(key)
+    if isinstance(cached, list) and cached:
+        return cached, False
     with db.connect() as conn:
         # The cursor and its last events commit together. A concurrent commit between
         # the two SELECTs must not close a connection before its final batch.
@@ -39,7 +44,10 @@ def read_batch(db, task_id, attempt, after, owner):
             cursor = conn.execute("SELECT done FROM stream_cursor WHERE run_id=%s AND attempt=%s",
                                   (task_id, attempt)).fetchone()
             ended = cursor is None or cursor["done"]
-        return ready, ended
+    # Never cache an empty read or an unprocessed gap. A committed prefix is immutable.
+    if ready:
+        cache.put(key, ready, 8)
+    return ready, ended
 
 
 async def events(request, task_id, attempt, account, after, once):

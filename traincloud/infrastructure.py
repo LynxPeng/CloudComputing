@@ -7,6 +7,7 @@ import json
 import os
 
 from kubernetes import client, config
+from traincloud.hot_cache import cache
 from kubernetes.config.config_exception import ConfigException
 from kubernetes.client.exceptions import ApiException
 from kubernetes.utils.quantity import parse_quantity
@@ -35,15 +36,25 @@ def worker_nodes():
     """Read only node inventory for admission. A missing inventory is not zero capacity."""
     global _worker_nodes, _worker_expiry
     with _worker_lock:
+        key = cache.key("capacity")
+        shared = cache.get(key)
+        if isinstance(shared, list):
+            return shared
         if time.monotonic() >= _worker_expiry:
             try:
                 config.load_incluster_config()
                 with client.ApiClient() as api:
                     result = collect(api, PATHS["nodes"])
-                _worker_nodes = result["items"] if result["status"] == "ok" else None
+                _worker_nodes = [
+                    {"metadata": {"labels": node.get("metadata", {}).get("labels", {})},
+                     "status": {"allocatable": node.get("status", {}).get("allocatable", {})}}
+                    for node in result["items"]
+                ] if result["status"] == "ok" else None
             except ConfigException:
                 _worker_nodes = None
             _worker_expiry = time.monotonic() + 10
+            if _worker_nodes is not None:
+                cache.put(key, _worker_nodes, 10)
         return _worker_nodes
 
 
@@ -179,6 +190,10 @@ def normalize(resources):
 def cluster_snapshot():
     global _cache, _cache_time
     with _lock:
+        key = cache.key("cluster", os.getenv("HARDWARE_CONFIGMAP"))
+        shared = cache.get(key)
+        if isinstance(shared, dict) and "nodes" in shared:
+            return shared
         if _cache is not None and time.monotonic()-_cache_time < 10:
             return _cache
         try:
@@ -199,4 +214,5 @@ def cluster_snapshot():
         except ConfigException:
             _cache = normalize({key: {'status':'unavailable','items':[]} for key in PATHS})
         _cache_time = time.monotonic()
+        cache.put(key, _cache, 10)
         return _cache

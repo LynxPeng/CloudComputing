@@ -1,5 +1,11 @@
 # 云端服务器运维交接
 
+## Redis 共享缓存（2026-12-26）
+
+traincloud-redis 命名空间运行三组 Redis 7.4.12 与 Sentinel，数据卷 data-cache-0 至 data-cache-2。受限 API 凭据存于 traincloud 的 traincloud-cache，内部凭据存于 traincloud-redis 的 cache-credentials。云端 API 的 Deployment 单独叠加 [client.yaml](../deploy/redis/client.yaml)，用 redis-py-741 ConfigMap 挂载已验证的 redis-py 7.4.1 wheel。应用更新时保留补丁。部署、检查与回退见 [Redis 运维说明](../deploy/redis/README.md)。Redis 仅缓存可重建数据，不能替代 PostgreSQL 备份。
+
+接入应用前暂停新建主实例的命令处理 16 秒，Sentinel 在约 8 秒后将 cache-1 提升为主，cache-0 恢复并成为副本。三个实例均读到已复制的测试值。RDB 后台保存与 AOF 写入状态正常。故障时以 Sentinel 实时拓扑为准，不能固定连接 cache-0。
+
 ## 训练流处理（2026-12-26）
 
 应用 8a753c2 与独立组件完成[真实双机验证](implementation-progress.md)。维护时检查 relay 的双整数锁、Java 8 时间解析、SSE 回放和模拟账单。Flink 进程内检查点恢复与 Pod 重建后的 Kafka 重放分开验收，本轮重建验证了后者。

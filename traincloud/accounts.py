@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import secrets
+import time
 from dataclasses import dataclass
 from threading import BoundedSemaphore
 from typing import Literal
@@ -16,6 +17,7 @@ from argon2 import PasswordHasher, exceptions
 from traincloud import registration
 from traincloud.registration import normalize_email
 from traincloud.database import Database
+from traincloud.hot_cache import cache
 
 
 SESSION_SECONDS = 8 * 60 * 60
@@ -268,6 +270,10 @@ class AccountStore:
     def _verify(self, email: str, password: str):
         if not 1 <= len(password) <= 128:
             return None
+        blocked = cache.key("login-limit", email)
+        if cache.get(blocked) is True:
+            raise LoginThrottled
+        started = time.monotonic()
         with self.db.connect() as connection:
             connection.execute("DELETE FROM auth_login_window WHERE expires_at <= now()")
             window = connection.execute(
@@ -275,13 +281,16 @@ class AccountStore:
                    VALUES (%s, 1, now() + %s * interval '1 second')
                    ON CONFLICT (username) DO UPDATE SET attempts = auth_login_window.attempts + 1
                    WHERE auth_login_window.attempts < %s
-                   RETURNING attempts""", (email, LOGIN_WINDOW_SECONDS, LOGIN_WINDOW_LIMIT),
+                   RETURNING attempts, extract(epoch FROM expires_at-now()) AS remaining""",
+                (email, LOGIN_WINDOW_SECONDS, LOGIN_WINDOW_LIMIT),
             ).fetchone()
             if window is None:
                 raise LoginThrottled
             row = connection.execute(
                 "SELECT id, username, email, role, password_hash FROM app_account WHERE enabled AND lower(email) = %s", (email,),
             ).fetchone()
+        if window["attempts"] == LOGIN_WINDOW_LIMIT:
+            cache.put(blocked, True, float(window["remaining"]) - (time.monotonic() - started))
         if not VERIFY_SLOTS.acquire(blocking=False):
             raise LoginThrottled
         try:
@@ -330,6 +339,10 @@ class AccountStore:
     def session_account(self, token: str) -> Account | None:
         if not TOKEN.fullmatch(token):
             return None
+        # A cache hit can only reject. Never authorize a stale or disabled account.
+        revoked = cache.key("revoked", token_digest(token))
+        if cache.get(revoked) is True:
+            return None
         with self.db.connect() as connection:
             row = connection.execute(
                 """SELECT a.id, a.username, a.email, a.role FROM auth_session AS s
@@ -341,7 +354,10 @@ class AccountStore:
     def logout(self, token: str) -> None:
         if TOKEN.fullmatch(token):
             with self.db.connect() as connection:
-                connection.execute("DELETE FROM auth_session WHERE token_hash = %s", (token_digest(token),))
+                deleted = connection.execute("DELETE FROM auth_session WHERE token_hash = %s",
+                                             (token_digest(token),)).rowcount
+            if deleted:
+                cache.put(cache.key("revoked", token_digest(token)), True, SESSION_SECONDS)
 
 
 def main():
