@@ -4,7 +4,9 @@
 
 管理入口为 `/admin#components`。云端 traincloud-stream/live 在 worker-02 运行 relay、flink、ops 三个容器，后者使用离线控制面镜像、tc-ops ConfigMap、ops-db Secret 和单独挂载的服务账号令牌。重建 live 时按[组件管控部署](../deploy/ops/README.md)恢复补丁。受限发布程序不会更新此处的 RBAC、脚本或 jar。投递器已读取 stream_gate，旧 jar 回退副本位于 worker-02 的 /opt/traincloud/stream/before-ops.jar.bak。
 
-已复核三个容器就绪、五个外部组件的采样、两个 NameNode 角色和 Flink 手动检查点完成。live 重建期间短时出现连接未就绪，后续采样恢复。此轮未在生产执行切主或暂停准入、投递。
+应用 51de8c1 上线后通过 HTTPS 核对六个组件共 17 个 Pod 就绪。管理员在网页实际保存 Redis RDB 快照并创建 Flink 检查点 #22。通过管理 API 巡检 HDFS、Kafka、Kueue、PostgreSQL，六条操作均成功且有记录，未登录请求返回 401。live 重建期间短时出现连接未就绪，后续采样恢复。
+
+切主仅核验确认框和隔离模拟，Kueue 的 Hold 与 None 补丁经过服务端 dry-run，未在生产切主或暂停准入、投递。执行器的权限自检允许指定实例的 exec，拒绝对 PostgreSQL Pod 的 exec。
 
 ## Redis 共享缓存（2026-12-26）
 
