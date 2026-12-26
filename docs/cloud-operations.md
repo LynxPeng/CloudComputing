@@ -2,6 +2,8 @@
 
 ## 广场原始数据与 HDFS（2026-12-26）
 
+已按[集群说明](../deploy/cluster/README.md#3-hdfs)创建 /traincloud/gallery，属主 traincloud，权限 700。云端已实际写入三份公共 JSONL，共 1,255,244 字节。HDFS fsck 报告三个块均有两份在线副本，无缺失或损坏。相同内容的中文语料供两个独立任务使用，四份处理结果均登记为用户数据集。验收账号的租户已停用。
+
 复用现有 WebHDFS HA、双副本和网络策略，无需新增常驻服务。API 与控制器应共同设置 WEBHDFS_ENABLED=true。命中 gallery/ 的原始输入时控制器向数据准备 Job 添加访问标签与 GALLERY_HDFS 环境变量。可用 `kubectl -n traincloud-hdfs exec jn-0 -- hdfs dfs -ls /traincloud/gallery` 核对公共源文件的摘要及副本数。任务结果 source_storage 表示真实读取位置，源文件摘要应与所选版本一致。排错时先检查 NameNode 角色、Job 标签和数据节点网络。未通过校验时任务失败。
 
 ## 组件管控（2026-12-26）

@@ -30,6 +30,7 @@ ClusterQueue 限定 traincloud 命名空间，BestEffortFIFO 允许暂时容纳�
 ```sh
 kubectl -n traincloud-hdfs exec jn-0 -- hdfs haadmin -getAllServiceState
 kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/datasets && hdfs dfs -chown traincloud /traincloud/datasets && hdfs dfs -chmod 700 /traincloud/datasets'
+kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/gallery && hdfs dfs -chown traincloud /traincloud/gallery && hdfs dfs -chmod 700 /traincloud/gallery'
 kubectl -n traincloud patch cm traincloud-execution --type merge --patch-file deploy/cluster/execution.patch.json
 kubectl -n traincloud rollout restart deploy/traincloud-controller deploy/traincloud-api
 ```
@@ -39,6 +40,8 @@ kubectl -n traincloud rollout restart deploy/traincloud-controller deploy/trainc
 数据按资产版本 UUID、分集与 SHA-256 发布。rank 0 从只读的共享输入计算摘要，缺失时用临时文件上传后原子改名。各 rank 下载两份分集到本机临时目录并验证摘要，读取失败即报错。NFS 保留原始资产、检查点和模型。HDFS 缓存跨任务保留，目前需要运维定期核对无引用版本和中断上传的临时文件。
 
 ## 复测
+
+从数据广场选用原始数据并执行数据准备任务。核对结果中的 source_storage 为 hdfs，source_sha256 与所选源版本一致。执行 `kubectl -n traincloud-hdfs exec jn-0 -- hdfs fsck /traincloud/gallery -files -blocks -locations` 查看双副本位置。重复处理同一原始版本不会新增 HDFS 公共文件。
 
 使用有权登记官方示例的测试账号，在项目环境运行 `python tests/verify_distributed.py https://<平台地址>`。脚本会创建真实训练和恢复任务，占用配额并产生模拟账单。通过以下命令核对队列、节点与副本。
 
