@@ -280,7 +280,7 @@ class AccountStore:
             if window is None:
                 raise LoginThrottled
             row = connection.execute(
-                "SELECT id, username, email, role, password_hash FROM app_account WHERE lower(email) = %s", (email,),
+                "SELECT id, username, email, role, password_hash FROM app_account WHERE enabled AND lower(email) = %s", (email,),
             ).fetchone()
         if not VERIFY_SLOTS.acquire(blocking=False):
             raise LoginThrottled
@@ -310,7 +310,7 @@ class AccountStore:
         token = secrets.token_urlsafe(32)
         with self.db.connect() as connection:
             if not connection.execute(
-                "SELECT 1 FROM app_account WHERE id = %s AND email = %s AND password_hash = %s FOR UPDATE",
+                "SELECT 1 FROM app_account WHERE enabled AND id = %s AND email = %s AND password_hash = %s FOR UPDATE",
                 (account.id, email, password_hash),
             ).fetchone():
                 return None
@@ -334,7 +334,7 @@ class AccountStore:
             row = connection.execute(
                 """SELECT a.id, a.username, a.email, a.role FROM auth_session AS s
                    JOIN app_account AS a ON a.id = s.account_id
-                   WHERE s.token_hash = %s AND s.expires_at > now()""", (token_digest(token),),
+                   WHERE a.enabled AND s.token_hash = %s AND s.expires_at > now()""", (token_digest(token),),
             ).fetchone()
         return Account(**row) if row else None
 

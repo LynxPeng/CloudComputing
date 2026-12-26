@@ -14,6 +14,7 @@ const InfrastructureConsole = lazy(() =>
   import('@/features/cluster').then((m) => ({ default: m.InfrastructureConsole })),
 );
 const AdminConsole = lazy(() => import('@/features/admin').then((m) => ({ default: m.AdminConsole })));
+const Billing = lazy(() => import('@/features/billing'));
 const AssetsView = lazy(() => import('@/features/assets').then((m) => ({ default: m.AssetsView })));
 const TaskLauncher = lazy(() => import('@/features/launcher').then((m) => ({ default: m.TaskLauncher })));
 const TasksWorkbench = lazy(() => import('@/features/tasks').then((m) => ({ default: m.TasksWorkbench })));
@@ -338,6 +339,8 @@ export function App() {
           <main className="admin-shell">
             <AdminConsole currentUser={account} onOpenWorkbench={() => navigate('home')} />
           </main>
+        ) : tab === 'billing' ? (
+          <Billing account={account} onTask={(id) => openTask(id)} />
         ) : tab === 'home' ? (
           <WorkspaceHome
             onLaunch={() => openLauncher({ mode: 'task' })}
@@ -354,6 +357,7 @@ export function App() {
           <TasksWorkbench
             key={`${focusTask?.experimentId ?? ''}:${focusTask?.taskId ?? ''}:${focusTask?.queue ? 'q' : ''}`}
             isAdmin={isAdmin}
+            currentUserId={account.id}
             showQueue={focusTask?.queue}
             initialTaskId={focusTask?.taskId}
             initialExperimentId={focusTask?.experimentId}

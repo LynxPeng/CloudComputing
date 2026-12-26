@@ -1,13 +1,28 @@
 import unittest
 from uuid import UUID
 
-from traincloud.jobs import JobSettings, TaskResources, training_job
+from traincloud.jobs import JobSettings, TaskResources, scope_artifacts, training_job
 
 
 RUN = UUID("51a081cd-3417-4687-8c0f-f5d69385940f")
 
 
 class TrainingJobTests(unittest.TestCase):
+    def test_only_current_attempt_is_writable_and_inputs_are_deduplicated(self):
+        job = training_job(RUN, 2, "pretrain", JobSettings("demo", "worker", "shared", "gpu"))
+        run = dict(owner_id=RUN, stage="pretrain", id=RUN, attempt=2)
+        inputs = {"model": {"format": "model_config", "path": "prepared/initialization"},
+                  "resume": {"format": "checkpoint", "path": "old/checkpoint-1"}}
+        scope_artifacts(job, run, inputs, "old/checkpoint-1")
+        mounts = job["spec"]["template"]["spec"]["containers"][0]["volumeMounts"]
+        self.assertEqual([m["subPath"] for m in mounts if not m.get("readOnly")], [f"runs/{RUN}/attempts/2"])
+        self.assertEqual(sorted(m["subPath"] for m in mounts if m.get("readOnly")),
+                         ["old/checkpoint-1", "prepared/causal-samples", "prepared/initialization",
+                          "prepared/preflight.json"])
+        for invalid in ("../private", "/artifacts", ".", "a\\b"):
+            with self.assertRaises(ValueError):
+                scope_artifacts(job, run, {}, invalid)
+
     def test_custom_resources_change_requests_and_limits_without_changing_gpu_placement(self):
         settings = JobSettings("demo", "worker", "pipeline", "nvidia.com/gpu.shared", runtime_class="nvidia")
         for stage in ("prepare-data", "import-model", "sft"):

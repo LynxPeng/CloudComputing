@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from traincloud import catalog, infrastructure, model_lineage
+from traincloud import catalog, infrastructure, model_lineage, tenancy
 from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
 from traincloud.model_import import MODEL_FILE
@@ -368,6 +368,15 @@ def submit_task(payload, db, account, experiment_id=None):
 
 def _insert_validated_task(connection, db, payload, account, experiment_id=None, *, prior_tasks=None):
     resources = resolve_resources(payload)
+    tenant = connection.execute(
+        "SELECT tenant_policy FROM app_account WHERE id=%s AND enabled FOR SHARE", (account.id,),
+    ).fetchone()
+    if not tenant:
+        raise HTTPException(401, "Sign in required")
+    reason = tenancy.overflow(tenancy.TenantPolicy.model_validate(tenant["tenant_policy"]),
+                              tenancy.allocations(TaskResources.model_validate(resources)))
+    if reason:
+        raise HTTPException(422, f"单任务申请超过租户配额（{reason}），请调整资源或联系管理员")
     if payload.output_asset_id:
         asset = get_asset(connection, payload.output_asset_id, account.id)
         if asset["kind"] != catalog.OUTPUTS[payload.stage][0]:

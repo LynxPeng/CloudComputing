@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from traincloud import catalog
+from traincloud import catalog, tenancy
 
 
 class Database:
@@ -134,6 +134,7 @@ class Database:
                 raise ValueError("Only failed or canceled tasks can be restarted")
             if run["attempt"] >= 999999:
                 raise ValueError("This task has reached the supported attempt count")
+            tenancy.settle(connection, run_id, run["status"])
             if queue and connection.execute(
                 """SELECT 1 FROM run WHERE pipeline_id = %s AND position > %s
                    AND (job_uid IS NOT NULL OR attempt > 1) LIMIT 1""",

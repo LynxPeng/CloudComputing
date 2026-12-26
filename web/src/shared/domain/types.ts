@@ -126,6 +126,7 @@ export type TaskListItem = {
 };
 
 export type TaskDetail = Run & {
+  owner_id?: string | null;
   experiment_id: string | null;
   position?: number;
   output_asset_id?: string | null;
@@ -245,7 +246,7 @@ export const STATUS_META: Record<
   JobState,
   { label: string; tone: 'neutral' | 'active' | 'success' | 'warn' | 'waiting' | 'danger' }
 > = {
-  waiting: { label: '等待依赖', tone: 'waiting' },
+  waiting: { label: '排队中', tone: 'waiting' },
   submitted: { label: '已提交', tone: 'active' },
   pending: { label: '等待资源', tone: 'waiting' },
   running: { label: '运行中', tone: 'active' },

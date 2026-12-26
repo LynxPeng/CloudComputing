@@ -3343,7 +3343,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "为失败或已取消的任务创建新一次执行。队列已推进或任务状态不允许重试时返回 409。"
+        "description": "仅任务所有者可以为失败或已取消的任务创建新一次执行。每次执行单独结算。队列已推进或任务状态不允许重试时返回 409。"
       }
     },
     "/api/tasks/{task_id}/metrics": {
@@ -3779,6 +3779,217 @@
           "训练任务"
         ],
         "description": "下载成功任务生成的模型压缩包。任务尚未成功、未生成导出文件或文件已失效时返回 404。"
+      }
+    },
+    "/api/billing": {
+      "get": {
+        "summary": "查询个人租户配额与训练账单",
+        "operationId": "billing_api_billing_get",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
+            },
+            "description": "个人租户的账号 UUID，普通用户只能查询自己，管理员可指定账号。"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "跳过的明细条数。"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "每页条数，最多 100。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantBill"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录、会话失效或入口不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少写请求头或权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "租户不存在"
+          }
+        },
+        "tags": [
+          "租户与训练计费"
+        ],
+        "description": "查询个人租户的实时配额占用、累计已结算用量、模拟积分及分页执行明细。无可靠起止时间的记录不扣费。"
+      }
+    },
+    "/api/admin/tenants/{tenant_id}": {
+      "put": {
+        "summary": "设置租户登录权限、并发配额和模拟费率",
+        "operationId": "update_tenant_api_admin_tenants__tenant_id__put",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            },
+            "description": "个人租户的账号 UUID，普通用户只能查询自己，管理员可指定账号。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录、会话失效或入口不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少写请求头或权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "租户不存在"
+          }
+        },
+        "tags": [
+          "租户与训练计费"
+        ],
+        "description": "仅管理员可整体替换个人租户设置，省略的策略字段恢复默认。停用立即撤销所有会话，已准入任务保留原价。"
       }
     }
   },
@@ -4726,6 +4937,330 @@
           "id"
         ],
         "title": "ExampleVersion"
+      },
+      "Rates": {
+        "properties": {
+          "cpu": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Cpu",
+            "default": 100
+          },
+          "memory": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Memory",
+            "default": 10
+          },
+          "disk": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Disk",
+            "default": 1
+          },
+          "gpu": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Gpu",
+            "default": 1000
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Rates",
+        "description": "Simulation credits per core, GiB or GPU allocation per hour."
+      },
+      "TenantPolicy": {
+        "properties": {
+          "max_tasks": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Max Tasks",
+            "default": 4
+          },
+          "cpu_cores": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Cpu Cores",
+            "default": 8
+          },
+          "memory_mib": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Memory Mib",
+            "default": 16384
+          },
+          "disk_mib": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Disk Mib",
+            "default": 32768
+          },
+          "gpu_slots": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Gpu Slots",
+            "default": 4
+          },
+          "rates": {
+            "$ref": "#/components/schemas/Rates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TenantPolicy"
+      },
+      "UsageItem": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "reserved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reserved At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "rates": {
+            "$ref": "#/components/schemas/Rates"
+          },
+          "cpu_cores": {
+            "type": "integer",
+            "title": "Cpu Cores"
+          },
+          "memory_mib": {
+            "type": "integer",
+            "title": "Memory Mib"
+          },
+          "disk_mib": {
+            "type": "integer",
+            "title": "Disk Mib"
+          },
+          "gpu_slots": {
+            "type": "integer",
+            "title": "Gpu Slots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "attempt",
+          "stage",
+          "status",
+          "reserved_at",
+          "started_at",
+          "ended_at",
+          "settled_at",
+          "seconds",
+          "credits",
+          "rates",
+          "cpu_cores",
+          "memory_mib",
+          "disk_mib",
+          "gpu_slots"
+        ],
+        "title": "UsageItem"
+      },
+      "Allocation": {
+        "properties": {
+          "max_tasks": {
+            "type": "integer",
+            "title": "Max Tasks"
+          },
+          "cpu_cores": {
+            "type": "integer",
+            "title": "Cpu Cores"
+          },
+          "memory_mib": {
+            "type": "integer",
+            "title": "Memory Mib"
+          },
+          "disk_mib": {
+            "type": "integer",
+            "title": "Disk Mib"
+          },
+          "gpu_slots": {
+            "type": "integer",
+            "title": "Gpu Slots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_tasks",
+          "cpu_cores",
+          "memory_mib",
+          "disk_mib",
+          "gpu_slots"
+        ],
+        "title": "Allocation"
+      },
+      "TenantBill": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/TenantPolicy"
+          },
+          "occupied": {
+            "$ref": "#/components/schemas/Allocation"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "credits": {
+            "type": "string",
+            "title": "Credits"
+          },
+          "cpu_hours": {
+            "type": "string",
+            "title": "Cpu Hours"
+          },
+          "memory_gib_hours": {
+            "type": "string",
+            "title": "Memory Gib Hours"
+          },
+          "disk_gib_hours": {
+            "type": "string",
+            "title": "Disk Gib Hours"
+          },
+          "gpu_slot_hours": {
+            "type": "string",
+            "title": "Gpu Slot Hours"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "enabled",
+          "policy",
+          "occupied",
+          "total",
+          "credits",
+          "cpu_hours",
+          "memory_gib_hours",
+          "disk_gib_hours",
+          "gpu_slot_hours",
+          "items"
+        ],
+        "title": "TenantBill"
+      },
+      "TenantUpdate": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/TenantPolicy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "policy"
+        ],
+        "title": "TenantUpdate"
       }
     },
     "securitySchemes": {
@@ -4797,6 +5332,10 @@
     {
       "name": "运行记录（兼容接口）",
       "description": "保留 /api/runs 下的任务控制、指标、日志和模型导出接口。"
+    },
+    {
+      "name": "租户与训练计费",
+      "description": "查看租户资源配额与执行明细，管理员维护账号访问状态和模拟费率。"
     },
     {
       "name": "账号与集群管理",

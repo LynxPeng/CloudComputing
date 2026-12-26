@@ -49,6 +49,7 @@ const TONE_TO_TAG: Record<string, string> = {
 
 export function TasksWorkbench({
   isAdmin,
+  currentUserId,
   showQueue,
   initialTaskId,
   initialExperimentId,
@@ -56,6 +57,7 @@ export function TasksWorkbench({
   onOpenAsset,
 }: {
   isAdmin: boolean;
+  currentUserId?: string;
   showQueue?: boolean;
   initialTaskId?: string;
   initialExperimentId?: string;
@@ -296,7 +298,7 @@ export function TasksWorkbench({
                       取消任务
                     </Button>
                   )}
-                  {['failed', 'canceled'].includes(taskDetail.status) && (
+                  {(!isAdmin || taskDetail.owner_id === currentUserId) && ['failed', 'canceled'].includes(taskDetail.status) && (
                     <>
                       {trainingStage && (
                         <Button

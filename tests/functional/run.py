@@ -207,6 +207,10 @@ def registration_and_upload(root, origin, password):
         post("auth/email", 204, json={**changed, "current_password": password[:9]})
         post("auth/confirm-email", 204, json={"token": token("changed")})
         post("auth/login", 200, json={**changed, "password": password[:9]})
+        bill = client.get("/api/billing").raise_for_status().json()
+        with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1"}, trust_env=False) as admin:
+            admin.post("/api/auth/login", json={"email": "admin@example.org", "password": password}).raise_for_status()
+            admin.put("/api/admin/tenants/" + bill["id"], json={"enabled": True, "policy": bill["policy"]}).raise_for_status()
         examples = client.get("/api/examples").raise_for_status().json()
         dataset = next(item for item in examples if item["id"] == "tiny-shakespeare")
         selected = post("examples/tiny-shakespeare/use", 200, params={"revision": dataset["revision"]}).json()

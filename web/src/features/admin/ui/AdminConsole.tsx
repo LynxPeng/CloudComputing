@@ -7,7 +7,7 @@ import { formatDateTime, shortId, type Account, type AdminUserRow } from '@/shar
 import { USERNAME_PATTERN } from '@/shared/domain/validation';
 import { useCopyText } from '@/shared/hooks/useCopyText';
 import { EmailField } from '@/shared/ui/AccountFields';
-import { useAdminUsers, useCreateAdminUser } from '../api/adminApi';
+import { useAdminUsers, useCreateAdminUser } from '@/shared/api/adminApi';
 
 const { Title, Text } = Typography;
 

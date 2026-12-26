@@ -158,3 +158,38 @@ CREATE TABLE IF NOT EXISTS run_task_input (
     CHECK (source_run_id <> run_id),
     PRIMARY KEY (run_id, slot)
 );
+
+-- Personal tenants share the stable account ID used by assets and experiments.
+ALTER TABLE app_account ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE app_account ADD COLUMN IF NOT EXISTS tenant_policy JSONB NOT NULL DEFAULT '{}';
+
+CREATE TABLE IF NOT EXISTS tenant_policy_change (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_id UUID NOT NULL REFERENCES app_account(id),
+    actor_id UUID NOT NULL REFERENCES app_account(id),
+    before_settings JSONB NOT NULL,
+    after_settings JSONB NOT NULL,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+-- One durable reservation per attempt, including its original prices.
+CREATE TABLE IF NOT EXISTS training_usage (
+    run_id UUID NOT NULL REFERENCES run(id),
+    attempt INTEGER NOT NULL,
+    owner_id UUID NOT NULL REFERENCES app_account(id),
+    cpu_cores INTEGER NOT NULL,
+    memory_mib INTEGER NOT NULL,
+    disk_mib INTEGER NOT NULL,
+    gpu_slots INTEGER NOT NULL,
+    rates JSONB NOT NULL,
+    reserved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    started_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ,
+    settled_at TIMESTAMPTZ,
+    outcome TEXT,
+    seconds NUMERIC(18,6),
+    credits NUMERIC(28,6),
+    PRIMARY KEY (run_id, attempt)
+);
+CREATE INDEX IF NOT EXISTS usage_by_tenant ON training_usage(owner_id, reserved_at DESC);
+CREATE INDEX IF NOT EXISTS usage_open ON training_usage(owner_id) WHERE settled_at IS NULL;

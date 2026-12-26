@@ -1,6 +1,7 @@
 """Build standard Kubernetes Jobs from cluster configuration."""
 
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -74,6 +75,30 @@ def job_name(run_id: UUID, attempt: int) -> str:
     return f"train-{run_id.hex}-a{attempt}"
 
 
+def scope_artifacts(job, run, inputs, resume):
+    """Expose only this attempt and immutable references resolved by the controller."""
+    template = job["spec"]["template"]
+    for resource in (job, template):
+        resource["metadata"]["labels"]["traincloud.io/tenant"] = str(run["owner_id"])
+    mounts = template["spec"]["containers"][0]["volumeMounts"]
+    paths = {item["path"] for item in inputs.values()}
+    if resume:
+        paths.add(resume)
+    for item in inputs.values():
+        if item["format"] == "model_config" and item["path"].endswith("/initialization"):
+            parent = PurePosixPath(item["path"]).parent
+            paths.update(str(parent / sibling) for sibling in ("preflight.json", "causal-samples"))
+    if run["stage"] == "grpo":
+        for reward in run["config"].get("rewards", []):
+            if reward["type"] == "python":
+                paths.add(f"plugins/{UUID(str(reward.get('plugin_id')))}.py")
+    for path in sorted(paths):
+        part = PurePosixPath(path)
+        if not part.parts or part.is_absolute() or ".." in part.parts or str(part) != path or "\\" in path:
+            raise ValueError("Invalid artifact subpath")
+        mounts.append({"name": "artifacts", "mountPath": f"/artifacts/{path}", "subPath": path, "readOnly": True})
+
+
 def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
                  resources: TaskResources | None = None) -> dict:
     if stage not in CPU_STAGES | GPU_STAGES:
@@ -105,6 +130,7 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
     limits: dict[str, str | int] = dict(requests)
     if gpu:
         limits[settings.gpu_resource] = 1
+    output = f"runs/{run_id}/attempts/{attempt}"
     container = {
         "name": "worker",
         "image": (settings.training_image or settings.worker_image) if needs_trainer else settings.worker_image,
@@ -117,7 +143,7 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
         ],
         "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
         "resources": {"requests": requests, "limits": limits},
-        "volumeMounts": [{"name": "artifacts", "mountPath": "/artifacts"}],
+        "volumeMounts": [{"name": "artifacts", "mountPath": f"/artifacts/{output}", "subPath": output}],
     }
     if stage == "grpo" and settings.allow_python_rewards:
         container["env"].append({"name": "ALLOW_PYTHON_REWARDS", "value": "true"})

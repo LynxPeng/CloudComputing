@@ -12,9 +12,10 @@ from kubernetes.client.exceptions import ApiException
 from psycopg.types.json import Jsonb
 
 from traincloud.artifacts import run_directory, write_json
-from traincloud import catalog
+from traincloud import catalog, tenancy
 from traincloud.database import Database
-from traincloud.jobs import CPU_STAGES, GPU_STAGES, JobSettings, TaskResources, job_name, training_job
+from traincloud.jobs import (CPU_STAGES, GPU_STAGES, JobSettings, TaskResources, default_resources,
+                             job_name, training_job, scope_artifacts)
 
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,12 @@ class Controller:
                 log.exception("Could not reconcile run %s", run["id"])
 
     def reconcile(self, run_id):
+        # Commit the quota reservation before creating any external resource. Re-read
+        # under lock so a cancellation or another controller can win between phases.
+        if self._reconcile(run_id):
+            self._reconcile(run_id)
+
+    def _reconcile(self, run_id):
         with self.db.connect() as connection:
             candidate = connection.execute("SELECT pipeline_id FROM run WHERE id = %s", (run_id,)).fetchone()
             if candidate is None:
@@ -54,7 +61,8 @@ class Controller:
             ) is None:
                 return
             run = connection.execute(
-                """SELECT * FROM run WHERE id = %s
+                """SELECT *, EXISTS (SELECT 1 FROM training_usage u WHERE u.run_id=run.id
+                     AND u.attempt=run.attempt AND u.settled_at IS NULL) AS reserved FROM run WHERE id = %s
                    AND status IN ('waiting', 'submitted', 'pending', 'running', 'canceling')
                    FOR UPDATE SKIP LOCKED""", (run_id,),
             ).fetchone()
@@ -85,6 +93,19 @@ class Controller:
             namespace = self.settings.namespace
             name = job_name(run_id, run["attempt"])
             directory = run_directory(self.root, run_id, run["attempt"])
+            if run.get("owner_id") and not run["reserved"] and not run["job_uid"]:
+                device = self.settings.train_device
+                gpu = self.settings.gpu_resource if device == "cuda" and run["stage"] in GPU_STAGES else None
+                resources = TaskResources.model_validate(run["resources"] or {
+                    **default_resources(run["stage"], device).model_dump(), "gpu_resource": gpu,
+                })
+                reason = tenancy.reserve(connection, run, resources)
+                if reason:
+                    self.update(connection, run_id, "waiting", message=reason)
+                    return
+                connection.execute("UPDATE run SET resources=%s, message=NULL WHERE id=%s",
+                                   (Jsonb(resources.model_dump()), run_id))
+                return True
             try:
                 job = self.batch.read_namespaced_job(name, namespace, _request_timeout=10)
             except ApiException as error:
@@ -101,12 +122,24 @@ class Controller:
                     self.update(connection, run_id, "failed", message=str(exc))
                     return
                 inputs = catalog.worker_inputs(connection, run_id)
+                resume = run["resume_checkpoint"] or inputs.get("resume", {}).get("path")
+                try:
+                    scope_artifacts(job_spec, run, inputs, resume)
+                except ValueError as error:
+                    self.update(connection, run_id, "failed", message=str(error))
+                    return
                 write_json(directory / "request.json", {
                     "stage": run["stage"], "config": run["config"],
                     "inputs": inputs, "publish_checkpoints": True,
-                    "resume_checkpoint": run["resume_checkpoint"] or inputs.get("resume", {}).get("path"),
+                    "resume_checkpoint": resume,
                 })
-                job = self.batch.create_namespaced_job(namespace, job_spec, _request_timeout=10)
+                try:
+                    job = self.batch.create_namespaced_job(namespace, job_spec, _request_timeout=10)
+                except ApiException as error:
+                    if error.status not in {400, 422}:
+                        raise  # Unknown outcome or transient failure: reconcile the same reservation.
+                    self.update(connection, run_id, "failed", message=f"Kubernetes rejected Job ({error.status})")
+                    return
                 self.update(connection, run_id, "submitted", uid=job.metadata.uid)
                 return
 
@@ -118,6 +151,11 @@ class Controller:
                 return
 
             uid = job.metadata.uid
+            pods = self.core.list_namespaced_pod(
+                namespace, label_selector=f"job-name={name}", _request_timeout=10,
+            ).items
+            if run.get("reserved"):
+                tenancy.observe(connection, run, pods, uid)
             conditions = {item.type: item for item in job.status.conditions or [] if item.status == "True"}
             if "Complete" in conditions:
                 result_path = directory / "result.json"
@@ -134,9 +172,6 @@ class Controller:
                 failed = conditions["Failed"]
                 self.update(connection, run_id, "failed", uid, failed.message or failed.reason)
             else:
-                pods = self.core.list_namespaced_pod(
-                    namespace, label_selector=f"job-name={name}", _request_timeout=10,
-                ).items
                 active = next((pod for pod in pods if pod.status.phase == "Running"), None)
                 waiting_reason = next((condition.message for pod in pods for condition in pod.status.conditions or []
                                        if condition.type == "PodScheduled" and condition.status == "False"), None)
@@ -153,9 +188,15 @@ class Controller:
                 raise
             self.update(connection, run_id, "canceled")
             return
-        if (job.metadata.labels or {}).get("traincloud.io/run") != str(run_id):
+        if ((job.metadata.labels or {}).get("traincloud.io/run") != str(run_id)
+                or (run["job_uid"] and job.metadata.uid != run["job_uid"])):
             self.update(connection, run_id, "canceled", message="A different Job owns the expected name")
             return
+        if run.get("reserved"):
+            pods = self.core.list_namespaced_pod(
+                namespace, label_selector=f"job-name={name}", _request_timeout=10,
+            ).items
+            tenancy.observe(connection, run, pods, job.metadata.uid, cancel=True)
         if job.metadata.deletion_timestamp is None:
             self.batch.delete_namespaced_job(name, namespace, body=client.V1DeleteOptions(
                 preconditions=client.V1Preconditions(uid=job.metadata.uid), propagation_policy="Foreground",
@@ -164,6 +205,8 @@ class Controller:
 
     @staticmethod
     def update(connection, run_id, state, uid=None, message=None, result=None):
+        if state in {"succeeded", "failed", "canceled", "blocked"}:
+            tenancy.settle(connection, run_id, state)
         connection.execute(
             """UPDATE run SET status = %s, job_uid = COALESCE(%s, job_uid), message = %s,
                result = %s, updated_at = now() WHERE id = %s""",

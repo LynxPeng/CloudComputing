@@ -491,7 +491,7 @@ export function ResultView({ run }: { run: Run }) {
   const result = run.result;
   if (!result) {
     const message = {
-      waiting: '等待上游任务提供所需版本。',
+      waiting: '任务正在排队，输入版本和租户配额就绪后将自动提交。',
       pending: '等到计算资源可用后，任务会自动开始。',
       submitted: '任务已提交，等待调度。',
       running: '任务完成后，可在这里查看产出。',

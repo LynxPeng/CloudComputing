@@ -1,6 +1,6 @@
 import type { Role } from './types';
 
-export type AppTab = 'home' | 'cluster' | 'admin' | 'models' | 'datasets' | 'tasks' | 'reports' | 'profile';
+export type AppTab = 'home' | 'cluster' | 'admin' | 'models' | 'datasets' | 'tasks' | 'reports' | 'profile' | 'billing';
 type Page = { tab: AppTab; label: string; path: string };
 
 const workspace = [
@@ -9,6 +9,7 @@ const workspace = [
   { tab: 'datasets', label: '数据集', path: '/datasets' },
   { tab: 'tasks', label: '任务与实验', path: '/tasks' },
   { tab: 'reports', label: '评估报告', path: '/reports' },
+  { tab: 'billing', label: '用量与账单', path: '/billing' },
 ] satisfies Page[];
 
 export const pages: Record<Role, Page[]> = {
