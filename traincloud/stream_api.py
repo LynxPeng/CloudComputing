@@ -19,6 +19,9 @@ MAX_ID = 2**63 - 1
 
 def read_batch(db, task_id, attempt, after, owner):
     with db.connect() as conn:
+        # The cursor and its last events commit together. A concurrent commit between
+        # the two SELECTs must not close a connection before its final batch.
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         rows = conn.execute("""
             SELECT o.id,o.kind,o.payload,o.emitted_at,s.analysis,s.processed_at
               FROM stream_outbox o JOIN run r ON r.id=o.run_id LEFT JOIN stream_result s ON s.id=o.id

@@ -174,7 +174,28 @@ def apifox(root, origin, password, data, env):
         raise SystemExit("Apifox regression failed or incomplete")
 
 
-def registration_and_upload(root, origin, password):
+def check_stream(client, run):
+    """Check the SSE wire format and Last-Event-ID against a processed fixture."""
+    with app.state.database.connect() as conn:
+        conn.execute("INSERT INTO stream_cursor(run_id,attempt,done) VALUES (%s,1,true)", (run,))
+        ids = []
+        for kind, payload in (("metric", {"step": 1, "loss": 2.5}), ("end", {"status": "succeeded"})):
+            event = conn.execute(
+                "INSERT INTO stream_outbox(run_id,attempt,kind,payload) VALUES (%s,1,%s,%s) RETURNING id",
+                (run, kind, Jsonb(payload))).fetchone()["id"]
+            ids.append(event)
+            conn.execute("INSERT INTO stream_result(id,analysis) VALUES (%s,'{}')", (event,))
+    url = f"/api/tasks/{run}/stream?attempt=1&once=true"
+    with patch.dict(os.environ, STREAM_ENABLED="true"):
+        response = client.get(url).raise_for_status()
+        replay = client.get(url, headers={"Last-Event-ID": str(ids[0])}).raise_for_status()
+    if ("text/event-stream" not in response.headers["content-type"] or "event: metric" not in response.text
+            or "event: metric" in replay.text or f"id: {ids[1]}\nevent: end" not in replay.text):
+        raise RuntimeError("Invalid SSE replay")
+    print("SSE metric and Last-Event-ID replay passed", flush=True)
+
+
+def registration_and_upload(root, origin, password, run):
     """Exercise one-time values and binary data without putting them into a shared case."""
     with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1"}, trust_env=False) as client:
         def post(path, status, **kwargs):
@@ -211,6 +232,7 @@ def registration_and_upload(root, origin, password):
         with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1"}, trust_env=False) as admin:
             admin.post("/api/auth/login", json={"email": "admin@example.org", "password": password}).raise_for_status()
             admin.put("/api/admin/tenants/" + bill["id"], json={"enabled": True, "policy": bill["policy"]}).raise_for_status()
+            check_stream(admin, run)
         examples = client.get("/api/examples").raise_for_status().json()
         dataset = next(item for item in examples if item["id"] == "tiny-shakespeare")
         selected = post("examples/tiny-shakespeare/use", 200, params={"revision": dataset["revision"]}).json()
@@ -283,7 +305,7 @@ def main():
                 else:
                     apifox(root, origin, password, data, env)
                 if not scenario or scenario == 9186891:
-                    registration_and_upload(root, origin, password)
+                    registration_and_upload(root, origin, password, data["run"])
     expected = operations(app.openapi()).keys()
     if missing := expected - successful:
         raise SystemExit(f"No successful HTTP response for: {sorted(missing)}")
