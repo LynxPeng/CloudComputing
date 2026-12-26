@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 from typing import Literal
-from uuid import uuid4, uuid5
+from uuid import UUID, uuid4, uuid5
 from http.client import HTTPException as TransportError
 from psycopg.types.json import Jsonb
 
@@ -107,10 +107,20 @@ class ArchitectureEdit(GalleryEdit):
     recipe: Recipe
 
 
-class DatasetEdit(GalleryEdit):
+class DatasetInfo(GalleryEdit):
     kind: Literal["dataset"]
     language: str = Field(min_length=1, max_length=32)
     category: str = Field(min_length=1, max_length=48)
+
+    @model_validator(mode="after")
+    def valid_labels(self):
+        if not self.language.strip() or not self.category.strip() or "\x00" in self.language + self.category:
+            raise ValueError("语言和分类不能为空")
+        return self
+
+
+class DatasetEdit(DatasetInfo):
+    upload_id: str | None = Field(None, pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")
     content: str | None = Field(None, description="新增或替换时上传的 UTF-8 JSONL 原文，最多 16 MiB")
 
 
@@ -186,15 +196,10 @@ def register_source(source_id: str, revision: str, request: Request, account: Si
     return ExampleVersion(asset_id=asset_id, id=version_id)
 
 
-def upload(key, content):
-    if not enabled():
-        raise HTTPException(503, "HDFS 未启用，无法上传公共数据")
-    raw = content.encode("utf-8")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "原始文件超过 16 MiB")
+def inspect_rows(rows):
     preview, fields, count = [], [], 0
     try:
-        for number, row in jsonl_rows(raw):
+        for number, row in rows:
             if not isinstance(row, dict) or not row or len(row) > 64:
                 raise ValueError(f"第 {number} 行必须是包含 1 至 64 个字段的对象")
             if any(not k.strip() or len(k) > 100 or k in {"__proto__", "prototype", "constructor"} for k in row):
@@ -215,6 +220,16 @@ def upload(key, content):
             raise ValueError("文件中没有有效记录")
     except (ValueError, RecursionError) as exc:
         raise HTTPException(422, f"请检查 JSONL 格式，{str(exc)[:150]}") from exc
+    return dict(fields=fields, rows=count, preview=preview)
+
+
+def upload(key, content):
+    if not enabled():
+        raise HTTPException(503, "HDFS 未启用，无法上传公共数据")
+    raw = content.encode("utf-8")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "请使用分片接口上传超过 16 MiB 的文件")
+    info = inspect_rows(jsonl_rows(raw))
     digest = sha256(raw).hexdigest()
     path = f"/traincloud/gallery/{digest}.jsonl"
     try:
@@ -222,8 +237,11 @@ def upload(key, content):
         hdfs.download(path, None, digest)
     except (OSError, TransportError, hdfs.WebHDFSError, ValueError, KeyError) as exc:
         raise HTTPException(503, "HDFS 写入或回读校验失败，未更新目录") from exc
-    return {"storage": "hdfs", "sha256": digest, "fields": fields, "rows": count, "bytes": len(raw),
-            "source": {"provider": "traincloud-gallery", "corpus": key, "revision": digest}, "preview": preview}
+    return {"storage": "hdfs", "sha256": digest, "bytes": len(raw), **info,
+            "source": {"provider": "traincloud-gallery", "corpus": key, "revision": digest}}
+
+
+UPLOAD_COLUMNS = "id,draft,filename,size,chunk_size,fingerprint,uploaded,verified,state,error,result,updated_at"
 
 
 @admin_router.get("")
@@ -231,13 +249,34 @@ def manage(request: Request, account: Admin):
     with request.app.state.database.connect() as conn:
         items = conn.execute("""SELECT id,kind,name,description,published,version,payload,updated_at
                                 FROM gallery_entry ORDER BY created_at,id""").fetchall()
-    return {"items": items, "engines": ENGINES, "hdfs": enabled()}
+        uploads = conn.execute(f"""SELECT {UPLOAD_COLUMNS} FROM gallery_upload
+            WHERE owner_id=%s AND result IS NULL ORDER BY updated_at DESC""", (account.id,)).fetchall()
+    return {"items": items, "engines": ENGINES, "hdfs": enabled(), "uploads": uploads}
 
 
 @admin_router.post("")
 def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin):
     key = body.id if body.id is not None else str(uuid4())
     db = request.app.state.database
+    if isinstance(body, DatasetEdit) and body.upload_id:
+        if body.content is not None:
+            raise HTTPException(422, "不能同时提交分片和原文")
+        with db.connect() as conn:
+            session = conn.execute("""SELECT * FROM gallery_upload WHERE id=%s AND owner_id=%s FOR UPDATE""",
+                                   (UUID(body.upload_id), account.id)).fetchone()
+            if not session or session["draft"]["id"] != body.id:
+                raise HTTPException(404, "未找到该条目的上传记录")
+            if session["result"]:
+                return session["result"]
+            if session["state"] != "ready":
+                raise HTTPException(409, "请先完成分片上传与校验")
+            payload = session["payload"]
+            payload["source"] = dict(provider="traincloud-gallery", corpus=key, revision=payload["sha256"])
+            payload.update(language=body.language.strip(), category=body.category.strip())
+            result = save_entry(conn, body, key, payload, account.id)
+            conn.execute("""UPDATE gallery_upload SET state='saved',result=%s,updated_at=clock_timestamp()
+                            WHERE id=%s""", (Jsonb(result), session["id"]))
+            return result
     current = None
     if body.id is not None:
         with db.connect() as conn:
@@ -250,8 +289,6 @@ def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin)
     if isinstance(body, ArchitectureEdit):
         payload = body.recipe.model_dump()
     else:
-        if not body.language.strip() or not body.category.strip() or "\x00" in body.language + body.category:
-            raise HTTPException(422, "语言和分类不能为空")
         if body.content is not None:
             payload = upload(key, body.content)
         elif current:
@@ -259,17 +296,21 @@ def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin)
         else:
             raise HTTPException(422, "请上传 JSONL 文件")
         payload.update(language=body.language.strip(), category=body.category.strip())
-    values = (body.name.strip(), body.description.strip(), Jsonb(payload), account.id, key)
     with db.connect() as conn:
-        if current:
-            row = conn.execute("""UPDATE gallery_entry SET name=%s,description=%s,payload=%s,updated_by=%s,
-                version=version+1,updated_at=clock_timestamp() WHERE id=%s AND version=%s
-                RETURNING id,version,published""", (*values, body.version)).fetchone()
-            if not row:
-                raise HTTPException(409, "条目已变更，请刷新后重试")
-            return row
-        return conn.execute("""INSERT INTO gallery_entry(name,description,payload,updated_by,id,kind,published)
-            VALUES (%s,%s,%s,%s,%s,%s,false) RETURNING id,version,published""", (*values, body.kind)).fetchone()
+        return save_entry(conn, body, key, payload, account.id)
+
+
+def save_entry(conn, body, key, payload, owner):
+    values = (body.name.strip(), body.description.strip(), Jsonb(payload), owner, key)
+    if body.id is not None:
+        row = conn.execute("""UPDATE gallery_entry SET name=%s,description=%s,payload=%s,updated_by=%s,
+            version=version+1,updated_at=clock_timestamp() WHERE id=%s AND version=%s AND kind=%s
+            RETURNING id,version,published""", (*values, body.version, body.kind)).fetchone()
+        if not row:
+            raise HTTPException(409, "条目已变更，请刷新后重试")
+        return row
+    return conn.execute("""INSERT INTO gallery_entry(name,description,payload,updated_by,id,kind,published)
+        VALUES (%s,%s,%s,%s,%s,%s,false) RETURNING id,version,published""", (*values, body.kind)).fetchone()
 
 
 @admin_router.post("/{entry_id}/publication")

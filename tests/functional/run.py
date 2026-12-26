@@ -1,5 +1,6 @@
 """Run backend tests against an isolated API and PostgreSQL schema."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -69,7 +70,7 @@ def serve(root, dsn, successful, port=0):
             path.with_suffix(".tmp").write_text(link[0], encoding="utf8")
             path.with_suffix(".tmp").replace(path)
 
-        settings = dict(DATABASE_URL=dsn, ARTIFACT_ROOT=str(root), AUTH_COOKIE_SECURE="false",
+        settings = dict(DATABASE_URL=dsn, ARTIFACT_ROOT=str(root), AUTH_COOKIE_SECURE="false", WEBHDFS_ENABLED="false",
                         AUTH_PUBLIC_ORIGIN=origin, ALLOW_PYTHON_REWARDS="true", HF_HUB_OFFLINE="1",
                         ALTCHA_HMAC_KEY=secrets.token_urlsafe(32), SMTP_HOST="mail.invalid",
                         SMTP_PORT="465", SMTP_FROM="sender@example.org", SMTP_USER="")
@@ -174,6 +175,35 @@ def apifox(root, origin, password, data, env):
         raise SystemExit("Apifox regression failed or incomplete")
 
 
+def check_gallery_parts(admin):
+    raw = b'{"text":"sample"}'
+    digest = sha256(raw).hexdigest()
+    files = {}
+
+    def write(data, path, size):
+        files[path] = data if isinstance(data, bytes) else b"".join(data)
+        assert len(files[path]) == size
+
+    with patch.dict(os.environ, WEBHDFS_ENABLED="true"), patch("traincloud.hdfs.publish", side_effect=write), \
+            patch("traincloud.hdfs.chunks", side_effect=lambda path,*args: [files[path]]), \
+            patch("traincloud.hdfs.operation", return_value={"boolean": True}):
+        url = "/api/admin/gallery/uploads"
+        body = dict(filename="example.jsonl",size=len(raw),fingerprint=sha256(digest.encode()).hexdigest(),
+                    draft=dict(kind="dataset",name="demo",description="test",language="en",category="raw"))
+        uid = admin.post(url,json=body).raise_for_status().json()["id"]
+        path = url+"/"+uid
+        admin.put(path+"/parts/0?digest="+digest,content=raw,
+                  headers={"Content-Type":"application/octet-stream"}).raise_for_status()
+        admin.post(path+"/complete").raise_for_status()
+        for _ in range(50):
+            if admin.get(path).raise_for_status().json()["state"] == "ready":
+                break
+            time.sleep(.1)
+        else:
+            raise AssertionError("Gallery upload was not verified")
+        admin.delete(path).raise_for_status()
+
+
 def check_stream(client, run):
     """Check the SSE wire format and Last-Event-ID against a processed fixture."""
     with app.state.database.connect() as conn:
@@ -233,6 +263,7 @@ def registration_and_upload(root, origin, password, run):
             admin.post("/api/auth/login", json={"email": "admin@example.org", "password": password}).raise_for_status()
             admin.put("/api/admin/tenants/" + bill["id"], json={"enabled": True, "policy": bill["policy"]}).raise_for_status()
             check_stream(admin, run)
+            check_gallery_parts(admin)
             assert len(admin.get("/api/admin/gallery").raise_for_status().json()["items"]) >= 6
             template = admin.post("/api/admin/gallery", json={"kind":"architecture", "name":"验收",
                 "description":"测试", "recipe":{"engine":"bert"}}).raise_for_status().json()

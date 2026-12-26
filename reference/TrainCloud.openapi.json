@@ -1227,7 +1227,7 @@
             "description": "需管理员权限"
           }
         },
-        "description": "限管理员。返回全部草稿和已上架的模型架构及原始数据，含版本号、结构参数、数据摘要、HDFS 可用性与可选引擎。",
+        "description": "管理员可查看全部条目、HDFS 开关和本人未保存的 uploads 列表。每条上传记录包含 draft、文件名、指纹、分片大小、已确认和已校验字节数、状态及错误信息。",
         "tags": [
           "账号与集群管理"
         ]
@@ -1317,7 +1317,7 @@
             "description": "文件超限"
           }
         },
-        "description": "限管理员。新建不传 id，条目初始为未上架。编辑传原 id 和 version，保留上架状态。architecture 需 recipe。dataset 首次上传或替换需 content，传入不超过 16 MiB 的 UTF-8 JSONL 原文，HDFS 写入并回读校验后生效。仅修改说明时省略 content。",
+        "description": "限管理员。新建时不传 id，默认不上架。编辑传 id 与 version，保留上架状态。架构需 recipe。数据集传 ready 状态的 upload_id，重复保存同一会话返回首次结果。兼容小文件传入 16 MiB 内的 content，不能与 upload_id 同时提供。仅改说明时省略两者。",
         "tags": [
           "账号与集群管理"
         ]
@@ -4616,6 +4616,371 @@
         ],
         "description": "仅管理员可整体替换个人租户设置，省略的策略字段恢复默认。停用立即撤销所有会话，已准入任务保留原价。"
       }
+    },
+    "/api/admin/gallery/uploads": {
+      "post": {
+        "summary": "创建分片上传",
+        "description": "创建上传会话。文件指纹为按顺序拼接各分片的小写 SHA-256 十六进制字符串后再计算的 SHA-256。 每片 4 MiB，末片可不足，单文件上限 1 TiB。",
+        "operationId": "start_upload_api_admin_gallery_uploads_post",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
+    },
+    "/api/admin/gallery/uploads/{uid}": {
+      "get": {
+        "summary": "查询分片进度",
+        "description": "查询本人会话。uploaded 为已确认字节数，verified 为校验进度。ready 时可用 upload_id 保存目录。",
+        "operationId": "upload_status_api_admin_gallery_uploads__uid__get",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uid"
+            },
+            "description": "本人上传会话 UUID。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "账号与集群管理"
+        ]
+      },
+      "delete": {
+        "summary": "放弃上传",
+        "description": "取消未保存的上传并移除专属分片目录。已发布的内容寻址文件不受影响。",
+        "operationId": "discard_upload_api_admin_gallery_uploads__uid__delete",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uid"
+            },
+            "description": "本人上传会话 UUID。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
+    },
+    "/api/admin/gallery/uploads/{uid}/parts/{part}": {
+      "put": {
+        "summary": "写入分片",
+        "description": "按序上传一片原始二进制，序号从 0 开始。同序号同摘要可安全重试。",
+        "operationId": "upload_part_api_admin_gallery_uploads__uid__parts__part__put",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uid"
+            },
+            "description": "本人上传会话 UUID。"
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Part"
+            },
+            "description": "从 0 开始的连续整数。"
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Digest"
+            },
+            "description": "本片原始字节的 SHA-256 小写十六进制值。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "账号与集群管理"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/gallery/uploads/{uid}/complete": {
+      "post": {
+        "summary": "合并并校验分片",
+        "description": "全部分片确认后，异步合并、回读校验并检查 JSONL。重复提交可恢复中断的合并。",
+        "operationId": "complete_upload_api_admin_gallery_uploads__uid__complete_post",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uid"
+            },
+            "description": "本人上传会话 UUID。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
     }
   },
   "components": {
@@ -5732,6 +6097,18 @@
             "minLength": 1,
             "title": "Category"
           },
+          "upload_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Id"
+          },
           "content": {
             "anyOf": [
               {
@@ -6240,6 +6617,101 @@
           "policy"
         ],
         "title": "TenantUpdate"
+      },
+      "DatasetInfo": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version",
+            "default": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "kind": {
+            "type": "string",
+            "const": "dataset",
+            "title": "Kind"
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Language"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Category"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "kind",
+          "language",
+          "category"
+        ],
+        "title": "DatasetInfo"
+      },
+      "UploadStart": {
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[^/\\\\\\x00]+$",
+            "title": "Filename"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 1099511627776.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Size"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "draft",
+          "filename",
+          "size",
+          "fingerprint"
+        ],
+        "title": "UploadStart"
       }
     },
     "securitySchemes": {

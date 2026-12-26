@@ -7,6 +7,10 @@ import math
 import os
 import random
 import re
+import sqlite3
+from array import array
+from contextlib import closing
+from itertools import chain
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import UUID
@@ -18,13 +22,32 @@ MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 PARQUET_MEDIA_TYPE = "application/vnd.apache.parquet"
 
 
+def jsonl_stream(chunks):
+    # Split on LF before decoding so a UTF-8 code point may straddle any block.
+    pending = bytearray()
+    number = 0
+    for block in chain(chunks, [b"\n"]):
+        start = 0
+        while start < len(block):
+            end = block.find(b"\n", start)
+            pending.extend(block[start:end if end >= 0 else len(block)])
+            if len(pending) > MAX_UPLOAD_BYTES:
+                raise ValueError(f"第 {number+1} 行超过 16 MiB")
+            if end < 0:
+                break
+            number += 1
+            line = pending.decode("utf-8-sig" if number == 1 else "utf-8")
+            pending.clear()
+            if line.strip():
+                try:
+                    yield number, json.loads(line)
+                except ValueError as error:
+                    raise ValueError(f"Invalid JSONL record at line {number}: {error}") from error
+            start = end + 1
+
+
 def jsonl_rows(raw):
-    for line_number, line in enumerate(raw.decode("utf-8-sig").splitlines(), 1):
-        if line.strip():
-            try:
-                yield line_number, json.loads(line)
-            except ValueError as error:
-                raise ValueError(f"Invalid JSONL record at line {line_number}: {error}") from error
+    return jsonl_stream([raw])
 
 
 def parquet_rows(raw, columns):
@@ -65,12 +88,25 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
         raise ValueError("Uploaded dataset exceeds the supported size")
     storage = "shared"
     gallery = re.fullmatch(r"gallery/[a-z0-9-]+/([0-9a-f]{64})/raw.jsonl", asset["path"])
-    if direct or (gallery and os.getenv("GALLERY_HDFS") == "true"):
+    if direct:
+        from traincloud.hdfs import chunks
+        digest = direct[1]
+
+        def verified():
+            checksum = hashlib.sha256()
+            for block in chunks(f"/traincloud/gallery/{digest}.jsonl"):
+                checksum.update(block)
+                yield block
+            if checksum.hexdigest() != digest:
+                raise ValueError("Gallery source checksum mismatch")
+
+        rows = jsonl_stream(verified())
+        storage = "hdfs"
+    elif gallery and os.getenv("GALLERY_HDFS") == "true":
         from traincloud.hdfs import publish, download
-        digest = (direct or gallery)[1]
+        digest = gallery[1]
         path = f"/traincloud/gallery/{digest}.jsonl"
-        if not direct:
-            publish(source, path, source.stat().st_size)
+        publish(source, path, source.stat().st_size)
         with TemporaryDirectory() as directory:
             local = Path(directory) / "raw.jsonl"
             download(path, local, digest)
@@ -78,12 +114,23 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
         storage = "hdfs"
     else:
         raw = source.read_bytes()
-    if gallery and hashlib.sha256(raw).hexdigest() != gallery[1]:
-        raise ValueError("Gallery source checksum mismatch")
     source_format = source.suffix[1:]
-    rows = jsonl_rows(raw) if source_format == "jsonl" else parquet_rows(raw, dict.fromkeys(fields.values()))
-    seen: set[str] = set()
-    samples: list[dict] = []
+    if not direct:
+        digest = hashlib.sha256(raw).hexdigest()
+        if gallery and digest != gallery[1]:
+            raise ValueError("Gallery source checksum mismatch")
+        rows = jsonl_rows(raw) if source_format == "jsonl" else parquet_rows(raw, dict.fromkeys(fields.values()))
+    # An empty SQLite filename creates a private temporary database deleted on close.
+    # Keep the large text and deduplication index on worker disk, shuffle only row numbers.
+    with closing(sqlite3.connect("" if direct else ":memory:")) as db:
+        result = split_rows(db, rows, output, config, fields, validation, test, source_format)
+    return {**result, "source_storage": storage, "source_sha256": digest, "asset_id": str(asset_id),
+            "dataset": output.relative_to(root).as_posix(), "source_format": source_format}
+
+
+def split_rows(db, rows, output, config, fields, validation, test, source_format):
+    db.execute("CREATE TABLE samples (content TEXT NOT NULL, fingerprint BLOB UNIQUE)")
+    count = 0
     preview: list[dict] = []
     removed = {"duplicates": 0, "empty": 0}
     for row_number, row in rows:
@@ -98,18 +145,23 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
             raise ValueError(f"Invalid {source_format} record at row {row_number}: {exc}") from exc
         if any(value is None or value == "" or value == [] for value in mapped.values()):
             removed["empty"] += 1
-        elif config.get("deduplicate", True) and key in seen:
-            removed["duplicates"] += 1
         else:
-            seen.add(key)
-            samples.append(mapped)
+            fingerprint = hashlib.sha256(key.encode()).digest() if config.get("deduplicate", True) else None
+            content = json.dumps(mapped, ensure_ascii=False, allow_nan=False)
+            if not db.execute("INSERT OR IGNORE INTO samples VALUES (?,?)", (content, fingerprint)).rowcount:
+                removed["duplicates"] += 1
+                continue
+            count += 1
             if len(preview) < 3 and len(key.encode("utf-8")) <= 4096:
                 preview.append(mapped)
-    if not samples:
+    if not count:
         raise ValueError("No usable dataset rows remain")
 
+    samples = range(1, count+1)
     if config.get("shuffle", True):
+        samples = array("Q", samples)
         random.Random(config.get("seed", 42)).shuffle(samples)
+        samples = memoryview(samples)
     validation_end = int(len(samples) * validation)
     test_end = validation_end + int(len(samples) * test)
     splits = {"validation": samples[:validation_end], "test": samples[validation_end:test_end],
@@ -120,9 +172,6 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
                   "test": samples[cut + validation_end:]}
     for split, records in splits.items():
         with (output / f"{split}.jsonl").open("w", encoding="utf-8", newline="\n") as file:
-            for record in records:
-                file.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
-    return {"counts": {name: len(rows) for name, rows in splits.items()}, "removed": removed,
-            "source_storage": storage,
-            "source_sha256": hashlib.sha256(raw).hexdigest(), "asset_id": str(asset_id),
-            "dataset": output.relative_to(root).as_posix(), "source_format": source_format, "preview": preview}
+            for index in records:
+                file.write(db.execute("SELECT content FROM samples WHERE rowid=?", (index,)).fetchone()[0] + "\n")
+    return {"counts": {name: len(rows) for name, rows in splits.items()}, "removed": removed, "preview": preview}

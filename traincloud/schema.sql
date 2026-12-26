@@ -67,6 +67,30 @@ CREATE TABLE IF NOT EXISTS gallery_entry (
     created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 
+CREATE TABLE IF NOT EXISTS gallery_upload (
+    id UUID PRIMARY KEY,
+    owner_id UUID NOT NULL REFERENCES app_account(id),
+    draft JSONB NOT NULL,
+    filename TEXT NOT NULL,
+    size BIGINT NOT NULL,
+    chunk_size INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    uploaded BIGINT NOT NULL DEFAULT 0,
+    verified BIGINT NOT NULL DEFAULT 0,
+    state TEXT NOT NULL DEFAULT 'uploading',
+    error TEXT,
+    payload JSONB,
+    result JSONB,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS gallery_upload_owner ON gallery_upload(owner_id) WHERE result IS NULL;
+CREATE TABLE IF NOT EXISTS gallery_part (
+    upload_id UUID NOT NULL REFERENCES gallery_upload(id) ON DELETE CASCADE,
+    part INTEGER NOT NULL,
+    digest TEXT NOT NULL,
+    PRIMARY KEY (upload_id, part)
+);
+
 CREATE TABLE IF NOT EXISTS pipeline (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,

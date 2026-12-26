@@ -30,6 +30,93 @@ class GalleryAdminTests(unittest.TestCase):
         return self.client.post(f"{self.url}/{item['id']}/publication",
                                 json={"version":item["version"], "published":state})
 
+    @patch.dict(os.environ, WEBHDFS_ENABLED="true")
+    @patch("traincloud.gallery_uploads.CHUNK_SIZE", 11)
+    def test_resumable_parts_owner_retry_stream_and_idempotent_save(self):
+        from traincloud.accounts import AccountStore
+        AccountStore(app.state.database).create("other", test_auth_api.PASSWORD, "admin", "other@example.org")
+        files = {}
+
+        def publish(data,path,size):
+            files[path] = data if isinstance(data,bytes) else b"".join(data)
+            self.assertEqual(len(files[path]),size)
+
+        def read(path,step=3):
+            for start in range(0,len(files[path]),step):
+                yield files[path][start:start+step]
+
+        def op(path,operation,*args,**kwargs):
+            if operation == "RENAME":
+                files[kwargs["destination"]] = files.pop(path)
+            elif operation == "DELETE":
+                self.assertEqual(kwargs["recursive"],"true")
+                for name in list(files):
+                    if name.startswith(path+"/"):
+                        del files[name]
+            return {"boolean":True}
+
+        self.enterContext(patch("traincloud.hdfs.publish",side_effect=publish))
+        self.enterContext(patch("traincloud.hdfs.chunks",side_effect=read))
+        self.enterContext(patch("traincloud.hdfs.operation",side_effect=op))
+        draft = dict(kind="dataset",name="sample",description="test",language="zh",category="raw")
+        raw = '{"text":"汉字"}\r\n{"text":"token"}'.encode()
+        parts = [raw[n:n+11] for n in range(0,len(raw),11)]
+        manifest = "".join(sha256(p).hexdigest() for p in parts)
+        start = dict(filename="test.jsonl", draft=draft, size=len(raw),fingerprint=sha256(manifest.encode()).hexdigest())
+        base = self.url+"/uploads"
+        uid = self.client.post(base,json=start).json()["id"]
+        path = base+"/"+uid
+
+        def send(i, data, digest=None):
+            return self.client.put(f"{path}/parts/{i}", params={"digest":digest or sha256(data).hexdigest()},
+                                   content=data,headers={"Content-Type":"application/octet-stream"})
+
+        self.assertEqual(send(1,parts[1]).status_code,409)
+        self.assertEqual(send(0,parts[0][:3]).status_code,422)
+        self.assertEqual(send(0,parts[0],"a"*64).status_code,422)
+        with patch("traincloud.hdfs.publish",side_effect=TimeoutError):
+            self.assertEqual(send(0,parts[0]).status_code,503)
+        self.assertEqual(self.client.get(path).json()["uploaded"],0)
+        self.assertEqual(send(0,parts[0]).json()["uploaded"],11)
+        self.assertEqual(send(0,parts[0]).json()["uploaded"],11)
+        self.assertEqual(send(0,b"x"*11).status_code,409)
+        self.assertEqual(self.client.post(path+"/complete").status_code,409)
+        self.assertEqual(self.client.post(self.url,json={**draft,"upload_id":uid}).status_code,409)
+        self.login("alice")
+        self.assertEqual(self.client.get(path).status_code,403)
+        self.assertEqual(send(1,parts[1]).status_code,403)
+        self.login("other")
+        self.assertEqual(self.client.get(self.url).json()["uploads"],[])
+        self.assertEqual(self.client.get(path).status_code,404)
+        self.assertEqual(send(1,parts[1]).status_code,404)
+        self.assertEqual(self.client.delete(path).status_code,404)
+        self.login("admin")
+        self.assertEqual(self.client.get(self.url).json()["uploads"][0]["uploaded"],11)
+        for i,part in enumerate(parts[1:],1):
+            self.assertEqual(send(i,part).status_code,200)
+        with patch("traincloud.hdfs.publish",side_effect=TimeoutError), self.assertLogs(level="ERROR"):
+            self.assertEqual(self.client.post(path+"/complete").status_code,202)
+        self.assertEqual(self.client.get(path).json()["state"],"failed")
+        self.assertEqual(self.client.post(path+"/complete").status_code,202)
+        self.assertEqual(self.client.get(path).json()["state"],"ready")
+        self.assertEqual(files,{"/traincloud/gallery/"+sha256(raw).hexdigest()+".jsonl":raw})
+        saved = self.client.post(self.url,json={**draft,"upload_id":uid}).json()
+        self.assertFalse(saved["published"])
+        self.assertEqual(self.client.post(self.url,json={**draft,"upload_id":uid}).json(),saved)
+        self.assertEqual(self.client.delete(path).status_code,409)
+        catalog = self.client.get(self.url).json()
+        self.assertFalse(catalog["uploads"])
+        self.assertEqual(catalog["items"][-1]["payload"]["preview"],[{"text":"汉字"},{"text":"token"}])
+
+        invalid = b'{"x":1}\n[]'
+        start.update(size=len(invalid),fingerprint=sha256(sha256(invalid).hexdigest().encode()).hexdigest())
+        path = base+"/"+self.client.post(base,json=start).json()["id"]
+        self.assertEqual(send(0,invalid).status_code,200)
+        self.client.post(path+"/complete")
+        self.assertEqual(self.client.get(path).json()["state"],"invalid")
+        self.assertEqual(self.client.delete(path).status_code,200)
+        self.assertEqual(len(files),1)
+
     def test_recipes_permissions_conflicts_and_restart(self):
         edit = dict(kind="architecture", name="Qwen tiny", description="custom",
                     recipe=dict(engine="qwen2", n_head=2, n_embd=64))
@@ -68,6 +155,7 @@ class GalleryAdminTests(unittest.TestCase):
                 target.write_bytes(store[path])
         self.enterContext(patch("traincloud.hdfs.publish",side_effect=put))
         self.enterContext(patch("traincloud.hdfs.download",side_effect=read))
+        self.enterContext(patch("traincloud.hdfs.chunks",side_effect=lambda path: [store[path]]))
         edit = dict(kind="dataset", name="quiz", description="clean", language="zh", category="qa",
                     content='{"text":"第一版"}\n')
         for bad in ["", "foo", "[]", '{"x":1}\n{"y":2}', '{"x":NaN}']:

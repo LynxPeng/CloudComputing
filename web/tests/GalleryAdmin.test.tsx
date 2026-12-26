@@ -43,6 +43,22 @@ test('saves a template as a draft and confirms publication with the latest versi
   expect(screen.getByText('添加原始数据集').closest('button')).toBeDisabled();
 });
 
+test('recovers the draft and HDFS progress from a previous session', async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal('fetch', async () => jsonResponse({items:[],engines:{},hdfs:true,uploads:[{
+    id:'resume',draft:{name:'旧表单',description:'示例',language:'中文',category:'新闻'},
+    filename:'news.jsonl',size:8388608,uploaded:4194304,state:'uploading',
+  }]}));
+  renderWithProviders(<GalleryAdmin/>);
+  await user.click(screen.getByRole('button',{name:'数据广场'}));
+  expect(await screen.findByText('50%')).toBeInTheDocument();
+  await user.click(screen.getByText('继续上传'));
+  const editor = within(await screen.findByRole('dialog'));
+  expect(editor.getByLabelText('名称')).toHaveValue('旧表单');
+  expect(editor.getByLabelText('重新选择原文件')).toBeRequired();
+  expect(editor.getByRole('progressbar')).toHaveAttribute('value','4194304');
+});
+
 test.each([true,false])('empty published gallery has a usable state for models=%s', async models => {
   vi.stubGlobal('fetch', async (url:string) => jsonResponse(url.includes('asset-versions') ? [] :
     {architectures:[],sources:[],storage:'hdfs'}));

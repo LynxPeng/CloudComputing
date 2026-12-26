@@ -4,7 +4,14 @@
 
 `/admin/gallery` 使用管理端会话和写请求头。GET /api/admin/gallery 返回 items、engines 与 hdfs。每个条目包含 id、kind、name、description、published、version、updated_at 和 payload。
 
-POST /api/admin/gallery 新建时省略 id 和 version，编辑时两个字段都传入。kind 为 architecture 时传 recipe（engine、n_layer、n_embd、n_head、n_positions、vocab_size），dataset 时传 language、category 和首次上传或替换时的 content（UTF-8 JSONL 原文）。返回 id、version、published。POST /api/admin/gallery/{entry_id}/publication 传 version 和 published。版本变化返回 409，HDFS 写入失败返回 503。
+POST /api/admin/gallery 新建时省略 id 和 version，编辑时两个字段都传入。kind 为 architecture 时传 recipe（engine、n_layer、n_embd、n_head、n_positions、vocab_size），dataset 时传 language、category 和首次上传或替换时的 upload_id。兼容传入 16 MiB 内的 content，不能和 upload_id 同传。返回 id、version、published。POST /api/admin/gallery/{entry_id}/publication 传 version 和 published。版本变化返回 409，HDFS 写入失败返回 503。
+
+分片接口前缀为 `/api/admin/gallery/uploads`。所有操作要求管理员身份，仅本人能读写会话。管理列表的 uploads 返回本人未保存的上传记录。
+
+1. POST 前缀，传 draft（数据集表单，省略 content、upload_id）、filename、size 和 fingerprint。单文件 1 字节至 1 TiB，按 4 MiB 切片，最后一片可不足。指纹是所有分片的小写 SHA-256 十六进制字符串依序拼接，再对拼接文本计算 SHA-256 小写十六进制值。
+2. GET /{uid} 查看状态。续传先核对大小与指纹。以 uploaded 字节为起点，按顺序 PUT /{uid}/parts/{part}?digest=本片摘要，part 从 0 开始，Content-Type 为 application/octet-stream。相同内容重试安全。请求发送进度和服务端确认量分开显示。
+3. POST /{uid}/complete 返回 202，轮询 GET /{uid}。uploading 表示传输中，merging 和 verifying 分别显示合并、回读进度 verified/size。failed 可重试 complete，invalid 需放弃并改正文件。API 重启后可以再次提交 complete，同一会话只允许一个合并进程。
+4. ready 时使用 upload_id 保存表单。保存后状态为 saved，重复提交同一上传返回原结果。保存冲突先重新读取条目，并明确核对新版本。DELETE /{uid} 放弃未保存的记录并清理其临时目录，合并中或保存后拒绝删除。
 
 对外目录只列已上架条目。架构条目 id 与底层 engine 分离。模型准备提交 gallery_id、gallery_version、architecture（对应 engine）、shape 及 vocab_size。未带条目引用的自定义配置仍需有对应引擎上架。旧任务从已保存配置运行。
 

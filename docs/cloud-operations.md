@@ -1,5 +1,11 @@
 # 云端服务器运维交接
 
+## 公共语料分片上传（2026-12-26）
+
+沿用现有 API 到 WebHDFS 的网络策略与 17 MiB 网关请求上限。每次只传 4 MiB，较慢的上传需按链路调整网关超时。API 进程内的后台任务经 WebHDFS 读分片、写合并文件并回读，PostgreSQL 的 gallery_upload 和 gallery_part 保存会话和确认记录。会话级咨询锁避免重复合并。重启后由管理员从待处理记录继续。
+
+临时分片与合并文件位于 /traincloud/gallery/.upload-{会话 UUID}/。成功后原子重命名到摘要路径或复用同内容文件，并清理临时目录。峰值空间应预算两份逻辑文件再乘副本数。单文件协议上限不代表集群容量。未完成的记录由本人放弃后清理，不按时间自动删除。出现 Pending gallery part cleanup 日志时按 UUID 检查状态和目录，避免删除在途分片或历史版本。数据准备任务还需为临时 SQLite、输出集以及打乱顺序时每条约 8 字节的行号预留工作节点资源。
+
 ## 管理员维护广场（2026-12-26）
 
 云端已更新 traincloud-hdfs/hdfs-internal，允许 traincloud 命名空间内 app=traincloud-api 的 Pod 访问 TCP 9870、9864。API 已验证可读 /traincloud/gallery。升级旧集群时应用 [HA 网络策略](../deploy/cluster/ha/network.yaml)，原有工作任务标签继续使用。

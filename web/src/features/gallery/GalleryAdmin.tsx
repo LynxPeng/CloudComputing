@@ -1,23 +1,33 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Modal } from 'antd';
+import { Button, Modal, Popconfirm } from 'antd';
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { api, post } from '@/shared/api/client';
 import { formatBytes, formatDateTime, type Recipe } from '@/shared/domain/types';
 import type { Source } from '@/shared/api/gallery';
+import { uploadFile, uploads, type Upload, type Progress } from './upload';
 import './admin.css';
 
 type Entry = {
   id: string; version: number; name: string; description: string; published: boolean; updated_at: string;
 } & ({kind:'architecture'; payload:Recipe} | {kind:'dataset'; payload:Source['metadata']});
-type Catalog = {items:Entry[]; engines: Record<string,string>; hdfs:boolean};
-type Draft = { kind:Entry['kind']; item?: Entry };
+type Catalog = {items:Entry[]; engines: Record<string,string>; hdfs:boolean; uploads?:Upload[]};
+type Draft = { kind:Entry['kind']; item?: Entry; session?:Upload };
 type Change = { id:string; version:number; published:boolean };
 const path = '/admin/gallery';
 const sizes = [
   ['n_layer','层数',1,24], ['n_embd','隐藏维度',32,1024], ['n_head','注意力头数',1,16],
   ['n_positions','上下文长度',16,4096], ['vocab_size','词表大小',260,65536],
 ] as const;
+
+function Meter({label,bytes,total,part}: Progress) {
+  const percent = Math.floor(bytes / total * 1000) / 10;
+  return <div className="gallery-meter">
+    <div><strong>{label}</strong><b>{percent}%</b></div>
+    <progress aria-label={label} max={total} value={bytes}/>
+    <div><span>{formatBytes(bytes)} / {formatBytes(total)}</span><span>{part}</span></div>
+  </div>;
+}
 
 function Editor({draft,catalog,close,done}: {
   draft:Draft; catalog:Catalog; close:()=>void; done:(result:Change)=>Promise<void>;
@@ -27,6 +37,13 @@ function Editor({draft,catalog,close,done}: {
   const initial = item?.kind === 'architecture' ? item.payload :
     {engine:'gpt2',n_layer:2,n_embd:128,n_head:4,n_positions:256,vocab_size:2048};
   const source = item?.kind === 'dataset' ? item.payload : null;
+  const [session,remember] = useState(draft.session);
+  const [progress,report] = useState<Progress>();
+  const [paused,pause] = useState(false);
+  const control = useRef<AbortController | null>(null);
+  useEffect(() => () => control.current?.abort(),[]);
+  const resume = draft.session?.draft;
+  const complete = session && session.uploaded === session.size;
   const save = useMutation({
     mutationFn: async (form:FormData) => {
       const common = {kind, name:String(form.get('name')).trim(), description:String(form.get('description')).trim(),
@@ -36,15 +53,18 @@ function Editor({draft,catalog,close,done}: {
           ...Object.fromEntries(sizes.map(([key]) => [key, Number(form.get(key))]))};
         return api<Change>(path,post({...common,recipe}));
       }
-      let content: string | undefined;
       const file = form.get('file');
-      if (file instanceof File && file.name) {
-        if (file.size > 16 * 1024 ** 2) throw new Error('文件不能超过 16 MiB');
-        try {
-          content = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
-        } catch { throw new Error('请上传 UTF-8 编码的 JSONL 文件'); }
+      const data = {...common,category:form.get('category'),language:form.get('language')};
+      const selected = file instanceof File && file.name ? file : undefined;
+      if (selected || session) {
+        pause(false);
+        const controller = new AbortController();
+        control.current = controller;
+        const upload_id = await uploadFile(selected,data,session,controller.signal,remember,report);
+        control.current = null;
+        return api<Change>(path,post({...data,upload_id}));
       }
-      return api<Change>(path,post({...common,content,category:form.get('category'),language:form.get('language')}));
+      return api<Change>(path,post(data));
     },
     onSuccess: done,
   });
@@ -55,11 +75,12 @@ function Editor({draft,catalog,close,done}: {
   return <Modal open title={(item ? '编辑' : '添加') + (model ? '模型架构' : '原始数据集')} width={660}
     onCancel={close} closable={!save.isPending} maskClosable={false} keyboard={!save.isPending} footer={null}>
     <form className="gallery-editor" onSubmit={submit}>
+      <fieldset disabled={save.isPending}>
       <label className="form-field"><span>名称</span>
-        <input name="name" required maxLength={100} defaultValue={item?.name} />
+        <input name="name" required maxLength={100} defaultValue={resume?.name ?? item?.name} />
       </label>
       <label className="form-field"><span>说明</span>
-        <textarea name="description" required rows={2} maxLength={500} defaultValue={item?.description} />
+        <textarea name="description" required rows={2} maxLength={500} defaultValue={resume?.description ?? item?.description} />
       </label>
       {model ? <>
         <div className="gallery-inputs">
@@ -77,25 +98,34 @@ function Editor({draft,catalog,close,done}: {
       </> : <>
         <div className="gallery-inputs">
           <label className="form-field"><span>语言</span>
-            <input required maxLength={32} name="language" defaultValue={source?.language} placeholder="例如：中文" />
+            <input required maxLength={32} name="language" defaultValue={resume?.language ?? source?.language} placeholder="例如：中文" />
           </label>
           <label className="form-field"><span>分类</span>
-            <input required maxLength={48} name="category" defaultValue={source?.category} placeholder="例如：指令问答" />
+            <input required maxLength={48} name="category" defaultValue={resume?.category ?? source?.category} placeholder="例如：指令问答" />
           </label>
         </div>
         {source && <p>当前文件 · {source.rows.toLocaleString()} 条 · {formatBytes(source.bytes)} · {source.fields.join('、')}</p>}
-        <label className="form-field"><span>{item ? '替换文件（留空保留当前版本）' : '原始数据文件'}</span>
-          <input type="file" name="file" accept=".jsonl,.ndjson" required={!item} disabled={!catalog.hdfs} />
-        </label>
-        <p>{catalog.hdfs ? '保存时直接写入 HDFS 并校验。仅支持 UTF-8 JSONL，最大 16 MiB，每行一个对象，各行字段须一致。' :
-          'HDFS 未启用，暂时不能上传或替换文件。'}</p>
+        {!complete && <label className="form-field"><span>{draft.session ? '重新选择原文件' : item ? '替换文件（留空保留当前版本）' : '原始数据文件'}</span>
+          <input type="file" name="file" accept=".jsonl,.ndjson" required={!item || !!session} disabled={!catalog.hdfs} />
+        </label>}
+        {session && <p>{session.filename} · HDFS 已确认 {formatBytes(session.uploaded)} / {formatBytes(session.size)}</p>}
+        {resume && item && resume.version !== item.version &&
+          <div className="alert alert-warn">条目已更新到版本 {item.version}。请核对表单，保存将覆盖当前版本。</div>}
+        {!session && <p>{catalog.hdfs ? 'UTF-8 JSONL，每行一个对象，字段一致。单文件最大 1 TiB，按 4 MiB 分片，刷新后可在数据广场续传。' :
+          'HDFS 未启用，暂时不能上传或替换文件。'}</p>}
       </>}
+      </fieldset>
       {item?.published && <div className="alert alert-warn">该条目已上架。保存后新内容立即可见，已登记的版本和已提交的任务保持不变。</div>}
-      {save.error && <div className="alert alert-danger" role="alert">{save.error.message}</div>}
+      {save.isPending && progress && <Meter {...progress}/>}
+      {!save.isPending && session && <Meter label={paused ? '已暂停' : '已确认分片'} bytes={session.uploaded} total={session.size}/>}
+      {save.error && !paused && <div className="alert alert-danger" role="alert">{save.error.message}</div>}
       <div className="gallery-controls">
-        <Button disabled={save.isPending} onClick={close}>取消</Button>
-        <Button htmlType="submit" type="primary" loading={save.isPending} disabled={!model && !item && !catalog.hdfs}>
-          {item ? '保存修改' : '保存草稿'}
+        {save.isPending && progress && progress.label !== '正在保存目录' ?
+          <Button onClick={() => {pause(true);control.current?.abort();}}>{complete ? '稍后查看' : '暂停上传'}</Button>
+          : <Button disabled={save.isPending} onClick={close}>{session ? '关闭' : '取消'}</Button>}
+        <Button htmlType="submit" type="primary" loading={save.isPending}
+          disabled={session?.state === 'invalid' || (!model && !item && !catalog.hdfs)}>
+          {session && !complete ? '继续上传' : item ? '保存修改' : '保存草稿'}
         </Button>
       </div>
     </form>
@@ -123,6 +153,10 @@ export default function GalleryAdmin() {
     mutationFn: (item:Entry) => api<Change>(path+'/'+item.id+'/publication',post({version:item.version,published:!item.published})),
     onSuccess:updated,
   });
+  const discard = useMutation({
+    mutationFn:(id:string) => api(uploads+'/'+id,{method:'DELETE'}),
+    onSuccess:() => catalog.refetch(),
+  });
   const model = kind === 'architecture';
   const items = catalog.data?.items.filter(i => i.kind === kind) ?? [];
   const list = items.filter(i => (filter === 'all' || i.published === (filter === 'published')) &&
@@ -147,6 +181,23 @@ export default function GalleryAdmin() {
     {notice && <div role="status" className="gallery-notice">{notice}</div>}
     {catalog.data && <>
       {!model && !catalog.data.hdfs && <div className="alert alert-warn">HDFS 未启用，上传功能暂不可用。</div>}
+      {!model && catalog.data.uploads?.map(u => {
+        const processing = u.state === 'merging' || u.state === 'verifying';
+        const labels = {uploading:'已确认分片',merging:'合并分片',verifying:'校验文件',invalid:'文件无效',
+          failed:'处理失败',ready:'待保存',saved:'已保存'};
+        return <section key={u.id} className="gallery-pending">
+          <div><strong>{u.draft.name}</strong><p>{u.filename}</p>{u.error && <p role="alert">{u.error}</p>}</div>
+          <Meter label={labels[u.state]} bytes={processing ? u.verified : u.uploaded} total={u.size}/>
+          <div className="gallery-controls">
+            <Popconfirm title="放弃上传并清理已传分片？" okText="放弃上传" cancelText="保留" onConfirm={() => discard.mutate(u.id)}>
+              <Button danger type="text">放弃</Button>
+            </Popconfirm>
+            <Button disabled={!catalog.data?.hdfs || u.state === 'invalid'} onClick={() => edit({kind,session:u,
+              item:items.find(i => i.id === u.draft.id)})}>{u.uploaded < u.size ? '继续上传' : '继续处理'}</Button>
+          </div>
+        </section>;
+      })}
+      {!model && discard.error && <div role="alert">{discard.error.message}</div>}
       <section className="gallery-stock">
         <div className="gallery-toolbar">
           <strong>已上架 {items.filter(i => i.published).length} / {items.length}</strong>
@@ -181,7 +232,7 @@ export default function GalleryAdmin() {
         </table></div>
         {!list.length && <div className="empty-card">没有匹配的条目</div>}
       </section>
-      {draft && <Editor draft={draft} catalog={catalog.data} close={() => edit(undefined)} done={updated} />}
+      {draft && <Editor draft={draft} catalog={catalog.data} close={() => {edit(undefined);void catalog.refetch();}} done={updated} />}
       {target && <Modal open title={(target.published?'下架':'上架')+'「'+target.name+'」'}
         okText={target.published?'确认下架':'确认上架'} cancelText="取消" confirmLoading={change.isPending}
         okButtonProps={{danger:target.published}} onCancel={() => confirm(undefined)} onOk={() => change.mutate(target)}>

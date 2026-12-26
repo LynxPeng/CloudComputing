@@ -249,6 +249,15 @@ def build_collection(origin, password, data, contract, live):
     get("admin/cluster", "b.status === 'partial' && b.sources.nodes === 'unavailable'")
     get("admin/components", "b.items.length === 6")
     get("admin/gallery", "b.items.length >= 6 && !!b.engines.gpt2")
+    # This collection has no HDFS. The isolated HTTP runner also exercises successful writes.
+    url = "admin/gallery/uploads"
+    missing = "/api/" + url + "/50f21561-02e6-41cd-a438-18a7bfac6d37"
+    post(url, {"filename":"raw.jsonl", "fingerprint":"0"*64, "size":1, "draft":{
+        "kind":"dataset","name":"raw","language":"zh","category":"demo","description":"demo"}}, 503)
+    request("GET", missing, 404)
+    request("PUT", missing + "/parts/0?digest="+"0"*64, 503, body="x", content_type="application/octet-stream")
+    request("POST", missing + "/complete", 503)
+    request("DELETE", missing, 503)
     post("admin/gallery", {"name":"小型实验", "description":"架构测试", "kind":"architecture",
          "recipe":{"engine":"gpt2"}}, 200, "!b.published && b.version === 1", save=("template_id", "id"))
     post("admin/gallery/{{template_id}}/publication", {"published":True, "version":1}, 200, "b.published")

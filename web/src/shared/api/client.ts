@@ -39,6 +39,10 @@ export async function apiResponse(path: string, options?: RequestInit): Promise<
     headers,
   });
 
+  return checked(response);
+}
+
+async function checked(response: Response) {
   if (!response.ok) {
     if (response.status === 401) {
       notifyUnauthorized();
@@ -61,6 +65,28 @@ export async function apiResponse(path: string, options?: RequestInit): Promise<
   }
 
   return response;
+}
+
+export async function putBinary<T>(path: string, data: Blob, signal: AbortSignal,
+  progress: (bytes: number) => void): Promise<T> {
+  signal.throwIfAborted();
+  const response = await new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    xhr.open('PUT', '/api' + path);
+    xhr.setRequestHeader('X-TrainCloud-Request', '1');
+    xhr.setRequestHeader('X-TrainCloud-Portal', resolvePage(window.location.pathname).portal);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.timeout = 300000;
+    xhr.upload.onprogress = e => progress(e.loaded);
+    xhr.onload = () => resolve(new Response(xhr.responseText, {status:xhr.status}));
+    xhr.onerror = xhr.ontimeout = () => reject(new Error('网络中断，请检查连接后继续上传'));
+    xhr.onabort = () => reject(signal.reason);
+    xhr.onloadend = () => signal.removeEventListener('abort', abort);
+    signal.addEventListener('abort', abort, {once:true});
+    xhr.send(data);
+  });
+  return (await checked(response)).json();
 }
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {

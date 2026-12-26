@@ -26,6 +26,7 @@ from traincloud.operations import router as operations_router
 from traincloud.hub_api import router as hub_router
 from traincloud.official_examples import router as examples_router
 from traincloud.gallery import router as gallery_router, admin_router as gallery_admin_router, seed_gallery
+from traincloud.gallery_uploads import router as gallery_upload_router
 from traincloud.accounts import AccountStore
 from traincloud.asset_api import authorize_upload_collection, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
@@ -55,6 +56,7 @@ app.include_router(hub_router)
 app.include_router(examples_router)
 app.include_router(gallery_router)
 app.include_router(gallery_admin_router)
+app.include_router(gallery_upload_router)
 
 
 @app.exception_handler(RequestValidationError)
