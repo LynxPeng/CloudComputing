@@ -53,17 +53,47 @@ def jsonl_rows(raw):
 def parquet_rows(raw, columns):
     from pyarrow.parquet import ParquetFile
 
-    source = ParquetFile(io.BytesIO(raw))
+    source = ParquetFile(raw if isinstance(raw, Path) else io.BytesIO(raw))
     if missing := set(columns) - set(source.schema_arrow.names):
         raise ValueError(f"Missing Parquet columns: {', '.join(sorted(missing))}")
     size = sum(source.metadata.row_group(index).total_byte_size for index in range(source.num_row_groups))
-    if size > 128 * 1024 * 1024:
+    if not isinstance(raw, Path) and size > 128 * 1024 * 1024:
         raise ValueError("Expanded Parquet data exceeds 128 MiB")
     number = 0
-    for batch in source.iter_batches(batch_size=1024, columns=list(columns)):
+    for batch in source.iter_batches(batch_size=1024, columns=list(columns), use_threads=False):
         for row in batch.to_pylist():
             number += 1
             yield number, row
+
+
+def private_rows(asset, fields):
+    from traincloud import hdfs
+
+    owner = os.getenv("PRIVATE_DATASET_OWNER")
+    if not owner or os.getenv("GALLERY_HDFS") != "true":
+        raise ValueError("Private dataset requires an authorized HDFS task")
+    path, digest, fmt = hdfs.private_source(asset["path"], owner, asset["id"])
+
+    def stream():
+        with hdfs.tenant(owner):
+            if fmt == "parquet":
+                with TemporaryDirectory() as directory:
+                    local = Path(directory) / "input.parquet"
+                    hdfs.download(path, local, digest)
+                    yield from parquet_rows(local, dict.fromkeys(fields.values()))
+            else:
+                yield from jsonl_stream(verified_blocks(path, digest))
+    return stream(), digest, fmt
+
+
+def verified_blocks(path, digest):
+    from traincloud.hdfs import chunks
+    checksum = hashlib.sha256()
+    for block in chunks(path):
+        checksum.update(block)
+        yield block
+    if checksum.hexdigest() != digest:
+        raise ValueError("Dataset checksum mismatch")
 
 
 def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = None) -> dict:
@@ -80,6 +110,12 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
     if not (math.isfinite(validation + test) and 0 <= validation and 0 <= test and validation + test < 1):
         raise ValueError("Split fractions must be nonnegative and sum to less than one")
 
+    if asset["path"].startswith("hdfs-private/"):
+        rows, digest, fmt = private_rows(asset, fields)
+        with closing(rows), closing(sqlite3.connect("")) as db:
+            result = split_rows(db, rows, output, config, fields, validation, test, fmt)
+        return {**result, "source_storage": "hdfs", "source_sha256": digest, "asset_id": str(asset_id),
+                "dataset": output.relative_to(root).as_posix(), "source_format": fmt}
     direct = re.fullmatch(r"hdfs-gallery/([0-9a-f]{64})\.jsonl", asset["path"])
     if direct and os.getenv("GALLERY_HDFS") != "true":
         raise ValueError("此公共数据版本需要 HDFS")
@@ -89,18 +125,8 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
     storage = "shared"
     gallery = re.fullmatch(r"gallery/[a-z0-9-]+/([0-9a-f]{64})/raw.jsonl", asset["path"])
     if direct:
-        from traincloud.hdfs import chunks
         digest = direct[1]
-
-        def verified():
-            checksum = hashlib.sha256()
-            for block in chunks(f"/traincloud/gallery/{digest}.jsonl"):
-                checksum.update(block)
-                yield block
-            if checksum.hexdigest() != digest:
-                raise ValueError("Gallery source checksum mismatch")
-
-        rows = jsonl_stream(verified())
+        rows = jsonl_stream(verified_blocks(f"/traincloud/gallery/{digest}.jsonl", digest))
         storage = "hdfs"
     elif gallery and os.getenv("GALLERY_HDFS") == "true":
         from traincloud.hdfs import publish, download

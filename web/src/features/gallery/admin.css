@@ -20,11 +20,6 @@
 .gallery-pending > div:first-child { flex:1 1 220px; overflow-wrap:anywhere; }
 .gallery-pending p { color:var(--ink-secondary); font-size:13px; margin:6px 0 0; }
 .gallery-pending p[role=alert] { color:#ad2828; }
-.gallery-meter { flex:2 1 240px; min-width:0; }
-.gallery-meter div { display:flex; justify-content:space-between; font-size:13px; gap:8px; }
-.gallery-meter div:last-child { color:var(--ink-secondary); font-variant-numeric:tabular-nums; }
-.gallery-meter progress { display:block; width:100%; height:9px; margin:7px 0; accent-color:#086ac1; }
-.gallery-meter b { color:#086ac1; }
 .gallery-editor .form-field { margin:0; min-width:0; }
 .gallery-editor .form-field :is(input,select,textarea) { width:100%; max-width:100%; }
 .gallery-editor .form-field input[type=file] { padding:9px; height:auto; }

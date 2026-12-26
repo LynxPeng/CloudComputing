@@ -157,11 +157,10 @@ export function useCreateExperimentBatch() {
 
 export async function uploadComposerAsset(
   file: File,
-  kind: 'dataset' | 'reward' | 'model',
+  kind: 'reward' | 'model',
 ): Promise<
   | { kind: 'reward'; id: string; name: string; functions: string[] }
   | { kind: 'model'; id: string; name: string; bytes: number }
-  | { kind: 'dataset'; id: string; name: string; bytes: number; format: string }
 > {
   if (kind === 'reward') {
     const response = await api<{ plugin_id: string; functions: string[] }>(
@@ -170,27 +169,10 @@ export async function uploadComposerAsset(
     );
     return { kind: 'reward', id: response.plugin_id, name: file.name, functions: response.functions ?? ['reward'] };
   }
-  if (kind === 'model') {
-    const response = await api<{ asset_id: string; version_id: string; bytes: number }>('/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/gzip' },
-      body: file,
-    });
-    return { kind: 'model', id: response.version_id, name: file.name, bytes: response.bytes ?? file.size };
-  }
-  const isParquet = file.name.toLowerCase().endsWith('.parquet');
-  const response = await api<{ asset_id: string; version_id: string; bytes: number; source_format: string }>('/datasets', {
+  const response = await api<{ asset_id: string; version_id: string; bytes: number }>('/models', {
     method: 'POST',
-    headers: {
-      'Content-Type': isParquet ? 'application/vnd.apache.parquet' : 'application/x-ndjson',
-    },
+    headers: { 'Content-Type': 'application/gzip' },
     body: file,
   });
-  return {
-    kind: 'dataset',
-    id: response.version_id,
-    name: file.name,
-    bytes: response.bytes ?? file.size,
-    format: (response.source_format ?? (isParquet ? 'parquet' : 'jsonl')).toUpperCase(),
-  };
+  return { kind: 'model', id: response.version_id, name: file.name, bytes: response.bytes ?? file.size };
 }

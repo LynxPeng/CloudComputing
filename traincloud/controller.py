@@ -125,7 +125,7 @@ class Controller:
                     return
                 inputs = catalog.worker_inputs(connection, run_id)
                 if (self.settings.webhdfs and run["stage"] == "prepare-data"
-                        and inputs.get("source", {}).get("path", "").startswith(("gallery/", "hdfs-gallery/"))):
+                        and inputs.get("source", {}).get("path", "").startswith(("gallery/", "hdfs-gallery/", "hdfs-private/"))):
                     template = job_spec["spec"]["template"]
                     template["metadata"]["labels"]["traincloud.io/webhdfs"] = "enabled"
                     template["spec"]["containers"][0]["env"].append({"name": "GALLERY_HDFS", "value": "true"})

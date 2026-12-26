@@ -89,12 +89,10 @@ export function useUploadAsset() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
-      kind,
       file,
       name,
       collectionId,
     }: {
-      kind: 'dataset' | 'model';
       file: File;
       name?: string;
       collectionId?: string;
@@ -108,16 +106,6 @@ export function useUploadAsset() {
         params.set('name', file.name.replace(/\.(jsonl|ndjson|parquet|tar\.gz|tgz)$/i, '').slice(0, 128));
       }
       const queryStr = params.toString() ? `?${params.toString()}` : '';
-      if (kind === 'dataset') {
-        const isParquet = file.name.toLowerCase().endsWith('.parquet');
-        return api<{ asset_id: string; version_id: string }>(`/datasets${queryStr}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': isParquet ? 'application/vnd.apache.parquet' : 'application/x-ndjson',
-          },
-          body: file,
-        });
-      }
       return api<{ asset_id: string; version_id: string }>(`/models${queryStr}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/gzip' },

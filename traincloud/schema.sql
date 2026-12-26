@@ -84,6 +84,8 @@ CREATE TABLE IF NOT EXISTS gallery_upload (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS gallery_upload_owner ON gallery_upload(owner_id) WHERE result IS NULL;
+ALTER TABLE gallery_upload ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'gallery'
+    CHECK (scope IN ('gallery','private'));
 CREATE TABLE IF NOT EXISTS gallery_part (
     upload_id UUID NOT NULL REFERENCES gallery_upload(id) ON DELETE CASCADE,
     part INTEGER NOT NULL,

@@ -5,7 +5,9 @@ import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { api, post } from '@/shared/api/client';
 import { formatBytes, formatDateTime, type Recipe } from '@/shared/domain/types';
 import type { Source } from '@/shared/api/gallery';
-import { uploadFile, uploads, type Upload, type Progress } from './upload';
+import { uploadFile, uploads, type Upload } from '@/shared/api/chunkUpload';
+import type { Progress } from '@/shared/api/chunkUpload';
+import { UploadMeter as Meter } from '@/shared/ui/UploadMeter';
 import './admin.css';
 
 type Entry = {
@@ -19,15 +21,6 @@ const sizes = [
   ['n_layer','层数',1,24], ['n_embd','隐藏维度',32,1024], ['n_head','注意力头数',1,16],
   ['n_positions','上下文长度',16,4096], ['vocab_size','词表大小',260,65536],
 ] as const;
-
-function Meter({label,bytes,total,part}: Progress) {
-  const percent = Math.floor(bytes / total * 1000) / 10;
-  return <div className="gallery-meter">
-    <div><strong>{label}</strong><b>{percent}%</b></div>
-    <progress aria-label={label} max={total} value={bytes}/>
-    <div><span>{formatBytes(bytes)} / {formatBytes(total)}</span><span>{part}</span></div>
-  </div>;
-}
 
 function Editor({draft,catalog,close,done}: {
   draft:Draft; catalog:Catalog; close:()=>void; done:(result:Change)=>Promise<void>;

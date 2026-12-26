@@ -2,8 +2,10 @@
 import hashlib
 import json
 import os
+import re
 import time
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from http.client import HTTPConnection, HTTPException
 from io import BytesIO
 from pathlib import Path
@@ -14,6 +16,37 @@ from uuid import UUID, uuid4
 DOMAIN = "dfs.traincloud-hdfs.svc.cluster.local"
 NAMENODES = tuple(f"nn-{i}.{DOMAIN}" for i in range(2))
 DATANODES = {f"dn-{i}.{DOMAIN}" for i in range(2)}
+_tenant = ContextVar("hdfs_tenant", default=None)
+
+
+def private_root(owner):
+    return f"/traincloud/private/{UUID(str(owner))}"
+
+
+def private_source(path, owner, version):
+    prefix = f"hdfs-private/{UUID(str(owner))}/{UUID(str(version))}-"
+    match = re.fullmatch(re.escape(prefix) + r"([0-9a-f]{64})\.(jsonl|parquet)", path)
+    if not match:
+        raise ValueError("Private dataset does not belong to this task or version")
+    return private_root(owner) + "/" + path.split("/")[-1], match[1], match[2]
+
+
+@contextmanager
+def tenant(owner, *, create=False):
+    """Only accept the server-resolved account or the controller's task owner."""
+    uid = UUID(str(owner))
+    token = _tenant.set(uid)
+    try:
+        if create:
+            path = private_root(uid)
+            if not operation(path, "MKDIRS", "PUT", permission="700")["boolean"]:
+                raise WebHDFSError("Could not create private directory")
+            status = operation(path, "GETFILESTATUS")["FileStatus"]
+            if (status["owner"], status["permission"], status["type"]) != ("tc" + uid.hex, "700", "DIRECTORY"):
+                raise WebHDFSError("Unexpected private directory owner or permissions")
+        yield
+    finally:
+        _tenant.reset(token)
 
 
 def target(location, path):
@@ -61,7 +94,15 @@ def _request(host, path, op, method, query, timeout):
 def operation(path, op, method="GET", **params):
     # CREATE only asks the NameNode for a redirect. Never replay a DataNode
     # upload here. RENAME and DELETE only address unique temporary paths.
-    query = urlencode({"op": op, "user.name": "traincloud", **params})
+    uid = _tenant.get()
+    if uid is not None:
+        root = private_root(uid)
+        for candidate in (path, params.get("destination", path)):
+            if (candidate != root and not candidate.startswith(root + "/")) or ".." in candidate.split("/"):
+                raise WebHDFSError("Private path outside tenant directory")
+    elif path.startswith("/traincloud/private/"):
+        raise WebHDFSError("Missing private storage identity")
+    query = urlencode({"op": op, **params, "user.name": "tc" + uid.hex if uid else "traincloud"})
     deadline = time.monotonic() + 60
     delay = 0.5
     last = None

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test, vi } from 'vitest';
-import { chunkSize, uploadFile, type Upload } from '@/features/gallery/upload';
+import { chunkSize, uploadFile, type Upload } from '@/shared/api/chunkUpload';
 import { api, putBinary } from '@/shared/api/client';
 
 vi.mock('@/shared/api/client', () => ({ api:vi.fn(), putBinary:vi.fn(), post:(data:object)=>({body:JSON.stringify(data)}) }));

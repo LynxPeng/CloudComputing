@@ -250,7 +250,7 @@ def manage(request: Request, account: Admin):
         items = conn.execute("""SELECT id,kind,name,description,published,version,payload,updated_at
                                 FROM gallery_entry ORDER BY created_at,id""").fetchall()
         uploads = conn.execute(f"""SELECT {UPLOAD_COLUMNS} FROM gallery_upload
-            WHERE owner_id=%s AND result IS NULL ORDER BY updated_at DESC""", (account.id,)).fetchall()
+            WHERE owner_id=%s AND scope='gallery' AND result IS NULL ORDER BY updated_at DESC""", (account.id,)).fetchall()
     return {"items": items, "engines": ENGINES, "hdfs": enabled(), "uploads": uploads}
 
 
@@ -262,7 +262,7 @@ def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin)
         if body.content is not None:
             raise HTTPException(422, "不能同时提交分片和原文")
         with db.connect() as conn:
-            session = conn.execute("""SELECT * FROM gallery_upload WHERE id=%s AND owner_id=%s FOR UPDATE""",
+            session = conn.execute("""SELECT * FROM gallery_upload WHERE id=%s AND owner_id=%s AND scope='gallery' FOR UPDATE""",
                                    (UUID(body.upload_id), account.id)).fetchone()
             if not session or session["draft"]["id"] != body.id:
                 raise HTTPException(404, "未找到该条目的上传记录")

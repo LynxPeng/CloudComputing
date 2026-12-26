@@ -149,6 +149,13 @@ def build_collection(origin, password, data, contract, live):
     get("overview", "b.activity.length === 7 && b.tasks.total === 3 && b.assets.report === 1")
 
     # Asset IDs are captured from real responses for subsequent queue and ownership checks.
+    get("datasets/uploads", "!b.hdfs && !b.uploads.length")
+    absent = "/api/datasets/uploads/7db4d70d-f734-4160-8d3b-f78444916ed6"
+    post("datasets/uploads", {"filename":"personal.jsonl","fingerprint":"0"*64,"size":1,"draft":{}},503)
+    request("GET", absent, 404)
+    request("PUT", absent+"/parts/0?digest="+"0"*64,503,body="x",content_type="application/octet-stream")
+    request("POST", absent+"/complete",503)
+    request("DELETE", absent,503)
     post("datasets?name=examples", '{"text":"one"}' + "\n", 201,
          "b.bytes === 15 && b.version_id === b.asset_id",
          content_type="application/x-ndjson", save=("raw", "version_id"))

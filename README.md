@@ -247,6 +247,14 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 内置语料在启用 WEBHDFS_ENABLED 后，首次处理时写入双副本 `/traincloud/gallery/<sha256>.jsonl`，之后复用，读取时校验 SHA-256。内置语料保留共享卷原件，未启用 HDFS 时从共享卷读取。训练阶段选择 HDFS 读取处理后的分集属于独立配置。
 
+## 个人数据集上传
+
+登录后打开「数据集 → 上传数据集」，或在创建实验时选择「上传或续传个人数据集」。可以新建数据集或从已有数据集「上传新版本」。云端按 4 MiB 分片写入个人 HDFS 目录。页面展示百分比、分片号、已传字节和 HDFS 已确认量。支持 UTF-8 JSONL、NDJSON 和 Parquet。协议上限为 1 TiB，JSONL 单行最大 16 MiB。实际容量还受集群剩余空间、双副本和合并临时空间限制。
+
+上传时可暂停，刷新后可从「数据集 → 查看并续传」或两个上传入口找回记录。重新选择原文件后浏览器核对指纹，只补传未确认的片段。全部分片确认后无需重选文件，点「继续处理」可恢复合并。回读校验通过后自动登记为个人原始数据版本。Parquet 上传校验文件头尾及摘要，列映射和完整解码在数据准备任务执行。待处理的临时文件可点「放弃」清理。
+
+云端也将旧接口上传的小文件存入私有 HDFS。未启用 HDFS 的独立部署继续使用 16 MiB 以内的共享卷直传。已有共享卷版本仍可读取。部署前按[集群说明](deploy/cluster/README.md#3-hdfs)初始化私有根目录。此部署假定 WebHDFS 只对可信服务开放。
+
 ## 广场管理
 
 管理员登录 `/admin/gallery`，在模型广场和数据广场之间切换。新条目先保存为草稿，再点击上架并确认。编辑在线条目会立即生效，也可以先下架再修改。下架阻止新用户选用，已登记的个人数据版本和已提交任务不受影响。重启不会重置目录。
@@ -284,7 +292,7 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | 按种类和格式直接分页查询版本 | `GET /api/asset-versions?kind=model&format=checkpoint&limit=100&offset=0` |
 | 将检查点登记为命名模型 | `POST /api/asset-versions/{id}/promote`，传 `name` 新建模型资产，或传 `target_asset_id` 向自己的模型资产追加版本 |
 | 下载模型版本、检查点权重包或评估报告 | `GET /api/asset-versions/{id}/download` |
-| 上传数据或模型 | `POST /api/datasets` 或 `POST /api/models`。传 `collection_id` 可在现有资产下追加版本，响应统一含 `asset_id` 与 `version_id` |
+| 上传数据或模型 | [个人分片上传](docs/frontend-backend-handoff.md#个人数据集上传)使用 `/api/datasets/uploads`。保留小文件 `POST /api/datasets` 和模型 `POST /api/models`。传 `collection_id` 可在本人现有资产下追加版本，结果包含 `asset_id` 与 `version_id` |
 | 查看、提交独立任务 | `GET` 或 `POST /api/tasks`，`GET /api/tasks/{id}` |
 | 查看各阶段的单节点资源容量 | `GET /api/container-capacity`，详见[容器配置](#容器配置) |
 | 创建实验队列（支持原子批量编排）并追加任务 | `POST /api/experiments`（可附带 `tasks` 数组，通过 `{"task_index": i}` 引用本批前置阶段输出），`POST /api/experiments/{id}/tasks` |

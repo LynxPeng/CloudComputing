@@ -1,5 +1,14 @@
 # TrainCloud 前后端交接文档
 
+## 个人数据集上传
+
+两个普通用户入口共用 `/api/datasets/uploads`。服务端从会话解析账号，不接受调用方传入租户、存储路径或 Hadoop 用户名。读写须满足现有登录和写请求头规则。个人与公共会话独立，访问其他账号或用途的上传记录返回 404。
+
+1. GET 前缀返回 hdfs 和 uploads。列表只含本人未完成的记录。POST 前缀传 filename、size、fingerprint 和 draft，draft 可传 name 或本人的数据集 collection_id。切片和指纹算法同下方管理员流程。
+2. PUT /{uid}/parts/{part}?digest=本片小写摘要，原始二进制，按 4 MiB 递增。GET /{uid} 返回进度，uploaded 表示服务端已确认字节。重新选择文件后核对大小与指纹。DELETE /{uid} 清理该会话，不允许删除已保存版本。
+3. POST /{uid}/complete 接受请求后返回 202。轮询 GET /{uid}，merging、verifying 以 verified 显示阶段进度。failed 可重新提交，invalid 需更正文件。saved 时直接使用 result.asset_id 和 result.version_id，重复提交 complete 复用结果。任务 inputs.source 使用 version_id。
+4. 启用 HDFS 时，旧 POST /api/datasets 也使用私有目录，最大 16 MiB。HDFS 错误不触发共享卷重试。未启用 HDFS 的旧部署保留直传。浏览器计算指纹需要 HTTPS 或 localhost。
+
 ## 管理员维护广场
 
 `/admin/gallery` 使用管理端会话和写请求头。GET /api/admin/gallery 返回 items、engines 与 hdfs。每个条目包含 id、kind、name、description、published、version、updated_at 和 payload。

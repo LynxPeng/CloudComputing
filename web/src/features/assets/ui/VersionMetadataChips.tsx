@@ -40,6 +40,8 @@ export function VersionMetadataChips({ version }: { version: AssetVersion }) {
   const params = asNumber(meta.parameters);
   if (params !== undefined) chips.push({ label: '参数量', value: formatParameters(params) });
   const bytes = asNumber(meta.bytes);
+  if (meta.storage === 'hdfs') chips.push({label:'存储',value:meta.source_format ? '个人 HDFS' : 'HDFS'});
+  if (typeof meta.rows === 'number') chips.push({label:'记录数',value:meta.rows.toLocaleString()});
   if (bytes !== undefined) chips.push({ label: '文件大小', value: formatBytes(bytes) });
   const sourceFormat = asString(meta.source_format);
   if (sourceFormat) chips.push({ label: '原始格式', value: sourceFormat.toUpperCase() });

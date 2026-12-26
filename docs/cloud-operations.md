@@ -1,5 +1,11 @@
 # 云端服务器运维交接
 
+## 个人原始数据（2026-12-26）
+
+本集群已按[集群说明](../deploy/cluster/README.md#3-hdfs)建立 /traincloud/private，归 hadoop，权限 1733。已确认 dfs.permissions.enabled 为 true。使用临时身份创建 700 子目录，第二个身份访问其内部路径的 WebHDFS 请求收到 403。WebHDFS 采用简单认证，依赖集群内可信调用者与网络隔离，不能为用户开放直连。
+
+个人上传会话存于 gallery_upload，scope 为 private。目录名使用账号 UUID，文件名含版本 UUID 和 SHA-256。数据准备任务由控制器传递 PRIVATE_DATASET_OWNER，按真实任务归属核对路径，不挂载原始文件。运维核对 HDFS 路径、目录属主、上传会话及 asset_version.storage_path 时须同时匹配所有者与版本。禁止跨租户按哈希合并。旧共享卷版本不迁移。未完成上传与成功版本均计入 HDFS 占用，合并需预留额外副本空间。
+
 ## 公共语料分片上传（2026-12-26）
 
 沿用现有 API 到 WebHDFS 的网络策略与 17 MiB 网关请求上限。每次只传 4 MiB，较慢的上传需按链路调整网关超时。API 进程内的后台任务经 WebHDFS 读分片、写合并文件并回读，PostgreSQL 的 gallery_upload 和 gallery_part 保存会话和确认记录。会话级咨询锁避免重复合并。重启后由管理员从待处理记录继续。

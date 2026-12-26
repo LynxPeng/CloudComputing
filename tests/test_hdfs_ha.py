@@ -1,6 +1,7 @@
 import io
 import unittest
 from unittest.mock import Mock, patch, call
+from uuid import uuid4
 
 from traincloud import hdfs
 
@@ -19,6 +20,21 @@ def server(*responses):
 
 
 class NameNodeFailoverTests(unittest.TestCase):
+    def test_private_identity_and_rename_boundary(self):
+        a,b = uuid4(),uuid4()
+        first,second = hdfs.private_root(a),hdfs.private_root(b)
+        with patch("traincloud.hdfs._request",return_value={}) as request:
+            with self.assertRaises(hdfs.WebHDFSError):
+                hdfs.operation(first,"GETFILESTATUS")
+            with hdfs.tenant(a):
+                with self.assertRaises(hdfs.WebHDFSError):
+                    hdfs.operation(second,"OPEN")
+                with self.assertRaises(hdfs.WebHDFSError):
+                    hdfs.operation(first+"/data","RENAME","PUT",destination=second+"/data")
+                hdfs.operation(first,"GETFILESTATUS")
+                self.assertIn("user.name=tc"+a.hex,request.call_args.args[4])
+            hdfs.operation("/traincloud/gallery","GETFILESTATUS")
+            self.assertIn("user.name=traincloud",request.call_args.args[4])
     @patch("traincloud.hdfs.HTTPConnection")
     def test_skip_standby_without_modifying_it(self, connect):
         standby = server(reply(405))

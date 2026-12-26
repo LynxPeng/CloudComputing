@@ -85,7 +85,17 @@ def scope_artifacts(job, run, inputs, resume):
     for resource in (job, template):
         resource["metadata"]["labels"]["traincloud.io/tenant"] = str(run["owner_id"])
     mounts = template["spec"]["containers"][0]["volumeMounts"]
-    paths = {item["path"] for item in inputs.values() if not item["path"].startswith("hdfs-gallery/")}
+    paths = set()
+    for slot, item in inputs.items():
+        if item["path"].startswith("hdfs-private/"):
+            from traincloud.hdfs import private_source
+            if slot != "source" or run["stage"] != "prepare-data" or item["format"] != "raw_dataset":
+                raise ValueError("Invalid private dataset input")
+            private_source(item["path"], run["owner_id"], item["id"])
+            template["spec"]["containers"][0]["env"].append(
+                {"name": "PRIVATE_DATASET_OWNER", "value": str(run["owner_id"])})
+        elif not item["path"].startswith("hdfs-gallery/"):
+            paths.add(item["path"])
     if resume:
         paths.add(resume)
     for item in inputs.values():

@@ -21,6 +21,7 @@ import {
   type PipelineStage as Stage,
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
+import { DatasetUpload } from '@/shared/ui/DatasetUpload';
 import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog } from '../api/launcherApi';
 import { TaskStageParams } from './TaskStageParams';
 import { modelSettings } from '@/shared/api/gallery';
@@ -109,6 +110,7 @@ export function Composer({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [dataset, setDataset] = useState<UploadedDataset | null>(null);
+  const [datasetDialog, openDataset] = useState(false);
   const [rewardPlugin, setRewardPlugin] = useState<UploadedReward | null>(null);
   const [modelAsset, setModelAsset] = useState<UploadedModel | null>(null);
 
@@ -194,7 +196,7 @@ export function Composer({
     );
   }
 
-  async function upload(file: File | undefined, kind: 'dataset' | 'reward' | 'model') {
+  async function upload(file: File | undefined, kind: 'reward' | 'model') {
     if (!file) return;
     setUploading(true);
     setError('');
@@ -202,11 +204,8 @@ export function Composer({
       const uploaded = await uploadComposerAsset(file, kind);
       if (uploaded.kind === 'reward') {
         setRewardPlugin({ id: uploaded.id, name: uploaded.name, functions: uploaded.functions });
-      } else if (uploaded.kind === 'model') {
-        setModelAsset({ id: uploaded.id, name: uploaded.name, bytes: uploaded.bytes });
       } else {
-        setDataset({ id: uploaded.id, name: uploaded.name, bytes: uploaded.bytes, format: uploaded.format });
-        updateStageInput('prepare-data', 'source', `ver:${uploaded.id}`);
+        setModelAsset({ id: uploaded.id, name: uploaded.name, bytes: uploaded.bytes });
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -277,15 +276,12 @@ export function Composer({
         </div>
 
         <div className="upload-grid">
-          <label className={`upload-card ${dataset ? 'uploaded' : ''}`}>
+          <div className={`upload-card ${dataset ? 'uploaded' : ''}`}>
             <span className="upload-title">上传训练数据集（可选）</span>
-            <span className="upload-hint">支持 JSONL / NDJSON / Parquet（最大 16 MiB），或下方直接选已有资产</span>
-            <input
-              type="file"
-              accept=".jsonl,.ndjson,.parquet"
-              disabled={busy}
-              onChange={(e) => void upload(e.target.files?.[0], 'dataset')}
-            />
+            <span className="upload-hint">支持 JSONL / NDJSON / Parquet，也可在下方选择已有资产</span>
+            <button type="button" className="btn-secondary" disabled={busy} onClick={()=>openDataset(true)}>
+              上传或续传个人数据集
+            </button>
             {dataset && (
               <div className="upload-badge">
                 <strong>{dataset.name}</strong>
@@ -294,7 +290,13 @@ export function Composer({
                 </span>
               </div>
             )}
-          </label>
+          </div>
+          {datasetDialog && <DatasetUpload close={()=>openDataset(false)} done={(result,filename)=>{
+            setDataset({id:result.version_id,name:filename,bytes:result.bytes,format:result.source_format.toUpperCase()});
+            updateStageInput('prepare-data','source',`ver:${result.version_id}`);
+            openDataset(false);
+            setError('');
+          }}/>}
 
           {isAdmin && (
             <label className={`upload-card ${rewardPlugin ? 'uploaded' : ''}`}>

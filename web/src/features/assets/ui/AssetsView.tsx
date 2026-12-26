@@ -9,6 +9,7 @@ import {
   type LaunchPreset,
 } from '@/shared/domain/types';
 import { useCopyText } from '@/shared/hooks/useCopyText';
+import { DatasetUpload, useDatasetUploads } from '@/shared/ui/DatasetUpload';
 import {
   assetKeys,
   useAssetDetail,
@@ -87,6 +88,7 @@ export function AssetsView({
 
   const renameMutation = useRenameAsset();
   const uploadMutation = useUploadAsset();
+  const pending = useDatasetUploads(kind === 'dataset');
   const promoteMutation = usePromoteCheckpoint();
 
   useEffect(() => {
@@ -129,11 +131,10 @@ export function AssetsView({
     name: string;
     appendToCurrent: boolean;
   }) {
-    if (kind === 'report') return;
+    if (kind !== 'model') return;
     setActionError('');
     try {
       const res = await uploadMutation.mutateAsync({
-        kind,
         file,
         name,
         collectionId: appendToCurrent && detail ? detail.id : undefined,
@@ -225,6 +226,9 @@ export function AssetsView({
           <main className="main-content">
             <div key={detail?.id} className="experiment-view asset-detail">
               {error && <Alert type="error" showIcon title={error} />}
+              {kind === 'dataset' && !!pending.data?.uploads?.length && <Alert showIcon type="info"
+                title={`有 ${pending.data.uploads.length} 个未完成的数据集上传`}
+                action={<Button onClick={()=>setDialog({type:'upload',appendToCurrent:false})}>查看并续传</Button>}/>}
 
               {detail ? (
                 <>
@@ -362,9 +366,20 @@ export function AssetsView({
         </>
       )}
 
-      {dialog.type === 'upload' && kind !== 'report' && (
+      {dialog.type === 'upload' && kind === 'dataset' && (
+        <DatasetUpload asset={detail?.owner_id === currentUserId ? detail : undefined}
+          initialAppend={dialog.appendToCurrent} close={()=>setDialog({type:'closed'})}
+          done={res=>{
+            setDialog({type:'closed'});
+            setSearch('');
+            setActionError('');
+            setSelectedId(res.asset_id);
+            setExpandedVersionId(res.version_id);
+            message.success('个人数据集已上传并登记');
+          }}/>
+      )}
+      {dialog.type === 'upload' && kind === 'model' && (
         <UploadAssetModal
-          kind={kind}
           currentAsset={detail}
           initialAppend={dialog.appendToCurrent}
           submitting={uploadMutation.isPending}

@@ -5,14 +5,12 @@ import type { AssetDetail, AssetVersion } from '@/shared/domain/types';
 const { Text } = Typography;
 
 export function UploadAssetModal({
-  kind,
   currentAsset,
   initialAppend,
   submitting,
   onClose,
   onSubmit,
 }: {
-  kind: 'dataset' | 'model';
   currentAsset: AssetDetail | null;
   initialAppend: boolean;
   submitting: boolean;
@@ -26,7 +24,7 @@ export function UploadAssetModal({
   return (
     <Modal
       open
-      title={kind === 'dataset' ? '上传数据集资产' : '导入 Hugging Face 模型 (.tar.gz)'}
+      title="导入 Hugging Face 模型 (.tar.gz)"
       okText="确认上传"
       cancelText="取消"
       confirmLoading={submitting}
@@ -51,7 +49,7 @@ export function UploadAssetModal({
             <Input
               maxLength={128}
               aria-label="资产名称"
-              placeholder={kind === 'dataset' ? '例如：英文微调指令集' : '例如：GPT2-14M 基础权重'}
+              placeholder="例如：GPT2-14M 基础权重"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -60,12 +58,12 @@ export function UploadAssetModal({
 
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6 }}>
-            {kind === 'dataset' ? '选择文件 (.jsonl / .ndjson / .parquet)' : '选择模型包 (.tar.gz / .tgz)'}
+            选择模型包 (.tar.gz / .tgz)
           </Text>
           <input
             type="file"
             aria-label="选择上传文件"
-            accept={kind === 'dataset' ? '.jsonl,.ndjson,.parquet' : '.tar.gz,.tgz'}
+            accept=".tar.gz,.tgz"
             disabled={submitting}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />

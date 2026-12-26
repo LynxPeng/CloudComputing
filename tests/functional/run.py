@@ -184,9 +184,14 @@ def check_gallery_parts(admin):
         files[path] = data if isinstance(data, bytes) else b"".join(data)
         assert len(files[path]) == size
 
+    def operation(path, op, *args, **kwargs):
+        if op == "GETFILESTATUS" and path.startswith("/traincloud/private/") and path.count("/") == 3:
+            return {"FileStatus":{"owner":"tc"+path.split("/")[-1].replace("-",""),"type":"DIRECTORY","permission":"700"}}
+        return {"boolean":True}
+
     with patch.dict(os.environ, WEBHDFS_ENABLED="true"), patch("traincloud.hdfs.publish", side_effect=write), \
             patch("traincloud.hdfs.chunks", side_effect=lambda path,*args: [files[path]]), \
-            patch("traincloud.hdfs.operation", return_value={"boolean": True}):
+            patch("traincloud.hdfs.operation", side_effect=operation):
         url = "/api/admin/gallery/uploads"
         body = dict(filename="example.jsonl",size=len(raw),fingerprint=sha256(digest.encode()).hexdigest(),
                     draft=dict(kind="dataset",name="demo",description="test",language="en",category="raw"))
@@ -202,6 +207,24 @@ def check_gallery_parts(admin):
         else:
             raise AssertionError("Gallery upload was not verified")
         admin.delete(path).raise_for_status()
+        url = "/api/datasets/uploads"
+        body["draft"] = {"name":"private"}
+        uid = admin.post(url,json=body).raise_for_status().json()["id"]
+        assert admin.get(url).raise_for_status().json()["uploads"][0]["id"] == uid
+        admin.delete(url+"/"+uid).raise_for_status()
+        uid = admin.post(url,json=body).raise_for_status().json()["id"]
+        path = url+"/"+uid
+        admin.put(path+"/parts/0?digest="+digest,content=raw,
+                  headers={"Content-Type":"application/octet-stream"}).raise_for_status()
+        admin.post(path+"/complete").raise_for_status()
+        for _ in range(50):
+            current = admin.get(path).raise_for_status().json()
+            if current["state"] == "saved":
+                assert current["result"]["version_id"] == uid
+                break
+            time.sleep(.1)
+        else:
+            raise AssertionError("Private upload was not registered")
 
 
 def check_stream(client, run):

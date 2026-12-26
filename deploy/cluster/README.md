@@ -32,11 +32,14 @@ kubectl -n traincloud-hdfs exec jn-0 -- hdfs haadmin -getAllServiceState
 kubectl apply -f deploy/cluster/ha/network.yaml
 kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/datasets && hdfs dfs -chown traincloud /traincloud/datasets && hdfs dfs -chmod 700 /traincloud/datasets'
 kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/gallery && hdfs dfs -chown traincloud /traincloud/gallery && hdfs dfs -chmod 700 /traincloud/gallery'
+kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/private && hdfs dfs -chmod 1733 /traincloud/private && hdfs getconf -confKey dfs.permissions.enabled'
 kubectl -n traincloud patch cm traincloud-execution --type merge --patch-file deploy/cluster/execution.patch.json
 kubectl -n traincloud rollout restart deploy/traincloud-controller deploy/traincloud-api
 ```
 
-已部署新版代码时重启读取配置。首次升级先更新配置，再发布应用即可。只安装部分功能时删去补丁中未安装项并核对现有配置。确认环境支持 NetworkPolicy。HDFS 使用集群内简单认证和共享服务身份，只有带标签的受信工作容器可访问 WebHDFS。不要对公网开放，不适用于允许不受信任代码执行或需要租户独立存储凭据的环境。
+已部署新版代码时重启读取配置。首次升级先更新配置，再发布应用即可。只安装部分功能时删去补丁中未安装项并核对现有配置。确认 NetworkPolicy 生效且 dfs.permissions.enabled 为 true。私有根目录归 HDFS 管理账号，1733 的粘滞位禁止删除其他账号的子目录，普通身份无法列出根目录。API 用当前租户的 tc 加无连字符账号 UUID 创建和检查 700 子目录，个人分片及原件均在该目录内。公共语料及处理后的训练分集沿用 traincloud 身份。
+
+HDFS 使用集群内简单认证，身份由受信 API 与工作容器指定。禁止向公网或可运行任意代码的工作负载开放 WebHDFS。此配置没有独立的租户密钥，不适用于直接向用户开放 Hadoop 客户端的场景。
 
 数据按资产版本 UUID、分集与 SHA-256 发布。rank 0 从只读的共享输入计算摘要，缺失时用临时文件上传后原子改名。各 rank 下载两份分集到本机临时目录并验证摘要，读取失败即报错。NFS 保留原始资产、检查点和模型。HDFS 缓存跨任务保留，目前需要运维定期核对无引用版本和中断上传的临时文件。
 

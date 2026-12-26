@@ -26,7 +26,7 @@ from traincloud.operations import router as operations_router
 from traincloud.hub_api import router as hub_router
 from traincloud.official_examples import router as examples_router
 from traincloud.gallery import router as gallery_router, admin_router as gallery_admin_router, seed_gallery
-from traincloud.gallery_uploads import router as gallery_upload_router
+from traincloud.gallery_uploads import router as gallery_upload_router, private_router, store_small
 from traincloud.accounts import AccountStore
 from traincloud.asset_api import authorize_upload_collection, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
@@ -57,11 +57,12 @@ app.include_router(examples_router)
 app.include_router(gallery_router)
 app.include_router(gallery_admin_router)
 app.include_router(gallery_upload_router)
+app.include_router(private_router)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
-    if request.url.path.startswith("/api/admin/gallery"):
+    if request.url.path.startswith(("/api/admin/gallery", "/api/datasets/uploads")):
         return JSONResponse({"detail": "；".join(e["msg"] for e in error.errors()[:4])}, status_code=422)
     if request.url.path.startswith("/api/auth/") or request.url.path == "/api/admin/users":
         return JSONResponse({"detail": "Invalid account request"}, status_code=422)
@@ -106,11 +107,21 @@ def upload_reward(plugin: RewardPlugin, account: Admin):
 async def upload_dataset(request: Request, account: SignedIn, name: str | None = Query(None, min_length=1, max_length=128),
                          collection_id: UUID | None = None):
     await run_in_threadpool(authorize_upload_collection, request.app.state.database, collection_id, account.id, "dataset")
-    uploads = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "uploads"
-    uploads.mkdir(parents=True, exist_ok=True)
     version_id = uuid4()
     media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     source_format = "parquet" if media_type == PARQUET_MEDIA_TYPE else "jsonl"
+    if os.getenv("WEBHDFS_ENABLED") == "true":
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "超过 16 MiB 请使用分片上传")
+            raw.extend(chunk)
+        if not raw:
+            raise HTTPException(400, "Dataset is empty")
+        return await run_in_threadpool(store_small, request.app.state.database, account.id, version_id,
+                                       bytes(raw), source_format, name, collection_id)
+    uploads = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
     checksum = hashlib.sha256()
     size = 0
     temporary = None
