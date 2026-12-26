@@ -53,6 +53,8 @@ def verify(call):
     checkpoint = next(v for v in original["outputs"] if v["format"] == "checkpoint" and v["step"] == 3)
     resumed = train({"resume_checkpoint_id": checkpoint["id"]}, 4)
     assert original["result"]["hdfs"] == resumed["result"]["hdfs"]
+    assert (original["result"]["distributed"]["replicas"][0]["sha256"]
+            == resumed["result"]["distributed"]["replicas"][0]["sha256"])
     return original, resumed
 
 

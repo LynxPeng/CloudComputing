@@ -74,6 +74,8 @@
 
 ### 调度规则
 
+首次[应用发布](https://github.com/LynxPeng/CloudComputing/actions/runs/51894612765)后从普通用户入口实测。双机 Job 等待 Kueue 28 秒，排队期间积分为零。准入后两个容器各执行 23 秒和 22 秒，合计 45 核秒，模拟扣费 1.518750。首次恢复遇到 Transformers 向 PyTorch 传入 `cpu:0` 导致优化器状态加载失败。修复版在云端以同一检查点重新验证，从第 4 步开始，最终两节点参数摘要均与连续训练一致。仅双机 CPU 路径使用 `CpuDDPArguments` 处理设备映射。复测见 [verify_distributed.py](../tests/verify_distributed.py)。
+
 2026-12-26 在主节点安装 Kueue v0.21.2（离线镜像，IfNotPresent）。`traincloud-execution` 的额外开关由 [execution.patch.json](../deploy/cluster/execution.patch.json) 维护，恢复基础配置后需要重新合并。LocalQueue `training` 连接 ClusterQueue `traincloud-cpu`，总量为 4 核、10 GiB 内存、24 GiB 临时盘。Kueue 对挂起的 Job 准入后才开始 Job 期限计时。租户预留覆盖排队过程，扣费始于工作容器运行。
 
 [HDFS 3.4.2](../deploy/cluster/README.md) 位于 traincloud-hdfs，主节点 nn-0、两台计算节点各一台 DataNode。卷由 local-path 提供，NameNode 单实例，数据副本数为 2。仅在授权训练阶段选用 HDFS 时通过内部 WebHDFS 访问分集。平台备份仍覆盖 PostgreSQL 和共享资产，未备份 HDFS 缓存。升级前备份为主节点 `/var/backups/traincloud/pre-distributed-20261226T040503Z/`。

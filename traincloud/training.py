@@ -253,8 +253,12 @@ def run_training(root, output, request):
         raise ValueError("learning_rate must be finite and in (0, 1]")
     save_steps = dimension(config, "save_steps", min(steps, 10), 1, steps)
     checkpoints = output / "checkpoints"
-    args = TrainingArguments(output_dir=str(checkpoints), use_cpu=use_cpu,
-                             **trainer_options(stage, config, has_validation=bool(validation)))
+    argument_type = TrainingArguments
+    if config.get("workers", 1) == 2:
+        from traincloud.distributed import CpuDDPArguments
+        argument_type = CpuDDPArguments
+    args = argument_type(output_dir=str(checkpoints), use_cpu=use_cpu,
+                         **trainer_options(stage, config, has_validation=bool(validation)))
     recorder = training_recorder(output, checkpoints, request.get("publish_checkpoints", False))
     trainer = Trainer(model=model, processing_class=tokenizer, args=args, data_collator=collate,
                       train_dataset=train, eval_dataset=validation or None,

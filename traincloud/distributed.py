@@ -7,7 +7,21 @@ from contextlib import contextmanager
 from datetime import timedelta
 from ipaddress import ip_address
 
+from transformers import TrainingArguments
+
 from traincloud.artifacts import write_json
+
+
+class CpuDDPArguments(TrainingArguments):
+    @property
+    def device(self):
+        # Accelerate assigns cpu:0 to each local rank. Trainer passes this to
+        # torch.load for distributed optimizer restore, which requires plain cpu.
+        device = super().device
+        if device.type == "cpu" and device.index is not None:
+            import torch
+            return torch.device("cpu")
+        return device
 
 
 @contextmanager

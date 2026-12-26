@@ -66,6 +66,21 @@ class DistributedTests(TestCase):
             (path / "rng_state_1.pth").touch()
             self.assertTrue(is_complete_checkpoint(path))
 
+    def test_restore_optimizer_on_indexed_cpu(self):
+        import torch
+        from unittest.mock import PropertyMock
+        from transformers import TrainingArguments
+        from traincloud.distributed import CpuDDPArguments
+
+        with TemporaryDirectory() as temp:
+            args = CpuDDPArguments(output_dir=temp, use_cpu=True, report_to=[])
+            path = Path(temp) / "optimizer.pt"
+            torch.save({"step": torch.tensor(3)}, path)
+            with patch.object(TrainingArguments, "device", new_callable=PropertyMock,
+                              return_value=torch.device("cpu:0")):
+                restored = torch.load(path, map_location=args.device, weights_only=True)
+                self.assertEqual(restored["step"].item(), 3)
+
     @patch.dict(os.environ, TRAIN_DEVICE="cpu", DISTRIBUTED_CPU="true", KUEUE_QUEUE="training",
                 KUEUE_CAPACITY='{"cpu_cores":4,"memory_mib":10240,"disk_mib":24576}')
     def test_reject_impossible_queue_reservation(self):
