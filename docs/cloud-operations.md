@@ -1,5 +1,11 @@
 # 云端服务器运维交接
 
+## 管理员维护广场（2026-12-26）
+
+云端已更新 traincloud-hdfs/hdfs-internal，允许 traincloud 命名空间内 app=traincloud-api 的 Pod 访问 TCP 9870、9864。API 已验证可读 /traincloud/gallery。升级旧集群时应用 [HA 网络策略](../deploy/cluster/ha/network.yaml)，原有工作任务标签继续使用。
+
+内置源使用 gallery/ 共享卷路径。管理员上传的内容只写 HDFS，个人版本的 hdfs-gallery/ 标识由执行器解析，数据准备 Job 不挂载该源文件。HDFS 中的文件按内容摘要共享。替换文件、下架和并发编辑冲突后不自动删除数据，清理前需同时检查 gallery_entry、asset_version 的引用及在途任务。HDFS 未恢复时禁止将上传降级到共享卷。
+
 ## 广场原始数据与 HDFS（2026-12-26）
 
 已按[集群说明](../deploy/cluster/README.md#3-hdfs)创建 /traincloud/gallery，属主 traincloud，权限 700。云端已实际写入三份公共 JSONL，共 1,255,244 字节。HDFS fsck 报告三个块均有两份在线副本，无缺失或损坏。相同内容的中文语料供两个独立任务使用，四份处理结果均登记为用户数据集。验收账号的租户已停用。

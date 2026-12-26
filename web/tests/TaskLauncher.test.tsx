@@ -70,7 +70,8 @@ function mockLauncherFetch() {
     const url = String(input);
     if (url.endsWith('/api/container-capacity')) return jsonResponse(mockCapacities);
     if (url.endsWith('/api/gallery')) return jsonResponse({
-      storage:'hdfs', architectures:[{name:'BERT', id:'bert', family:'BertLMHeadModel', description:'因果解码'}],
+      storage:'hdfs', architectures:[{name:'BERT', id:'bert', engine:'bert', version:2, n_positions:256,
+        n_layer:3,n_embd:64,n_head:2,vocab_size:512,family:'BertLMHeadModel', description:'因果解码'}],
       sources:[{name:'raw', id:'addition', revision:'abc', metadata:{rows:2, fields:['text'],
         source:{}, preview:[{text:'hello'},{text:'world'}]}}],
     });
@@ -124,7 +125,8 @@ describe('TaskLauncher & Composer interaction', () => {
     const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/experiments'));
     expect(JSON.parse(String(call![1]?.body)).tasks).toMatchObject([
       {stage:'prepare-data',inputs:{source:'ver-raw-1'}},
-      {stage:'prepare-model',config:{architecture:'bert'}, inputs:{dataset:{task_index:0}}},
+      {stage:'prepare-model',config:{architecture:'bert',gallery_id:'bert',gallery_version:2,
+        shape:{n_layer:3,n_embd:64},vocab_size:512}, inputs:{dataset:{task_index:0}}},
       {stage:'pretrain',inputs:{dataset:{task_index:0},model:{task_index:1}}},
     ]);
   });

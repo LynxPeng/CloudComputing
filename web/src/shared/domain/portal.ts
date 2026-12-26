@@ -1,7 +1,7 @@
 import type { Role } from './types';
 
 export type AppTab = 'home' | 'cluster' | 'admin' | 'models' | 'datasets' | 'tasks' | 'reports' | 'profile' | 'billing'
-  | 'architectures' | 'corpora';
+  | 'architectures' | 'corpora' | 'galleryAdmin';
 type Page = { tab: AppTab; label: string; path: string };
 
 const workspace = [
@@ -20,6 +20,7 @@ export const pages: Record<Role, Page[]> = {
   admin: [
     { tab: 'cluster', label: '集群管理', path: '/admin' },
     { tab: 'admin', label: '账号管理', path: '/admin/users' },
+    { tab: 'galleryAdmin', label: '广场管理', path: '/admin/gallery' },
     { tab: 'home', label: '工作台', path: '/admin/workspace' },
     ...workspace.map((page) => ({ ...page, path: '/admin' + page.path })),
   ],

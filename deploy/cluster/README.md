@@ -29,6 +29,7 @@ ClusterQueue 限定 traincloud 命名空间，BestEffortFIFO 允许暂时容纳�
 
 ```sh
 kubectl -n traincloud-hdfs exec jn-0 -- hdfs haadmin -getAllServiceState
+kubectl apply -f deploy/cluster/ha/network.yaml
 kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/datasets && hdfs dfs -chown traincloud /traincloud/datasets && hdfs dfs -chmod 700 /traincloud/datasets'
 kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/gallery && hdfs dfs -chown traincloud /traincloud/gallery && hdfs dfs -chmod 700 /traincloud/gallery'
 kubectl -n traincloud patch cm traincloud-execution --type merge --patch-file deploy/cluster/execution.patch.json

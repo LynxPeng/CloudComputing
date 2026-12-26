@@ -1,0 +1,51 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, test, vi } from 'vitest';
+import GalleryAdmin from '@/features/gallery/GalleryAdmin';
+import Gallery from '@/features/gallery/Gallery';
+import { renderWithProviders, jsonResponse } from './testUtils';
+
+test('saves a template as a draft and confirms publication with the latest version', async () => {
+  const user = userEvent.setup();
+  const rows: Record<string,unknown>[] = [];
+  const fetcher = vi.fn(async (url:string, options:RequestInit) => {
+    if (options.method === 'POST') {
+      const body = JSON.parse(String(options.body));
+      if (url.endsWith('/publication')) {
+        rows[0] = {...rows[0], published:body.published, version:2};
+      } else {
+        rows.push({...body, id:'model-1', version:1, published:false, payload:body.recipe,updated_at:'2026-12-26T00:00:00Z'});
+      }
+      return jsonResponse(rows[0]);
+    }
+    return jsonResponse({items:rows,engines:{gpt2:'GPT-2',qwen2:'Qwen2ForCausalLM'},hdfs:false});
+  });
+  vi.stubGlobal('fetch',fetcher);
+  renderWithProviders(<GalleryAdmin />);
+  const add = screen.getByText('添加模型架构').closest('button')!;
+  await waitFor(() => expect(add).toBeEnabled());
+  await user.click(add);
+  const editor = within(await screen.findByRole('dialog'));
+  await user.type(editor.getByLabelText('名称'),'小型模型');
+  await user.type(editor.getByLabelText('说明'),'试验配置');
+  await user.selectOptions(editor.getByLabelText('架构实现'),'qwen2');
+  await user.click(editor.getByText('保存草稿'));
+  await screen.findByText('未上架',{selector:'span'});
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(rows[0]).toMatchObject({name:'小型模型',published:false,payload:{engine:'qwen2',n_head:4}});
+  await user.click(screen.getByRole('button',{name:'上架'}));
+  await user.click(await screen.findByText('确认上架'));
+  await waitFor(() => expect(rows[0].published).toBe(true));
+  const call=fetcher.mock.calls.find(([url])=>url.endsWith('/model-1/publication'));
+  expect(JSON.parse(String(call![1].body))).toEqual({version:1,published:true});
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await user.click(screen.getByRole('button',{name:'数据广场'}));
+  expect(screen.getByText('添加原始数据集').closest('button')).toBeDisabled();
+});
+
+test.each([true,false])('empty published gallery has a usable state for models=%s', async models => {
+  vi.stubGlobal('fetch', async (url:string) => jsonResponse(url.includes('asset-versions') ? [] :
+    {architectures:[],sources:[],storage:'hdfs'}));
+  renderWithProviders(<Gallery models={models} onLaunch={vi.fn()} />);
+  expect(await screen.findByText(/暂无上架的/)).toBeInTheDocument();
+});

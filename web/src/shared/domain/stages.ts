@@ -185,7 +185,8 @@ export function estimateGptParameters(config: Record<string, unknown>): number {
   const layers = positive(gpt.n_layer, 6);
   const vocab = positive(config.vocab_size, 8192);
   const context = positive(gpt.n_positions, 256);
-  if (config.architecture === 'llama') return vocab * width + layers * (16 * width ** 2 + 2 * width) + width;
+  if (config.architecture === 'llama' || config.architecture === 'qwen2')
+    return vocab * width + layers * (16 * width ** 2 + (config.architecture === 'llama' ? 2 : 5) * width) + width;
   const base = (vocab + context) * width + layers * (12 * width ** 2 + 13 * width);
   return base + (config.architecture === 'bert' ? width ** 2 + 7 * width + vocab : 2 * width);
 }

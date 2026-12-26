@@ -2,6 +2,7 @@ import { estimateGptParameters, isImportStage } from '@/shared/domain/stages';
 import { formatParameters, isRecord, type Stage } from '@/shared/domain/types';
 import { HubFields, Rewards } from './HubFields';
 import { TrainingFields } from './TrainingFields';
+import { modelSettings, useGallery } from '@/shared/api/gallery';
 
 export function TaskStageParams({
   stage,
@@ -16,6 +17,7 @@ export function TaskStageParams({
   isAdmin: boolean;
   onUpdate: (patch: Record<string, unknown>) => void;
 }) {
+  const gallery = useGallery(stage === 'prepare-model');
   if (stage === 'prepare-data') {
     const valFrac = Number(config.validation_fraction ?? 0.1);
     const testFrac = Number(config.test_fraction ?? 0.1);
@@ -107,6 +109,9 @@ export function TaskStageParams({
   }
 
   if (stage === 'prepare-model') {
+    const models = gallery.data?.architectures ?? [];
+    const current = models.find(m => m.id === config.gallery_id && m.version === config.gallery_version);
+    const custom = !config.gallery_id && models.find(m => m.engine === (config.architecture ?? 'gpt2'));
     const gpt2 = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : {};
     const layers = Number(gpt2.n_layer ?? 6);
     const hidden = Number(gpt2.n_embd ?? 384);
@@ -119,11 +124,14 @@ export function TaskStageParams({
         <div className="form-grid-4">
           <label className="form-field">
             <span>模型架构</span>
-            <select value={String(config.architecture ?? 'gpt2')}
-              onChange={e => onUpdate({ architecture: e.target.value, shape: gpt2, gpt2: undefined })}>
-              <option value="gpt2">nanoGPT 风格 · GPT-2</option>
-              <option value="bert">BERT · 因果解码</option>
-              <option value="llama">Llama</option>
+            <select required value={current?.id ?? (custom ? 'custom' : '')}
+              onChange={e => {
+                const model = gallery.data?.architectures.find(m => m.id === e.target.value);
+                if (model) onUpdate({ ...modelSettings(model), gpt2: undefined });
+              }}>
+              <option value="" disabled>请选择已上架架构</option>
+              {custom && <option value="custom">{custom.family} · 自定义</option>}
+              {models.map(m => <option value={m.id} key={m.id}>{m.name} · {m.family}</option>)}
             </select>
           </label>
           <label className="form-field"><span>注意力头数</span>

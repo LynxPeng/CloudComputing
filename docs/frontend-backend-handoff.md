@@ -1,10 +1,18 @@
 # TrainCloud 前后端交接文档
 
+## 管理员维护广场
+
+`/admin/gallery` 使用管理端会话和写请求头。GET /api/admin/gallery 返回 items、engines 与 hdfs。每个条目包含 id、kind、name、description、published、version、updated_at 和 payload。
+
+POST /api/admin/gallery 新建时省略 id 和 version，编辑时两个字段都传入。kind 为 architecture 时传 recipe（engine、n_layer、n_embd、n_head、n_positions、vocab_size），dataset 时传 language、category 和首次上传或替换时的 content（UTF-8 JSONL 原文）。返回 id、version、published。POST /api/admin/gallery/{entry_id}/publication 传 version 和 published。版本变化返回 409，HDFS 写入失败返回 503。
+
+对外目录只列已上架条目。架构条目 id 与底层 engine 分离。模型准备提交 gallery_id、gallery_version、architecture（对应 engine）、shape 及 vocab_size。未带条目引用的自定义配置仍需有对应引擎上架。旧任务从已保存配置运行。
+
 ## 模型广场与数据广场
 
 用户入口为 `/gallery/models` 与 `/gallery/data`，管理员入口加 `/admin` 前缀。登录后 `GET /api/gallery` 返回 architectures、sources、storage。只浏览不登记资产。`POST /api/gallery/{source_id}/use?revision=内容摘要` 返回本人的 asset_id 和原始版本 id。重复选用同一版本复用 ID，旧版本请求返回 409。使用入口会话与标准写请求头。
 
-原始版本传给 prepare-data 的 inputs.source。fields 键为输出列，值为源列。trim、deduplicate、shuffle 默认开启。prepare-model 支持 architecture 为 gpt2、bert、llama，shape 包含 n_layer、n_embd、n_head、n_positions。旧 GPT-2 配置仍接受 gpt2 对象。预训练引用 model_config，数据集与模型配置的依赖通过原子实验的 task_index 绑定。详见[广场说明](../README.md#模型广场与数据广场)。
+原始版本传给 prepare-data 的 inputs.source。fields 键为输出列，值为源列。trim、deduplicate、shuffle 默认开启。prepare-model 支持 architecture 为 gpt2、bert、llama、qwen2，shape 包含 n_layer、n_embd、n_head、n_positions。旧 GPT-2 配置仍接受 gpt2 对象。预训练引用 model_config，数据集与模型配置的依赖通过原子实验的 task_index 绑定。详见[广场说明](../README.md#模型广场与数据广场)。
 
 ## 管理员组件管控
 

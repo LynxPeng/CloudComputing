@@ -20,6 +20,10 @@ spec:
             matchLabels: {kubernetes.io/metadata.name: traincloud}
           podSelector:
             matchLabels: {traincloud.io/webhdfs: enabled}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traincloud}
+          podSelector:
+            matchLabels: {app: traincloud-api}
       ports:
         - {port: 9870}
         - {port: 9864}

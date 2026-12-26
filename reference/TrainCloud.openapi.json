@@ -1182,6 +1182,235 @@
         "security": []
       }
     },
+    "/api/admin/gallery": {
+      "get": {
+        "summary": "查看广场管理目录",
+        "operationId": "manage_api_admin_gallery_get",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需登录"
+          },
+          "403": {
+            "description": "需管理员权限"
+          }
+        },
+        "description": "限管理员。返回全部草稿和已上架的模型架构及原始数据，含版本号、结构参数、数据摘要、HDFS 可用性与可选引擎。",
+        "tags": [
+          "账号与集群管理"
+        ]
+      },
+      "post": {
+        "summary": "添加或修改广场条目",
+        "operationId": "save_api_admin_gallery_post",
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ArchitectureEdit"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DatasetEdit"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需登录"
+          },
+          "403": {
+            "description": "需管理员权限"
+          },
+          "409": {
+            "description": "目录已改变，请刷新"
+          },
+          "503": {
+            "description": "HDFS 不可用或校验失败"
+          },
+          "413": {
+            "description": "文件超限"
+          }
+        },
+        "description": "限管理员。新建不传 id，条目初始为未上架。编辑传原 id 和 version，保留上架状态。architecture 需 recipe。dataset 首次上传或替换需 content，传入不超过 16 MiB 的 UTF-8 JSONL 原文，HDFS 写入并回读校验后生效。仅修改说明时省略 content。",
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
+    },
+    "/api/admin/gallery/{entry_id}/publication": {
+      "post": {
+        "summary": "上架或下架广场条目",
+        "operationId": "publish_entry_api_admin_gallery__entry_id__publication_post",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            },
+            "description": "广场目录条目 ID。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publication"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需登录"
+          },
+          "403": {
+            "description": "需管理员权限"
+          },
+          "409": {
+            "description": "目录已改变，请刷新"
+          }
+        },
+        "description": "限管理员。传当前 version 与目标 published。版本冲突返回 409。下架不影响已登记的用户资产和已提交任务。",
+        "tags": [
+          "账号与集群管理"
+        ]
+      }
+    },
     "/api/gallery": {
       "get": {
         "summary": "浏览模型广场和数据广场",
@@ -1226,7 +1455,7 @@
             "description": "需登录"
           }
         },
-        "description": "返回可随机初始化的因果语言模型架构、未划分的 JSONL 原始数据及样本预览。storage 标记处理原始数据时使用的存储。prepare-model 可传入 architecture（gpt2、bert 或 llama）和 shape（n_head、n_layer、n_embd、n_positions），BERT 采用因果解码模式。",
+        "description": "返回上架的因果语言模型架构、未划分的 JSONL 原始数据及样本预览。prepare-model 提交 gallery_id、gallery_version、architecture（对应 engine，支持 gpt2、bert、llama、qwen2）和 shape（n_head、n_layer、n_embd、n_positions），BERT 采用因果解码模式。管理员上传的公共数据 metadata.storage 为 hdfs。",
         "tags": [
           "资产与版本"
         ]
@@ -5335,14 +5564,48 @@
       },
       "Architecture": {
         "properties": {
-          "id": {
+          "engine": {
             "type": "string",
             "enum": [
               "gpt2",
               "bert",
-              "llama"
+              "llama",
+              "qwen2"
             ],
+            "title": "Engine"
+          },
+          "n_layer": {
+            "type": "integer",
+            "title": "N Layer",
+            "default": 2
+          },
+          "n_embd": {
+            "type": "integer",
+            "title": "N Embd",
+            "default": 128
+          },
+          "n_head": {
+            "type": "integer",
+            "title": "N Head",
+            "default": 4
+          },
+          "n_positions": {
+            "type": "integer",
+            "title": "N Positions",
+            "default": 256
+          },
+          "vocab_size": {
+            "type": "integer",
+            "title": "Vocab Size",
+            "default": 2048
+          },
+          "id": {
+            "type": "string",
             "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           },
           "name": {
             "type": "string",
@@ -5357,14 +5620,206 @@
             "title": "Description"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
+          "engine",
           "id",
+          "version",
           "name",
           "family",
           "description"
         ],
         "title": "Architecture"
+      },
+      "ArchitectureEdit": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version",
+            "default": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "kind": {
+            "type": "string",
+            "const": "architecture",
+            "title": "Kind"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/Recipe"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "kind",
+          "recipe"
+        ],
+        "title": "ArchitectureEdit"
+      },
+      "DatasetEdit": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version",
+            "default": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "kind": {
+            "type": "string",
+            "const": "dataset",
+            "title": "Kind"
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Language"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Category"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content",
+            "description": "新增或替换时上传的 UTF-8 JSONL 原文，最多 16 MiB"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "kind",
+          "language",
+          "category"
+        ],
+        "title": "DatasetEdit"
+      },
+      "Publication": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "published": {
+            "type": "boolean",
+            "title": "Published"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "published"
+        ],
+        "title": "Publication"
+      },
+      "Recipe": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "enum": [
+              "gpt2",
+              "bert",
+              "llama",
+              "qwen2"
+            ],
+            "title": "Engine"
+          },
+          "n_layer": {
+            "type": "integer",
+            "title": "N Layer",
+            "default": 2
+          },
+          "n_embd": {
+            "type": "integer",
+            "title": "N Embd",
+            "default": 128
+          },
+          "n_head": {
+            "type": "integer",
+            "title": "N Head",
+            "default": 4
+          },
+          "n_positions": {
+            "type": "integer",
+            "title": "N Positions",
+            "default": 256
+          },
+          "vocab_size": {
+            "type": "integer",
+            "title": "Vocab Size",
+            "default": 2048
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine"
+        ],
+        "title": "Recipe"
       },
       "Gallery": {
         "properties": {

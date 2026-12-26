@@ -144,8 +144,14 @@ export type ExperimentDetail = {
   tasks: Run[];
 };
 
+export type Recipe = {
+  engine: 'gpt2' | 'bert' | 'llama' | 'qwen2';
+  n_layer: number; n_embd: number; n_head: number; n_positions: number; vocab_size: number;
+};
+export type Architecture = Recipe & { id: string; version: number; name: string; family: string; description: string };
+
 export type LaunchPreset = {
-  architecture?: 'gpt2' | 'bert' | 'llama';
+  architecture?: Architecture;
   sourceFields?: string[];
   mode?: 'task' | 'pipeline';
   stage?: Stage;

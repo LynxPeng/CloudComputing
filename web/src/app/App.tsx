@@ -17,6 +17,7 @@ const AdminConsole = lazy(() => import('@/features/admin').then((m) => ({ defaul
 const Billing = lazy(() => import('@/features/billing'));
 const AssetsView = lazy(() => import('@/features/assets').then((m) => ({ default: m.AssetsView })));
 const Gallery = lazy(() => import('@/features/gallery/Gallery'));
+const GalleryAdmin = lazy(() => import('@/features/gallery/GalleryAdmin'));
 const TaskLauncher = lazy(() => import('@/features/launcher').then((m) => ({ default: m.TaskLauncher })));
 const TasksWorkbench = lazy(() => import('@/features/tasks').then((m) => ({ default: m.TasksWorkbench })));
 
@@ -340,6 +341,8 @@ export function App() {
           <main className="admin-shell">
             <AdminConsole currentUser={account} onOpenWorkbench={() => navigate('home')} />
           </main>
+        ) : isAdmin && tab === 'galleryAdmin' ? (
+          <GalleryAdmin />
         ) : tab === 'architectures' || tab === 'corpora' ? (
           <Gallery key={tab} models={tab === 'architectures'} onLaunch={openLauncher} />
         ) : tab === 'billing' ? (

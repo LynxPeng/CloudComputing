@@ -85,7 +85,7 @@ def scope_artifacts(job, run, inputs, resume):
     for resource in (job, template):
         resource["metadata"]["labels"]["traincloud.io/tenant"] = str(run["owner_id"])
     mounts = template["spec"]["containers"][0]["volumeMounts"]
-    paths = {item["path"] for item in inputs.values()}
+    paths = {item["path"] for item in inputs.values() if not item["path"].startswith("hdfs-gallery/")}
     if resume:
         paths.add(resume)
     for item in inputs.values():

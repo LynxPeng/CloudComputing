@@ -382,6 +382,19 @@ def _insert_validated_task(connection, db, payload, account, experiment_id=None,
         upstream = {}
     else:
         config = payload.config
+    if payload.stage == "prepare-model":
+        engine = config.get("architecture", "gpt2")
+        if "gallery_id" in config or "gallery_version" in config:
+            if not isinstance(config.get("gallery_id"), str) or type(config.get("gallery_version")) is not int:
+                raise HTTPException(422, "请选择有效的模型架构版本")
+            selected = connection.execute("""SELECT id FROM gallery_entry WHERE kind='architecture' AND published
+                AND id=%s AND version=%s AND payload->>'engine'=%s FOR SHARE""",
+                (config["gallery_id"], config["gallery_version"], engine)).fetchone()
+        else:
+            selected = connection.execute("""SELECT id FROM gallery_entry WHERE kind='architecture' AND published
+                AND payload->>'engine'=%s LIMIT 1 FOR SHARE""", (engine,)).fetchone()
+        if not selected:
+            raise HTTPException(409, "架构已更新或下架，请重新选择")
     resources = resolve_resources(payload.model_copy(update={"config": config}))
     tenant = connection.execute(
         "SELECT tenant_policy FROM app_account WHERE id=%s AND enabled FOR SHARE", (account.id,),
@@ -436,6 +449,9 @@ def resolve_inputs(connection, db, payload, owner_id, experiment_id, prior_tasks
             if row is None:
                 raise HTTPException(404, "Asset version not found")
             format = row["format"]
+            if (format == "raw_dataset" and row["metadata"].get("storage") == "hdfs"
+                    and os.getenv("WEBHDFS_ENABLED") != "true"):
+                raise HTTPException(503, "所选原始数据版本需要 HDFS")
             versions[slot] = reference
         if format not in valid_formats:
             raise HTTPException(422, f"Incompatible asset format for {slot}")

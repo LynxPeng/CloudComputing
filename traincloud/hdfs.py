@@ -3,8 +3,9 @@ import hashlib
 import json
 import os
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from http.client import HTTPConnection, HTTPException
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode, urlsplit
@@ -87,7 +88,7 @@ def publish(source, path, size):
     host, url = operation(temporary, "CREATE", "PUT", replication=2, overwrite="false")
     conn = HTTPConnection(host, 9864, timeout=90)
     try:
-        with source.open("rb") as data:
+        with (BytesIO(source) if isinstance(source, bytes) else source.open("rb")) as data:
             conn.request("PUT", url, body=data, headers={"Content-Length": str(size),
                                                        "Content-Type": "application/octet-stream"})
             response = conn.getresponse()
@@ -110,6 +111,7 @@ def publish(source, path, size):
 
 
 def download(path, destination, expected):
+    """Read and verify an immutable file. Passing None verifies without a local copy."""
     host, url = operation(path, "OPEN")
     conn = HTTPConnection(host, 9864, timeout=90)
     digest = hashlib.sha256()
@@ -118,10 +120,11 @@ def download(path, destination, expected):
         response = conn.getresponse()
         if response.status != 200:
             raise OSError(f"DataNode OPEN returned HTTP {response.status}")
-        with destination.open("xb") as stream:
+        with (destination.open("xb") if destination is not None else nullcontext()) as stream:
             while chunk := response.read(1024 * 1024):
                 digest.update(chunk)
-                stream.write(chunk)
+                if stream is not None:
+                    stream.write(chunk)
         if digest.hexdigest() != expected:
             raise ValueError("HDFS split checksum mismatch")
     finally:

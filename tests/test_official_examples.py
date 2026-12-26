@@ -50,7 +50,7 @@ class ExampleTests(unittest.TestCase):
             self.assertEqual(result["counts"], {"train": 294, "test": 36, "validation": 36})
             self.assertEqual(result["preview"][0], {"text": "2024年1月1日是星期几？"})
             data = {"path": "processed", "format": "prepared_dataset", "id": str(uuid4())}
-            for arch in ["gpt2", "bert", "llama"]:
+            for arch in ["gpt2", "bert", "llama", "qwen2"]:
                 with self.subTest(arch=arch):
                     dest = root / arch
                     dest.mkdir()

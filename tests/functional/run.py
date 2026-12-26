@@ -233,6 +233,12 @@ def registration_and_upload(root, origin, password, run):
             admin.post("/api/auth/login", json={"email": "admin@example.org", "password": password}).raise_for_status()
             admin.put("/api/admin/tenants/" + bill["id"], json={"enabled": True, "policy": bill["policy"]}).raise_for_status()
             check_stream(admin, run)
+            assert len(admin.get("/api/admin/gallery").raise_for_status().json()["items"]) >= 6
+            template = admin.post("/api/admin/gallery", json={"kind":"architecture", "name":"验收",
+                "description":"测试", "recipe":{"engine":"bert"}}).raise_for_status().json()
+            assert not template["published"]
+            assert admin.post("/api/admin/gallery/" + template["id"] + "/publication",
+                json={"published":True, "version":1}).raise_for_status().json()["published"]
             assert len(admin.get("/api/admin/components").raise_for_status().json()["items"]) == 6
             action = admin.post("/api/admin/components/actions", json={"request_id": str(uuid4()),
                 "component": "postgres", "action": "inspect", "confirmation": "PostgreSQL",

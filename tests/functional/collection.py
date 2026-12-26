@@ -248,6 +248,10 @@ def build_collection(origin, password, data, contract, live):
     get("admin/users", "b.some(u => u.username === 'created') && b.every(u => !('password' in u))")
     get("admin/cluster", "b.status === 'partial' && b.sources.nodes === 'unavailable'")
     get("admin/components", "b.items.length === 6")
+    get("admin/gallery", "b.items.length >= 6 && !!b.engines.gpt2")
+    post("admin/gallery", {"name":"小型实验", "description":"架构测试", "kind":"architecture",
+         "recipe":{"engine":"gpt2"}}, 200, "!b.published && b.version === 1", save=("template_id", "id"))
+    post("admin/gallery/{{template_id}}/publication", {"published":True, "version":1}, 200, "b.published")
     post("admin/components/actions", {"component": "postgres", "action": "inspect",
          "request_id": "fd524944-678c-44a4-bda1-54104269ef43", "expected": "database",
          "confirmation": "PostgreSQL", "reason": "接口验收"}, 202, "b.state === 'succeeded'")

@@ -1838,7 +1838,7 @@ button:not([class*="ant-"]):disabled {
   .account-menu .account-name { display: none; }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   .app-shell { --bar-height: 104px; }
   .app-shell .console-bar {
     display: grid;

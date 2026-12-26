@@ -54,6 +54,19 @@ CREATE TABLE IF NOT EXISTS auth_login_window (
 
 CREATE INDEX IF NOT EXISTS auth_login_window_by_expiry ON auth_login_window (expires_at);
 
+CREATE TABLE IF NOT EXISTS gallery_entry (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('architecture','dataset')),
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    published BOOLEAN NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    payload JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    updated_by UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
 CREATE TABLE IF NOT EXISTS pipeline (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,

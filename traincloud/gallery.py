@@ -6,16 +6,20 @@ import json
 import os
 from pathlib import Path
 from typing import Literal
-from uuid import uuid5
+from uuid import uuid4, uuid5
+from http.client import HTTPException as TransportError
+from psycopg.types.json import Jsonb
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from traincloud import catalog
-from traincloud.auth_api import SignedIn
+from traincloud import catalog, hdfs
+from traincloud.auth_api import Admin, SignedIn
 from traincloud.official_examples import Example, ExampleVersion, dataset_rows, publish, CORPUS_URL, CORPUS_SHA
-from traincloud.prepare_model import ARCHITECTURES
+from traincloud.prepare_model import ARCHITECTURES, ENGINES, model_dimensions
+from traincloud.prepare_data import MAX_UPLOAD_BYTES, jsonl_rows
 
+admin_router = APIRouter(prefix="/api/admin/gallery")
 router = APIRouter(prefix="/api/gallery")
 SOURCES = {
     "tiny-shakespeare": ("Tiny Shakespeare", "英语", "戏剧对白", "英文剧本原文按顺序切成文本片段，保留换行与角色名。"),
@@ -52,8 +56,25 @@ def raw_bundle(key):
                    kind="dataset", metadata=metadata), {"raw.jsonl": data}
 
 
-class Architecture(BaseModel):
-    id: Literal["gpt2", "bert", "llama"]
+class Recipe(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    engine: Literal["gpt2", "bert", "llama", "qwen2"]
+    n_layer: int = 2
+    n_embd: int = 128
+    n_head: int = 4
+    n_positions: int = 256
+    vocab_size: int = 2048
+
+    @model_validator(mode="after")
+    def valid_shape(self):
+        model_dimensions({"architecture": self.engine, "vocab_size": self.vocab_size,
+                          "shape": self.model_dump(include={"n_layer","n_head","n_embd","n_positions"})})
+        return self
+
+
+class Architecture(Recipe):
+    id: str
+    version: int
     name: str
     family: str
     description: str
@@ -65,24 +86,198 @@ class Gallery(BaseModel):
     storage: Literal["hdfs", "shared"]
 
 
+class GalleryEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str | None = Field(None, max_length=64)
+    version: int = Field(0, ge=0)
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def valid_entry(self):
+        if not self.name.strip() or not self.description.strip() or "\x00" in self.name + self.description:
+            raise ValueError("名称和说明不能为空")
+        if (self.id is None) != (self.version == 0):
+            raise ValueError("修改条目必须提供 ID 和版本号")
+        return self
+
+
+class ArchitectureEdit(GalleryEdit):
+    kind: Literal["architecture"]
+    recipe: Recipe
+
+
+class DatasetEdit(GalleryEdit):
+    kind: Literal["dataset"]
+    language: str = Field(min_length=1, max_length=32)
+    category: str = Field(min_length=1, max_length=48)
+    content: str | None = Field(None, description="新增或替换时上传的 UTF-8 JSONL 原文，最多 16 MiB")
+
+
+class Publication(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: int = Field(ge=1)
+    published: bool
+
+
+def enabled():
+    return os.getenv("WEBHDFS_ENABLED") == "true"
+
+
+def seed_gallery(db):
+    # Insert missing built-ins only. Restarts must preserve edits and withdrawals.
+    with db.connect() as conn:
+        existing = {row["id"] for row in conn.execute("SELECT id FROM gallery_entry")}
+        for item in ARCHITECTURES:
+            if item["id"] not in existing:
+                conn.execute("""INSERT INTO gallery_entry(id,kind,name,description,published,payload)
+                    VALUES (%s,'architecture',%s,%s,true,%s) ON CONFLICT DO NOTHING""",
+                    (item["id"], item["name"], item["description"], Jsonb(Recipe(engine=item["id"]).model_dump())))
+        for key in SOURCES:
+            if key not in existing:
+                src = raw_bundle(key)[0]
+                conn.execute("""INSERT INTO gallery_entry(id,kind,name,description,published,payload)
+                    VALUES (%s,'dataset',%s,%s,true,%s) ON CONFLICT DO NOTHING""",
+                    (key, src.name, src.description, Jsonb(src.metadata)))
+
+
+def source_item(row):
+    return Example(id=row["id"], kind="dataset", name=row["name"], description=row["description"],
+                   revision=row["payload"]["sha256"], metadata=row["payload"])
+
+
 @router.get("")
-def gallery(account: SignedIn) -> Gallery:
-    return {"architectures": ARCHITECTURES, "sources": [raw_bundle(key)[0] for key in SOURCES],
-            "storage": "hdfs" if os.getenv("WEBHDFS_ENABLED") == "true" else "shared"}
+def gallery(request: Request, account: SignedIn) -> Gallery:
+    with request.app.state.database.connect() as conn:
+        rows = conn.execute("SELECT * FROM gallery_entry WHERE published ORDER BY created_at,id").fetchall()
+    models, sources = [], []
+    for row in rows:
+        if row["kind"] == "architecture":
+            models.append(Architecture(id=row["id"], name=row["name"], description=row["description"],
+                                       version=row["version"], family=ENGINES[row["payload"]["engine"]], **row["payload"]))
+        else:
+            sources.append(source_item(row))
+    return Gallery(architectures=models, sources=sources, storage="hdfs" if enabled() else "shared")
 
 
 @router.post("/{source_id}/use")
 def register_source(source_id: str, revision: str, request: Request, account: SignedIn) -> ExampleVersion:
-    if source_id not in SOURCES:
-        raise HTTPException(404, "原始数据不存在")
-    source, files = raw_bundle(source_id)
-    if revision != source.revision:
-        raise HTTPException(409, "原始数据已更新，请刷新后重新选择")
-    directory = publish(Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), source, files, prefix="gallery")
-    asset_id = uuid5(account.id, f"gallery:{source_id}")
-    version_id = uuid5(asset_id, source.revision)
     with request.app.state.database.connect() as conn:
+        row = conn.execute("""SELECT * FROM gallery_entry WHERE id=%s AND kind='dataset'
+                              AND published FOR SHARE""", (source_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "原始数据不存在或已下架")
+        source = source_item(row)
+        if revision != source.revision:
+            raise HTTPException(409, "原始数据已更新，请刷新后重新选择")
+        if source.metadata.get("storage") == "hdfs":
+            if not enabled():
+                raise HTTPException(503, "此数据版本需要 HDFS")
+            path = f"hdfs-gallery/{source.revision}.jsonl"
+        else:
+            directory = publish(Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), source,
+                                raw_bundle(source_id)[1], prefix="gallery")
+            path = directory + "/raw.jsonl"
+        asset_id = uuid5(account.id, f"gallery:{source_id}")
+        version_id = uuid5(asset_id, source.revision)
         catalog.add_version(conn, asset_id=asset_id, version_id=version_id, owner_id=account.id,
                             kind="dataset", name=source.name + " · 原始数据", format="raw_dataset",
-                            path=directory + "/raw.jsonl", metadata=source.metadata)
+                            path=path, metadata=source.metadata)
     return ExampleVersion(asset_id=asset_id, id=version_id)
+
+
+def upload(key, content):
+    if not enabled():
+        raise HTTPException(503, "HDFS 未启用，无法上传公共数据")
+    raw = content.encode("utf-8")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "原始文件超过 16 MiB")
+    preview, fields, count = [], [], 0
+    try:
+        for number, row in jsonl_rows(raw):
+            if not isinstance(row, dict) or not row or len(row) > 64:
+                raise ValueError(f"第 {number} 行必须是包含 1 至 64 个字段的对象")
+            if any(not k.strip() or len(k) > 100 or k in {"__proto__", "prototype", "constructor"} for k in row):
+                raise ValueError(f"第 {number} 行字段名无效")
+            if not fields:
+                fields = list(row)
+            if row.keys() != set(fields):
+                raise ValueError(f"第 {number} 行字段与首行不一致")
+            encoded = json.dumps(row, ensure_ascii=False, allow_nan=False)
+            if "\\u0000" in encoded:
+                raise ValueError(f"第 {number} 行包含空字符")
+            encoded.encode("utf-8")
+            if count < 3:
+                preview.append({k: (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:512]
+                                for k, v in row.items()})
+            count += 1
+        if not count:
+            raise ValueError("文件中没有有效记录")
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(422, f"请检查 JSONL 格式，{str(exc)[:150]}") from exc
+    digest = sha256(raw).hexdigest()
+    path = f"/traincloud/gallery/{digest}.jsonl"
+    try:
+        hdfs.publish(raw, path, len(raw))
+        hdfs.download(path, None, digest)
+    except (OSError, TransportError, hdfs.WebHDFSError, ValueError, KeyError) as exc:
+        raise HTTPException(503, "HDFS 写入或回读校验失败，未更新目录") from exc
+    return {"storage": "hdfs", "sha256": digest, "fields": fields, "rows": count, "bytes": len(raw),
+            "source": {"provider": "traincloud-gallery", "corpus": key, "revision": digest}, "preview": preview}
+
+
+@admin_router.get("")
+def manage(request: Request, account: Admin):
+    with request.app.state.database.connect() as conn:
+        items = conn.execute("""SELECT id,kind,name,description,published,version,payload,updated_at
+                                FROM gallery_entry ORDER BY created_at,id""").fetchall()
+    return {"items": items, "engines": ENGINES, "hdfs": enabled()}
+
+
+@admin_router.post("")
+def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin):
+    key = body.id if body.id is not None else str(uuid4())
+    db = request.app.state.database
+    current = None
+    if body.id is not None:
+        with db.connect() as conn:
+            current = conn.execute("SELECT * FROM gallery_entry WHERE id=%s AND kind=%s",
+                                   (key, body.kind)).fetchone()
+        if not current:
+            raise HTTPException(404, "未找到广场条目")
+        if current["version"] != body.version:
+            raise HTTPException(409, "条目已变更，请刷新后重试")
+    if isinstance(body, ArchitectureEdit):
+        payload = body.recipe.model_dump()
+    else:
+        if not body.language.strip() or not body.category.strip() or "\x00" in body.language + body.category:
+            raise HTTPException(422, "语言和分类不能为空")
+        if body.content is not None:
+            payload = upload(key, body.content)
+        elif current:
+            payload = current["payload"]
+        else:
+            raise HTTPException(422, "请上传 JSONL 文件")
+        payload.update(language=body.language.strip(), category=body.category.strip())
+    values = (body.name.strip(), body.description.strip(), Jsonb(payload), account.id, key)
+    with db.connect() as conn:
+        if current:
+            row = conn.execute("""UPDATE gallery_entry SET name=%s,description=%s,payload=%s,updated_by=%s,
+                version=version+1,updated_at=clock_timestamp() WHERE id=%s AND version=%s
+                RETURNING id,version,published""", (*values, body.version)).fetchone()
+            if not row:
+                raise HTTPException(409, "条目已变更，请刷新后重试")
+            return row
+        return conn.execute("""INSERT INTO gallery_entry(name,description,payload,updated_by,id,kind,published)
+            VALUES (%s,%s,%s,%s,%s,%s,false) RETURNING id,version,published""", (*values, body.kind)).fetchone()
+
+
+@admin_router.post("/{entry_id}/publication")
+def publish_entry(entry_id: str, body: Publication, request: Request, account: Admin):
+    with request.app.state.database.connect() as conn:
+        row = conn.execute("""UPDATE gallery_entry SET published=%s,version=version+1,
+            updated_at=clock_timestamp(),updated_by=%s WHERE id=%s AND version=%s
+            RETURNING id,version,published""", (body.published, account.id, entry_id, body.version)).fetchone()
+        if not row:
+            raise HTTPException(409, "条目不存在或已变更，请刷新后重试")
+        return row

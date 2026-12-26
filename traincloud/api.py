@@ -25,7 +25,7 @@ from traincloud.stream_api import router as stream_router
 from traincloud.operations import router as operations_router
 from traincloud.hub_api import router as hub_router
 from traincloud.official_examples import router as examples_router
-from traincloud.gallery import router as gallery_router
+from traincloud.gallery import router as gallery_router, admin_router as gallery_admin_router, seed_gallery
 from traincloud.accounts import AccountStore
 from traincloud.asset_api import authorize_upload_collection, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
@@ -38,6 +38,7 @@ from traincloud.model_import import MAX_MODEL_BYTES, unpack_model
 async def lifespan(app: FastAPI):
     db = Database(os.environ["DATABASE_URL"])
     db.initialize()
+    seed_gallery(db)
     app.state.database = db
     app.state.accounts = AccountStore(db)
     yield
@@ -53,10 +54,13 @@ app.include_router(dashboard_router)
 app.include_router(hub_router)
 app.include_router(examples_router)
 app.include_router(gallery_router)
+app.include_router(gallery_admin_router)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path.startswith("/api/admin/gallery"):
+        return JSONResponse({"detail": "；".join(e["msg"] for e in error.errors()[:4])}, status_code=422)
     if request.url.path.startswith("/api/auth/") or request.url.path == "/api/admin/users":
         return JSONResponse({"detail": "Invalid account request"}, status_code=422)
     return await request_validation_exception_handler(request, error)

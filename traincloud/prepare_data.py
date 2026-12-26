@@ -57,16 +57,20 @@ def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = No
     if not (math.isfinite(validation + test) and 0 <= validation and 0 <= test and validation + test < 1):
         raise ValueError("Split fractions must be nonnegative and sum to less than one")
 
-    source = artifact_path(root, asset["path"])
-    if source.stat().st_size > MAX_UPLOAD_BYTES:
+    direct = re.fullmatch(r"hdfs-gallery/([0-9a-f]{64})\.jsonl", asset["path"])
+    if direct and os.getenv("GALLERY_HDFS") != "true":
+        raise ValueError("此公共数据版本需要 HDFS")
+    source = Path(asset["path"]) if direct else artifact_path(root, asset["path"])
+    if not direct and source.stat().st_size > MAX_UPLOAD_BYTES:
         raise ValueError("Uploaded dataset exceeds the supported size")
     storage = "shared"
     gallery = re.fullmatch(r"gallery/[a-z0-9-]+/([0-9a-f]{64})/raw.jsonl", asset["path"])
-    if gallery and os.getenv("GALLERY_HDFS") == "true":
+    if direct or (gallery and os.getenv("GALLERY_HDFS") == "true"):
         from traincloud.hdfs import publish, download
-        digest = gallery[1]
+        digest = (direct or gallery)[1]
         path = f"/traincloud/gallery/{digest}.jsonl"
-        publish(source, path, source.stat().st_size)
+        if not direct:
+            publish(source, path, source.stat().st_size)
         with TemporaryDirectory() as directory:
             local = Path(directory) / "raw.jsonl"
             download(path, local, digest)

@@ -23,6 +23,7 @@ import {
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
 import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog } from '../api/launcherApi';
 import { TaskStageParams } from './TaskStageParams';
+import { modelSettings } from '@/shared/api/gallery';
 
 type DraftStage = {
   stage: Stage;
@@ -74,12 +75,12 @@ function defaultSlotValue(
 
 function gallerySteps(preset?: LaunchPreset): DraftStage[] {
   if (!preset?.architecture) return [makeDraft('prepare-data')];
-  const prepare = makeDraft('prepare-model', {
-    architecture: preset.architecture, shape: {n_layer: 2, n_embd: 128, n_head: 4, n_positions: 256}, vocab_size: 2048,
-  });
-  const train = makeDraft('pretrain');
+  const settings = modelSettings(preset.architecture);
+  const prepare = makeDraft('prepare-model', settings);
+  const train = makeDraft('pretrain', {sequence_length:settings.sequence_length});
   if (preset.inputs?.source) {
-    const raw = makeDraft('prepare-data');
+    const fields = preset.sourceFields;
+    const raw = makeDraft('prepare-data', {fields:{text:fields?.includes('text') ? 'text' : fields?.[0] ?? 'text'}});
     raw.inputs.source = 'ver:' + preset.inputs.source;
     return [raw, prepare, train];
   }
@@ -102,7 +103,7 @@ export function Composer({
   onClose: () => void;
   onCreated: (item: Experiment) => void;
 }) {
-  const [name, setName] = useState(preset?.architecture ? preset.architecture.toUpperCase() + ' 预训练' : '');
+  const [name, setName] = useState(preset?.architecture ? preset.architecture.name + ' 预训练' : '');
   const [steps, setSteps] = useState<DraftStage[]>(() => gallerySteps(preset));
   const [drafts, setDrafts] = useState<ResourceDrafts>({});
   const [uploading, setUploading] = useState(false);
