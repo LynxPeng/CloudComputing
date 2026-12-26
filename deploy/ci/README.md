@@ -28,6 +28,8 @@ kubectl -n traincloud get pods
 
 ## 部署范围
 
+前端作业通过 `python3 -m deploy.ci.package_release` 构建 ZIP，文本使用 LZMA，已压缩字体、REVISION 和 RUNTIME 使用存储模式。发布前用接收端的解包函数验证 8 MiB 传输上限、16 MiB 展开上限、路径与代码体积。发布作业仍用 `unzip -p` 读取 REVISION。主节点 Python 需具备标准库 lzma 支持。
+
 云端服务器使用[固定 CPU 节点](../overlays/cpu-demo/README.md)。接收程序将应用 Python 包和 SQL 放入按 Git SHA 命名的不可变 ConfigMap，网页放入主节点 /opt/traincloud/releases 下的对应版本目录。它依次更新 API、控制器和网页的 Pod 模板。新任务挂载控制器对应版本，已启动任务保留原版本。单副本网页切换时可能短暂不可用。
 
 发布完成后检查 API 和数据库连通性、HTTPS 首页及 JS 文件内容。更新或检查报错会尝试恢复上个 Pod 模板。历史代码与静态文件留存供回滚使用，清理前须排除所有 Deployment、Job 及回滚版本仍引用的资源。数据库内容和迁移不会随应用回退，数据库变更应向后兼容并先备份。手动回退可将修复或 git revert 提交推送至 main，重新走完整流程。旧运行无法覆盖已更新的 main。

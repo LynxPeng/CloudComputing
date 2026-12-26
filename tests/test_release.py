@@ -1,10 +1,12 @@
 """Exercise the Linux release receiver without a live cluster."""
 import io
+from pathlib import Path
+import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
 
-from deploy.ci import receive
+from deploy.ci import package_release, receive
 
 
 class ReleaseTests(unittest.TestCase):
@@ -28,6 +30,18 @@ class ReleaseTests(unittest.TestCase):
         for extra in ({"web/dist/assets/../bad.js": ""}, {"RUNTIME": "changed"}, {"REVISION": "../tmp"}):
             with self.assertRaises(ValueError):
                 receive.unpack(self.bundle(extra), b"pinned")
+
+    def test_cloud_archive_keeps_revision_readable_and_round_trips_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with zipfile.ZipFile(io.BytesIO(self.bundle({"web/dist/assets/font.woff2": b"font"}))) as source:
+                source.extractall(root)
+            package_release.build(root)
+            with zipfile.ZipFile(root / "release.zip") as zipped:
+                self.assertEqual(zipped.getinfo("REVISION").compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(zipped.getinfo("web/dist/assets/app.js").compress_type, zipfile.ZIP_LZMA)
+            sha, code, web = receive.unpack((root / "release.zip").read_bytes(), b"pinned")
+            self.assertEqual((sha, code["api.py"], web["assets/font.woff2"]), (self.sha, "code", b"font"))
 
     def test_failed_rollout_restores_prior_templates(self):
         before = {"metadata": {}, "spec": {"containers": [
