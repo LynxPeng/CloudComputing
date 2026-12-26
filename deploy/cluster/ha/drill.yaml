@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ha-drill
+  namespace: traincloud
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 350
+  template:
+    metadata:
+      labels: {traincloud.io/webhdfs: enabled}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {traincloud.io/worker: cpu}
+      tolerations:
+        - {key: traincloud.io/worker, value: cpu, effect: NoSchedule}
+      containers:
+        - name: probe
+          image: traincloud/training-worker:static-cpu-v1
+          imagePullPolicy: Never
+          command: ["python", "-u", "/probe/verify_hdfs_ha.py"]
+          env:
+            - {name: PYTHONPATH, value: /probe}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsUser: 10001
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: probe, mountPath: /probe}
+      volumes:
+        - name: probe
+          configMap:
+            name: ha-drill
+            items:
+              - {key: verify_hdfs_ha.py, path: verify_hdfs_ha.py}
+              - {key: hdfs.py, path: traincloud/hdfs.py}
+              - {key: empty, path: traincloud/__init__.py}

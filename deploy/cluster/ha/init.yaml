@@ -1,0 +1,38 @@
+# Temporary maintenance Pod. Use only with the old NameNode scaled to zero.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ha-init
+  namespace: traincloud-hdfs
+  labels: {app: hdfs, role: migration}
+spec:
+  hostname: nn-0
+  subdomain: dfs
+  nodeSelector: {kubernetes.io/hostname: traincloud-master}
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext:
+    seccompProfile: {type: RuntimeDefault}
+    fsGroup: 1000
+  containers:
+    - name: hadoop
+      image: apache/hadoop:3.4.2
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      command: ["sleep", "1800"]
+      env:
+        - {name: HADOOP_HEAPSIZE_MAX, value: "256m"}
+        - {name: HADOOP_LOG_DIR, value: /tmp}
+        - {name: HADOOP_OPTS, value: "-XX:ActiveProcessorCount=2"}
+      volumeMounts:
+        - {name: data, mountPath: /data}
+        - {name: conf, mountPath: /ha, readOnly: true}
+        - {name: conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml}
+        - {name: conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml}
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: data-nn-0}
+    - name: conf
+      configMap: {name: hadoop-ha}

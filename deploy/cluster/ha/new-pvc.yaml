@@ -1,0 +1,11 @@
+# Only for an empty cluster. Never replace an existing NameNode claim.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-nn-0
+  namespace: traincloud-hdfs
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}

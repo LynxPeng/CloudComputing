@@ -25,14 +25,11 @@ ClusterQueue 限定 traincloud 命名空间，BestEffortFIFO 允许暂时容纳�
 
 ## 3. HDFS
 
-按目标集群调整主节点名、工作节点标签、StorageClass 和 DNS 后缀。清单使用一个 NameNode、两个分散的 DataNode 和三个独立 PVC。NameNode 只在首次初始化空目录时格式化。没有自动故障转移。local-path 的申请量不保证物理磁盘硬隔离，需监控节点剩余容量。
+先按 [NameNode 高可用与迁移步骤](ha/README.md) 初始化双 NameNode、三 JournalNode、三 ZooKeeper 与双 DataNode。已有单 NameNode 需保留原卷并迁移共享编辑日志。确认一主一备及数据完整性后，再执行以下平台配置。
 
 ```sh
-kubectl apply -f deploy/cluster/hdfs.yaml
-kubectl -n traincloud-hdfs rollout status sts/nn
-kubectl -n traincloud-hdfs rollout status sts/dn
-kubectl -n traincloud-hdfs exec nn-0 -- hdfs dfsadmin -report
-kubectl -n traincloud-hdfs exec nn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/datasets && hdfs dfs -chown traincloud /traincloud/datasets && hdfs dfs -chmod 700 /traincloud/datasets'
+kubectl -n traincloud-hdfs exec jn-0 -- hdfs haadmin -getAllServiceState
+kubectl -n traincloud-hdfs exec jn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/datasets && hdfs dfs -chown traincloud /traincloud/datasets && hdfs dfs -chmod 700 /traincloud/datasets'
 kubectl -n traincloud patch cm traincloud-execution --type merge --patch-file deploy/cluster/execution.patch.json
 kubectl -n traincloud rollout restart deploy/traincloud-controller deploy/traincloud-api
 ```
@@ -47,7 +44,7 @@ kubectl -n traincloud rollout restart deploy/traincloud-controller deploy/trainc
 
 ```sh
 kubectl -n traincloud get workloads,jobs,pods -o wide
-kubectl -n traincloud-hdfs exec nn-0 -- hdfs fsck /traincloud/datasets -files -blocks -locations
+kubectl -n traincloud-hdfs exec jn-0 -- hdfs fsck /traincloud/datasets -files -blocks -locations
 ```
 
 关闭功能前先停止新提交并等待在途作业结束，移除 ConfigMap 中对应开关后重启控制器和 API。保留 HDFS 卷和命名空间。仍有挂起 Job 时不要卸载 Kueue。

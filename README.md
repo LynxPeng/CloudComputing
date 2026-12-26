@@ -1,5 +1,7 @@
 # TrainCloud
 
+云端 HDFS 支持 NameNode 主备自动切换。训练客户端会探测当前 Active，切换时重试元数据请求。安装、原位迁移、故障演练和恢复边界见 [HDFS 高可用说明](deploy/cluster/ha/README.md)。
+
 云端工作台在预训练、继续预训练和 SFT 中可选 **2 个训练节点** 和 **HDFS**。默认使用单节点和共享卷。API 在 `config` 中传入 `{"workers":2,"dataset_storage":"hdfs"}`，`resources` 仍按每个容器填写。Kueue 统一管理云端 Job 准入，排队期间不扣积分。双机任务占一个任务名额和两份资源，账单时长为两容器运行秒数的平均值。[集群部署及实测脚本](deploy/cluster/README.md)包含组件安装、训练恢复与副本检查。
 
 网页配色、训练曲线 Logo 和工作台界面规范见 [TrainCloud 设计文档](DESIGN.md)。

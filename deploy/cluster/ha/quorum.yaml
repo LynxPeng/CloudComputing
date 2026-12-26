@@ -1,0 +1,137 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: zk
+  namespace: traincloud-hdfs
+spec:
+  serviceName: dfs
+  podManagementPolicy: Parallel
+  replicas: 3
+  selector:
+    matchLabels: {app: hdfs, role: zk}
+  template:
+    metadata:
+      labels: {app: hdfs, role: zk}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: 1000
+      tolerations:
+        - {key: traincloud.io/worker, value: cpu, effect: NoSchedule}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: hdfs, role: zk}
+      containers:
+        - name: zk
+          image: apache/hadoop:3.4.2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              mkdir -p /data/zk
+              id=$((${POD_NAME##*-}+1))
+              if [ ! -s /data/zk/myid ]; then echo "$id" > /data/zk/myid; fi
+              test "$(cat /data/zk/myid)" = "$id"
+              exec "$JAVA_HOME/bin/java" -Xmx128m -XX:ActiveProcessorCount=2 \
+                -cp '/opt/hadoop/etc/hadoop:/opt/hadoop/share/hadoop/common/lib/*:/opt/hadoop/share/hadoop/common/*' \
+                org.apache.zookeeper.server.quorum.QuorumPeerMain /ha/zoo.cfg
+          env:
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: HADOOP_HEAPSIZE_MAX, value: "192m"}
+            - {name: HADOOP_LOG_DIR, value: /tmp}
+            - {name: HADOOP_OPTS, value: "-XX:ActiveProcessorCount=2"}
+          resources:
+            requests: {cpu: 60m, memory: 192Mi}
+            limits: {cpu: "1", memory: 448Mi}
+          readinessProbe:
+            tcpSocket: {port: 2181}
+            periodSeconds: 4
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: conf, mountPath: /ha, readOnly: true}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml}
+      volumes:
+        - name: conf
+          configMap: {name: hadoop-ha}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: jn
+  namespace: traincloud-hdfs
+spec:
+  serviceName: dfs
+  podManagementPolicy: Parallel
+  replicas: 3
+  selector:
+    matchLabels: {app: hdfs, role: jn}
+  template:
+    metadata:
+      labels: {app: hdfs, role: jn}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: 1000
+      tolerations:
+        - {key: traincloud.io/worker, value: cpu, effect: NoSchedule}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: hdfs, role: jn}
+      containers:
+        - name: jn
+          image: apache/hadoop:3.4.2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              exec hdfs journalnode
+          env:
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: HADOOP_HEAPSIZE_MAX, value: "192m"}
+            - {name: HADOOP_LOG_DIR, value: /tmp}
+            - {name: HADOOP_OPTS, value: "-XX:ActiveProcessorCount=2"}
+          resources:
+            requests: {cpu: 60m, memory: 192Mi}
+            limits: {cpu: "1", memory: 448Mi}
+          readinessProbe:
+            tcpSocket: {port: 8485}
+            periodSeconds: 4
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: conf, mountPath: /ha, readOnly: true}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml}
+      volumes:
+        - name: conf
+          configMap: {name: hadoop-ha}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}

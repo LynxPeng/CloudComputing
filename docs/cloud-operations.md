@@ -78,7 +78,7 @@
 
 2026-12-26 在主节点安装 Kueue v0.21.2（离线镜像，IfNotPresent）。`traincloud-execution` 的额外开关由 [execution.patch.json](../deploy/cluster/execution.patch.json) 维护，恢复基础配置后需要重新合并。LocalQueue `training` 连接 ClusterQueue `traincloud-cpu`，总量为 4 核、10 GiB 内存、24 GiB 临时盘。Kueue 对挂起的 Job 准入后才开始 Job 期限计时。租户预留覆盖排队过程，扣费始于工作容器运行。
 
-[HDFS 3.4.2](../deploy/cluster/README.md) 位于 traincloud-hdfs，主节点 nn-0、两台计算节点各一台 DataNode。卷由 local-path 提供，NameNode 单实例，数据副本数为 2。仅在授权训练阶段选用 HDFS 时通过内部 WebHDFS 访问分集。平台备份仍覆盖 PostgreSQL 和共享资产，未备份 HDFS 缓存。升级前备份为主节点 `/var/backups/traincloud/pre-distributed-20261226T040503Z/`。
+[HDFS 3.4.2 高可用集群](../deploy/cluster/ha/README.md) 位于 traincloud-hdfs。nn-0 在主节点，nn-1 在 worker-02，每个 Pod 均有 ZKFC。三台机器各一个 JournalNode 和 ZooKeeper 3.8.4 成员，两台工作节点各一个 DataNode。10 个 local-path 卷，数据副本数为 2。通过 `kubectl -n traincloud-hdfs exec jn-0 -- hdfs haadmin -getAllServiceState` 查看当前角色。使用 hadoop-ha 配置，旧 hadoop 配置保留供迁移核对。2026-12-26 在原数据卷上初始化共享日志，冷备及演练记录位于主节点 `/var/backups/traincloud/hdfs-ha-20261226/`。常规平台备份不包含 HDFS 缓存，升级前共享产物和数据库备份位于 `/var/backups/traincloud/pre-distributed-20261226T040503Z/`。
 
 主节点承载网页、API、任务控制器、PostgreSQL 和共享存储。`traincloud` 命名空间的 `traincloud-execution` ConfigMap 选择 `TRAIN_DEVICE=cpu`。两台计算节点使用标签 `traincloud.io/worker=cpu` 和同名 `NoSchedule` 污点，控制器通过 `CPU_NODE_SELECTOR`、`CPU_TOLERATIONS` 生成工作 Pod。
 

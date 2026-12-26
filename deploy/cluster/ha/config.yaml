@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hadoop-ha
+  namespace: traincloud-hdfs
+data:
+  zoo.cfg: |
+    tickTime=2000
+    initLimit=15
+    syncLimit=5
+    dataDir=/data/zk
+    clientPort=2181
+    admin.enableServer=false
+    quorumListenOnAllIPs=true
+    autopurge.snapRetainCount=3
+    autopurge.purgeInterval=12
+    server.1=zk-0.dfs.traincloud-hdfs.svc.cluster.local:2888:3888
+    server.2=zk-1.dfs.traincloud-hdfs.svc.cluster.local:2888:3888
+    server.3=zk-2.dfs.traincloud-hdfs.svc.cluster.local:2888:3888
+  core-site.xml: |
+    <configuration>
+      <property><name>fs.defaultFS</name><value>hdfs://traincloud</value></property>
+      <property><name>ha.zookeeper.quorum</name><value>zk-0.dfs.traincloud-hdfs.svc.cluster.local:2181,zk-1.dfs.traincloud-hdfs.svc.cluster.local:2181,zk-2.dfs.traincloud-hdfs.svc.cluster.local:2181</value></property>
+      <property><name>ha.zookeeper.session-timeout.ms</name><value>10000</value></property>
+    </configuration>
+  hdfs-site.xml: |
+    <configuration>
+      <property><name>dfs.nameservices</name><value>traincloud</value></property>
+      <property><name>dfs.ha.namenodes.traincloud</name><value>nn0,nn1</value></property>
+      <property><name>dfs.namenode.rpc-address.traincloud.nn0</name><value>nn-0.dfs.traincloud-hdfs.svc.cluster.local:8020</value></property>
+      <property><name>dfs.namenode.rpc-address.traincloud.nn1</name><value>nn-1.dfs.traincloud-hdfs.svc.cluster.local:8020</value></property>
+      <property><name>dfs.namenode.http-address.traincloud.nn0</name><value>nn-0.dfs.traincloud-hdfs.svc.cluster.local:9870</value></property>
+      <property><name>dfs.namenode.http-address.traincloud.nn1</name><value>nn-1.dfs.traincloud-hdfs.svc.cluster.local:9870</value></property>
+      <property><name>dfs.namenode.rpc-bind-host</name><value>0.0.0.0</value></property>
+      <property><name>dfs.namenode.http-bind-host</name><value>0.0.0.0</value></property>
+      <property><name>dfs.namenode.shared.edits.dir</name><value>qjournal://jn-0.dfs.traincloud-hdfs.svc.cluster.local:8485;jn-1.dfs.traincloud-hdfs.svc.cluster.local:8485;jn-2.dfs.traincloud-hdfs.svc.cluster.local:8485/traincloud</value></property>
+      <property><name>dfs.journalnode.edits.dir</name><value>/data/journal</value></property>
+      <property><name>dfs.client.failover.proxy.provider.traincloud</name><value>org.apache.hadoop.hdfs.server.namenode.ha.ConfiguredFailoverProxyProvider</value></property>
+      <property><name>dfs.ha.automatic-failover.enabled</name><value>true</value></property>
+      <property><name>dfs.ha.fencing.methods</name><value>shell(/bin/bash /ha/fence.sh)</value></property>
+      <property><name>dfs.ha.tail-edits.in-progress</name><value>true</value></property>
+      <property><name>dfs.ha.tail-edits.period</name><value>2</value></property>
+      <property><name>dfs.replication</name><value>2</value></property>
+      <property><name>dfs.namenode.name.dir</name><value>file:///data/name</value></property>
+      <property><name>dfs.datanode.data.dir</name><value>file:///data/blocks</value></property>
+      <property><name>dfs.datanode.hostname</name><value>${env.POD_NAME}.dfs.traincloud-hdfs.svc.cluster.local</value></property>
+      <property><name>dfs.webhdfs.enabled</name><value>true</value></property>
+    </configuration>
+  fence.sh: |
+    # ZKFC has already attempted graceful demotion. QJM epochs fence writes.
+    # Refuse takeover if the peer still explicitly reports Active.
+    set -eu
+    case "$target_namenodeid" in
+      nn0) peer=nn-0 ;;
+      nn1) peer=nn-1 ;;
+      *) exit 1 ;;
+    esac
+    url="http://$peer.dfs.traincloud-hdfs.svc.cluster.local:9870/isActive"
+    status=$(curl --noproxy '*' -s -o /dev/null --max-time 3 -w '%{http_code}' "$url" || :)
+    echo "Peer $peer HTTP status $status, enforcing single writer via QJM"
+    case "$status" in 405|000) exit 0 ;; *) exit 1 ;; esac
+  start-nn.sh: |
+    set -eu
+    if [ "$POD_NAME" = nn-1 ] && [ ! -e /data/name ]; then
+      hdfs namenode -bootstrapStandby -nonInteractive
+    fi
+    test -s /data/name/current/VERSION
+    exec hdfs namenode

@@ -1,0 +1,39 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: nn
+  namespace: traincloud-hdfs
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: hdfs, role: nn}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: jn
+  namespace: traincloud-hdfs
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {app: hdfs, role: jn}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: zk
+  namespace: traincloud-hdfs
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {app: hdfs, role: zk}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dn
+  namespace: traincloud-hdfs
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: hdfs, role: dn}

@@ -2,15 +2,16 @@
 import hashlib
 import json
 import os
+import time
 from contextlib import contextmanager
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID, uuid4
 
 DOMAIN = "dfs.traincloud-hdfs.svc.cluster.local"
-NAMENODE = f"nn-0.{DOMAIN}"
+NAMENODES = tuple(f"nn-{i}.{DOMAIN}" for i in range(2))
 DATANODES = {f"dn-{i}.{DOMAIN}" for i in range(2)}
 
 
@@ -22,21 +23,58 @@ def target(location, path):
     return url.hostname, url.path + "?" + url.query
 
 
-def operation(path, op, method="GET", **params):
-    query = urlencode({"op": op, "user.name": "traincloud", **params})
-    conn = HTTPConnection(NAMENODE, 9870, timeout=30)
+class WebHDFSError(RuntimeError):
+    """A permanent HTTP error, distinct from a transient transport failure."""
+
+
+def _request(host, path, op, method, query, timeout):
+    conn = HTTPConnection(host, 9870, timeout=timeout)
     try:
+        conn.request("GET", "/isActive")
+        health = conn.getresponse()
+        health.read()
+        if health.status != 200:
+            raise ConnectionError(f"{host} is not active (HTTP {health.status})")
         conn.request(method, f"/webhdfs/v1{path}?{query}")
         response = conn.getresponse()
         if response.status == 307 and op in {"OPEN", "CREATE"}:
             return target(response.getheader("Location"), path)
         if response.status == 404 and op == "GETFILESTATUS":
             return None
+        if response.status == 404 and op == "RENAME":
+            # A previous request may have committed just before losing the reply.
+            return {"boolean": False}
         if response.status != 200 or op in {"OPEN", "CREATE"}:
-            raise OSError(f"WebHDFS {op} returned HTTP {response.status}")
+            try:
+                reason = json.load(response).get("RemoteException", {}).get("exception")
+            except ValueError:
+                reason = None
+            if reason in {"StandbyException", "RetriableException", "SafeModeException"} or response.status in {502, 503, 504}:
+                raise ConnectionError(f"{host} temporarily unavailable: {reason or response.status}")
+            raise WebHDFSError(f"WebHDFS {op} returned HTTP {response.status} ({reason})")
         return json.load(response)
     finally:
         conn.close()
+
+
+def operation(path, op, method="GET", **params):
+    # CREATE only asks the NameNode for a redirect. Never replay a DataNode
+    # upload here. RENAME and DELETE only address unique temporary paths.
+    query = urlencode({"op": op, "user.name": "traincloud", **params})
+    deadline = time.monotonic() + 60
+    delay = 0.5
+    last = None
+    while True:
+        for host in NAMENODES:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"No active NameNode for WebHDFS {op} within 60s") from last
+            try:
+                return _request(host, path, op, method, query, min(5, remaining))
+            except (OSError, HTTPException) as exc:
+                last = exc
+        time.sleep(max(0, min(delay, deadline - time.monotonic())))
+        delay = min(3, 2 * delay)
 
 
 def publish(source, path, size):
@@ -57,13 +95,14 @@ def publish(source, path, size):
                 raise OSError(f"DataNode CREATE returned HTTP {response.status}")
         # Another task may have published this immutable version concurrently.
         if not operation(temporary, "RENAME", "PUT", destination=path)["boolean"]:
-            if not operation(path, "GETFILESTATUS"):
+            committed = operation(path, "GETFILESTATUS")
+            if not committed or committed["FileStatus"]["length"] != size:
                 raise OSError("Could not commit HDFS split")
             operation(temporary, "DELETE", "DELETE")
     except Exception:
         try:
             operation(temporary, "DELETE", "DELETE")
-        except OSError:
+        except (OSError, WebHDFSError):
             pass
         raise
     finally:
