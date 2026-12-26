@@ -44,6 +44,8 @@
 
 ## 部署与技术路线
 
+- 云端流式计算 S1～S5 按 [部署说明](deploy/stream/README.md) 维护。PostgreSQL 事务发件箱经 Kafka 发送到 Flink，处理结果按事件 ID 幂等落库。任务 SSE 按用户权限和 attempt 隔离，保留历史曲线与日志接口。告警只提示，实时费用为预估，最终账单由原结算逻辑生成。流处理基础设施独立于应用发布。
+
 - 云端 HDFS 使用逻辑命名空间 traincloud、双 NameNode、三 JournalNode、三 ZooKeeper 和双 ZKFC 自动选主。客户端需检查 Active 并处理切换窗口，保留 DataNode 跳转白名单。已有卷迁移和复测按 [HA 运维说明](deploy/cluster/ha/README.md) 执行，禁止重启时格式化或重置仲裁状态。
 
 - 云端 CPU 集群按 [扩展配置](deploy/cluster/README.md) 使用 Kueue。实验依赖、租户配额、队列准入和节点放置分层处理。预训练、继续预训练、SFT 支持可选双机 CPU DDP 与 HDFS 数据读取。配置按容器填写，租户预留计入全部进程，按各容器实际用量结算。完整恢复须保留每个 rank 的 RNG 状态。HDFS 存放版本化的训练与验证分集，原始资产和模型产物继续由共享卷管理。

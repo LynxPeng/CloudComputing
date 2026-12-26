@@ -1,5 +1,9 @@
 # TrainCloud 前后端交接文档
 
+## 实时监测 S1～S5
+
+任务详情通过带入口会话的 fetch 订阅 [SSE](training-metrics-api.md)，同一执行共用一条连接。重连沿用最后事件 ID。运行中每条曲线展示最近 600 点，日志保留末尾 65536 个字符。8 秒无数据恢复原查询，收到 end 后刷新历史曲线和日志。警告按类型显示最新触发步，积分区分预估与结算。切换任务或执行时终止旧连接。
+
 ## 双机训练和 HDFS
 
 `GET /api/training/config-schema/{stage}` 仅在已启用的环境向预训练、继续预训练、SFT 返回相应字段。可独立设置 `config.workers` 为 1 或 2，`config.dataset_storage` 为 `shared` 或 `hdfs`。双机时每节点各一个容器，批大小和 resources 按容器填写。完整恢复沿用原配置。任务的 `message` 区分 Kueue 等待和租户限额，成功后 `result.distributed.replicas` 给出节点、rank、步数和模型摘要，`result.hdfs` 给出分集路径、摘要和字节数。账单的资源列按合计返回，seconds 等于各容器运行秒数之和除以申请节点数。

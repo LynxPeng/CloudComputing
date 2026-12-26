@@ -1,5 +1,23 @@
 # 训练监测与曲线接口
 
+## SSE 实时事件
+
+`GET /api/tasks/{task_id}/stream?attempt=1&after=0` 使用与任务详情一致的 Cookie 和 X-TrainCloud-Portal。未登录返回 401，其他租户的任务或不存在的执行返回 404。省略 attempt 时选取连接时的最新执行。Last-Event-ID 优先于 after。事件 ID 全局递增，单任务内可不连续。重连时保持相同的任务和执行次数。once=true 仅返回当前一批，最多 64 条。长连接每 10 秒发送注释心跳，周期性重查会话。
+
+响应类型为 text/event-stream。每个 data 是单行 JSON，包含 id、attempt、kind、emitted_at、processed_at、payload 与 analysis。status 提供阶段与状态，log 提供字节 offset 和文本，metric 提供原始标量、单点 series 与异常步，usage 提供资源费率、等效秒数和费用，diagnostic 表示无法解析的记录，end 表示本次执行采集完成。disabled 或 closed 为无 ID 的控制消息。历史数据仍可通过 metrics/series 和 observations 查询。
+
+Flink 以本次执行最新训练指标的时间为窗尾，按事件时间排序，保留近 30 秒至多 256 条训练记录。允许窗口内乱序，过期记录标记 late，验证和总结记录独立推送。mean_loss、mean_grad_norm、mean_steps_per_second、mean_tokens_per_second、mean_reward 仅统计有值的样本。
+
+| 告警 | 默认触发条件 |
+| --- | --- |
+| nonfinite | 非有限值列表非空或非有限梯度比例大于零 |
+| gradient_spike | 裁剪前梯度范数超过 GRAD_LIMIT，默认 10 |
+| loss_rising | 最近三个损失值严格递增 |
+| slowdown | 至少三个样本，最新步吞吐低于前面样本均值的 SPEED_RATIO，默认 0.25 |
+| reward_flat | 最近三次奖励标准差均为零 |
+
+告警仅用于诊断。采集器使用计费预留快照，排队时无 worker 用量。双机等效秒数为各 worker 实际运行秒数之和除以申请节点数。Flink 用总资源每小时积分乘等效秒数再除以 3600，四舍五入到六位小数。estimate 是当前估算，settled 后按结算秒数重算并通过 reconciled 与原账单比较。无法确认用量时为 null，最终费用仍以 billing 为准。
+
 预训练、继续预训练、指令微调和 GRPO 共用指标记录器。`config.logging_steps` 为正整数，默认 1，表示每多少个优化器步记录一次；梯度累积的 micro-batch 不另算训练步。监测不会改变梯度或模型权重。梯度与参数统计读取当前训练进程的完整模型，适用于当前单 GPU Job 执行方式。
 
 ## 采集内容

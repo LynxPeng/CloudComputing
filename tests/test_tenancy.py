@@ -119,6 +119,52 @@ class TenantTests(unittest.TestCase):
         self.assertEqual(bill["items"][0]["run_id"], str(second))
         self.assertIsNone(bill["items"][1]["credits"])
 
+    @patch.dict(os.environ, STREAM_ENABLED="true")
+    def test_stream_offsets_replay_gap_and_isolation(self):
+        from traincloud.streaming import capture
+        from traincloud.artifacts import run_directory
+        db = app.state.database
+        with db.connect() as conn:
+            conn.execute(Path("deploy/stream/enable.sql").read_text(encoding="utf8").split("GRANT")[0])
+        task = self.submit()
+        url = f"/api/tasks/{task}/stream?once=true"
+        self.controller.reconcile(task)
+        root = self.controller.root
+        path = run_directory(root, task, 1)
+        path.mkdir(parents=True, exist_ok=True)
+        metrics = path / "metrics.jsonl"
+        metrics.write_bytes(b'{"step":1,"loss":0.4}\n{"step":1,')
+        (path / "worker.log").write_bytes("日志".encode()[:4])
+        capture(db, root)
+        with metrics.open("ab") as f:
+            f.write(b'"eval_loss":0.5}\nbad\n')
+        with (path / "worker.log").open("ab") as f:
+            f.write("日志".encode()[4:])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda _: capture(db, root), range(2)))
+        with db.connect() as conn:
+            rows = conn.execute("SELECT * FROM stream_outbox ORDER BY id").fetchall()
+            self.assertEqual([r["payload"]["step"] for r in rows if r["kind"] == "metric"], [1, 1])
+            self.assertEqual("".join(r["payload"]["text"] for r in rows if r["kind"] == "log"), "日志")
+            self.assertTrue(any(r["kind"] == "diagnostic" for r in rows))
+            self.assertTrue(all(r["payload"]["seconds"] == 0 for r in rows if r["kind"] == "usage"))
+            conn.execute("INSERT INTO stream_result SELECT id,'{}' FROM stream_outbox WHERE id<>%s",
+                         (rows[1]["id"],))
+        resp = self.client.get(url)
+        self.assertIn("text/event-stream", resp.headers["content-type"])
+        self.assertEqual(resp.text.count("event: "), 1)
+        with db.connect() as conn:
+            conn.execute("INSERT INTO stream_result VALUES (%s,'{}')", (rows[1]["id"],))
+        replay = self.client.get(url + "&after=99999", headers={"Last-Event-ID": str(rows[0]["id"])})
+        self.assertEqual(replay.text.count("event: "), len(rows) - 1)
+        self.assertIn('"eval_loss":0.5', replay.text)
+        self.assertEqual(self.client.get(url + "&attempt=2").status_code, 404)
+        self.assertEqual(self.client.get(url + "&after=-1").status_code, 422)
+        self.login("other")
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get(url).status_code, 401)
+
     def test_rate_snapshot_terminal_observation_retry_and_no_double_charge(self):
         task = self.submit()
         self.controller.reconcile(task)

@@ -273,6 +273,10 @@ def main():
         raise ValueError("ENABLED_STAGES contains an unknown stage")
     controller = Controller(database, client.BatchV1Api(), client.CoreV1Api(), settings,
                             Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), enabled_stages)
+    if os.getenv("STREAM_ENABLED") == "true":
+        from threading import Thread
+        from traincloud.streaming import monitor
+        Thread(target=monitor, args=(database, controller.root), daemon=True).start()
     reconcile_until_stopped(controller)
 
 

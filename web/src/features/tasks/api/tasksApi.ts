@@ -89,7 +89,7 @@ export function useTaskExecutionDetails(run: TaskDetail) {
   });
 }
 
-export function useRunObservations(run: Run, deadline: number) {
+export function useRunObservations(run: Run, deadline: number, streaming = false) {
   const live = isLiveJobState(run.status);
   const terminalSuccess = run.status === 'succeeded';
   const expectsSamples = run.stage === 'grpo' && Boolean(run.result?.rollouts);
@@ -98,7 +98,7 @@ export function useRunObservations(run: Run, deadline: number) {
     queryKey: taskKeys.observations(run.id, run.attempt),
     queryFn: ({ signal }) => api<Observations>(`/tasks/${run.id}/observations?attempt=${run.attempt}`, { signal }),
     refetchInterval: (query) => {
-      if (live) return 4_000;
+      if (live) return streaming ? false : 4_000;
       if (!run.job_uid || Date.now() >= deadline) return false;
       const next = query.state.data;
       if (!next) return 4_000;

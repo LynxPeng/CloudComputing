@@ -3608,6 +3608,133 @@
         "description": "按步数返回降采样训练曲线（Min/Max 分桶保留极值）、中文指标元信息与非有限值异常步数（`invalid_steps` 与顶层 `invalid_metrics`），前端单接口即可完成曲线渲染与 NaN/Inf 断层告警。"
       }
     },
+    "/api/tasks/{task_id}/stream": {
+      "get": {
+        "summary": "订阅任务实时事件",
+        "operationId": "task_stream_api_tasks__task_id__stream_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            },
+            "description": "任务 UUID，按已登录用户的可见范围校验。"
+          },
+          {
+            "name": "attempt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Attempt"
+            },
+            "description": "执行次数，默认最新一次。"
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "default": 0,
+              "title": "After"
+            },
+            "description": "仅返回大于此事件 ID 的记录，默认从头开始。"
+          },
+          {
+            "name": "once",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Once"
+            },
+            "description": "读取至多 64 条已处理事件后关闭连接。"
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            },
+            "description": "断线续传使用的事件 ID，优先于 after。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 为用户端，admin 为管理端，省略使用独立 API 会话。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "训练监测"
+        ],
+        "description": "按执行次数回放和订阅 SSE。每个事件带递增 id，包含 status、metric、log、usage、diagnostic 和 end。连接可用 Last-Event-ID 断点续传。metric.analysis 含最近 30 秒统计和告警，usage.analysis 含预估费用及结算核对。没有启用时返回 disabled，历史已读完返回 closed。"
+      }
+    },
     "/api/tasks/{task_id}/observations": {
       "get": {
         "summary": "Observations",

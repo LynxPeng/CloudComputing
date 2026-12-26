@@ -1,16 +1,21 @@
 import { useMemo, useState } from 'react';
 import { isLiveJobState, type Run } from '@/shared/domain/types';
 import { useRunObservations } from '../api/tasksApi';
+import type { LiveData } from '../api/useTaskStream';
 import { parseLogLines } from '../model/parseLogLines';
 
-export function RunObservations({ run }: { run: Run }) {
+export function RunObservations({ run, stream }: { run: Run; stream?: LiveData }) {
   const [deadline] = useState(() => Date.now() + 90_000);
   const [rawMode, setRawMode] = useState(false);
   const [hideMetrics, setHideMetrics] = useState(false);
 
   const live = isLiveJobState(run.status);
   const isGrpo = run.stage === 'grpo';
-  const { data, error: errObj } = useRunObservations(run, deadline);
+  const streaming = live && stream?.fresh && !!stream.log;
+  const { data: history, error: errObj } = useRunObservations(run, deadline, !!streaming && !isGrpo);
+  const data = streaming
+    ? { log: stream.log, log_truncated: stream.truncated, rollouts: history?.rollouts ?? [] }
+    : history;
   const error = errObj ? String(errObj) : '';
 
   const rawLog = data?.log;

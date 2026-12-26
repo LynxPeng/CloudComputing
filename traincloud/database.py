@@ -22,6 +22,7 @@ class Database:
         with self.connect() as connection:
             connection.execute("SELECT pg_advisory_xact_lock(804196342)")
             connection.execute(schema)
+            connection.execute(Path(__file__).with_name("stream.sql").read_text(encoding="utf-8"))
 
     def register_asset(self, kind: str, version_id: UUID, owner_id: UUID, path: str, name: str | None, metadata: dict,
                        collection_id: UUID | None = None):

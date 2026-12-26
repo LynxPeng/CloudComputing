@@ -1,6 +1,7 @@
 # 大模型训练云平台：初步实现方案与技术路线
 
 - 确认日期：2026-12-04
+- 流式计算扩展按 S1 Kafka 可靠投递、S2 Flink 事件时间统计和 HDFS 检查点、S3 SSE 曲线与日志续传、S4 训练异常提示、S5 运行中积分与最终账单核对实施。首套部署用单 Kafka 节点和单 Flink 作业，详见[流处理部署](../deploy/stream/README.md)。
 - HDFS 元数据高可用采用 QJM 多数派写入、ZooKeeper 选主和每个 NameNode 独立的 ZKFC。原位迁移保留命名空间标识与数据卷。验收要求真实停止 Active、自动接管、读写校验与旧主以 Standby 身份恢复。
 - 2026-12-26 扩展云端 CPU 集群。依次接入 Kueue 资源准入、双节点 PyTorch DDP 与 HDFS 数据存储。用户选择预训练、继续预训练或 SFT 的节点数与训练数据读取位置，未指定时沿用原单机及共享卷行为。详见[组件配置](../deploy/cluster/README.md)。
 - 云端服务器采用[固定 CPU 计算节点](../deploy/overlays/cpu-demo/README.md)。管理员维护服务器和节点成员。控制器为就绪任务创建 Job，由 Kubernetes 按标签和资源请求选择节点，等待原因回传任务页。任务退出释放容器占用的资源，节点继续留在集群。保留本机 GPU 路线。

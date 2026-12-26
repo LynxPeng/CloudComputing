@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from traincloud.database import Database
 from traincloud.dashboard_api import router as dashboard_router
 from traincloud.billing_api import router as billing_router
+from traincloud.stream_api import router as stream_router
 from traincloud.hub_api import router as hub_router
 from traincloud.official_examples import router as examples_router
 from traincloud.accounts import AccountStore
@@ -42,6 +43,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="TrainCloud", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(billing_router)
+app.include_router(stream_router)
 app.include_router(asset_router)
 app.include_router(dashboard_router)
 app.include_router(hub_router)

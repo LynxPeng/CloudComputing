@@ -1,0 +1,91 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stream-checkpoints
+  namespace: traincloud-hdfs
+spec:
+  podSelector: {matchLabels: {app: hdfs}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traincloud-stream}
+          podSelector: {matchLabels: {role: flink}}
+      ports:
+        - {port: 8020}
+        - {port: 9866}
+        - {port: 9867}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: live
+  namespace: traincloud-stream
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: tc-stream, role: flink}
+  template:
+    metadata:
+      labels: {app: tc-stream, role: flink}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: worker-02}
+      tolerations:
+        - {key: traincloud.io/worker, value: cpu, effect: NoSchedule}
+      securityContext:
+        runAsUser: 1000
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: relay
+          image: apache/hadoop:3.4.2
+          imagePullPolicy: IfNotPresent
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              cd /opt/traincloud/stream
+              exec java -XX:ActiveProcessorCount=1 -Xmx128m -cp 'flink-1.20.3/lib/*:*' io.traincloud.Bridge
+          envFrom: &env
+            - secretRef: {name: stream-db}
+          resources:
+            requests: {cpu: 30m, memory: 160Mi}
+            limits: {cpu: 500m, memory: 320Mi}
+          volumeMounts:
+            - &dist {name: dist, mountPath: /opt/traincloud/stream, readOnly: true}
+        - name: flink
+          image: apache/hadoop:3.4.2
+          imagePullPolicy: IfNotPresent
+          securityContext: *restricted
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              cd /opt/traincloud/stream
+              exec java -Dlog.file=/tmp/flink.log -XX:ActiveProcessorCount=2 -Xmx640m -XX:MaxDirectMemorySize=256m \
+                -Dlog4j.configurationFile=file:$PWD/flink-1.20.3/conf/log4j-console.properties \
+                -cp "flink-1.20.3/lib/*:*:$(hadoop classpath)" io.traincloud.Live
+          envFrom: *env
+          env:
+            - {name: HADOOP_CONF_DIR, value: /etc/stream-hadoop}
+            - {name: GRAD_LIMIT, value: "10"}
+            - {name: SPEED_RATIO, value: "0.25"}
+          resources:
+            requests: {cpu: 150m, memory: 768Mi}
+            limits: {cpu: "1", memory: 1408Mi}
+          readinessProbe:
+            exec:
+              command: ["/bin/bash", "-ec", "curl -fsS http://127.0.0.1:8081/jobs | grep -q RUNNING"]
+            periodSeconds: 10
+            timeoutSeconds: 4
+          volumeMounts:
+            - *dist
+            - {name: config, mountPath: /etc/stream-hadoop, readOnly: true}
+      volumes:
+        - name: dist
+          hostPath: {path: /opt/traincloud/stream, type: Directory}
+        - name: config
+          configMap: {name: hadoop-client}

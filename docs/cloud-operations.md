@@ -1,5 +1,9 @@
 # 云端服务器运维交接
 
+## 训练流处理（2026-12-26）
+
+worker-02 上的 traincloud-stream 独立部署 Kafka 3.9.1、relay 与 Flink 1.20.3。运行文件在 /opt/traincloud/stream，数据库专用凭据在该命名空间的 stream-db Secret。traincloud-execution 的 STREAM_ENABLED 已设为 true。主节点升级前备份在 /var/backups/traincloud/pre-stream-20261226T072806Z。Flink 通过 hadoop-client 访问 HA 逻辑命名空间，检查点位于 /traincloud-flink/checkpoints。单副本暂不提供节点级容灾。新增组件、数据库触发器及 NetworkPolicy 需要[单独部署](../deploy/stream/README.md)，main 发布只更新应用。云端已核对分区、HDFS 检查点和合成窗口告警，部署后按普通用户入口复测 SSE 与账单。
+
 应用发布、租户与训练验收核对日期为 2026-12-26，域名与证书为 2026-12-21，其余信息为 2026-12-20（UTC+8）。本文记录 TrainCloud 云端服务器的部署情况。更换服务器、证书方案或发布流程后，直接修订对应章节。IP、版本和资源量以操作前的查询结果为准。
 
 | 要做的事 | 先看这里 |

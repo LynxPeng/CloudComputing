@@ -218,6 +218,7 @@ def build_collection(origin, password, data, contract, live):
     get(base + "metrics?after=0&limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 2.5 && b.next_cursor > 0")
     get(base + "metrics?limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 1.5")
     get(base + "metrics/series?keys=loss", "b.series.loss.count === 2 && 'invalid_metrics' in b")
+    get(base + "stream?once=true", None)
     get(base + "observations", "b.log.includes('epoch 1') && !b.log_truncated")
     get(base + "export", "pm.response.headers.get('Content-Type').includes('application/gzip')")
     post(base + "retry", None, 409)

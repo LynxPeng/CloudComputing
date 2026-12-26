@@ -31,6 +31,8 @@ import { ExecutionDetails } from './ExecutionDetails';
 import { ExperimentHeader } from './ExperimentHeader';
 import { MetricPanel } from './MetricPanel';
 import { RunObservations } from './RunObservations';
+import { useTaskStream } from '../api/useTaskStream';
+import { StreamSummary } from './StreamSummary';
 import { TaskOverviewTab } from './TaskOverviewTab';
 import { WorkbenchSidebar, type SidebarMode } from './WorkbenchSidebar';
 
@@ -101,6 +103,7 @@ export function TasksWorkbench({
   }, [sidebarMode, expDetail, selectedTaskId, allTasks]);
 
   const { data: taskDetail = null, error: taskError } = useTaskDetail(effectiveTaskId);
+  const stream = useTaskStream(taskDetail?.id, taskDetail?.attempt);
 
   const trainingStage = taskDetail ? isTrainingStage(taskDetail.stage) : false;
 
@@ -195,6 +198,7 @@ export function TasksWorkbench({
                     taskId={taskDetail.id}
                     attempt={taskDetail.attempt}
                     live={CAN_CANCEL.has(taskDetail.status)}
+                    stream={stream?.fresh ? stream.metrics : undefined}
                   />
                 ),
               },
@@ -213,7 +217,7 @@ export function TasksWorkbench({
         {
           key: 'logs',
           label: taskDetail.stage === 'grpo' ? '日志与生成样例' : '作业日志',
-          children: <RunObservations key={`${taskDetail.id}/${taskDetail.attempt}`} run={taskDetail} />,
+          children: <RunObservations key={`${taskDetail.id}/${taskDetail.attempt}`} run={taskDetail} stream={stream} />,
         },
       ]
     : [];
@@ -347,6 +351,7 @@ export function TasksWorkbench({
                 )}
 
               {isImportStage(taskDetail.stage) && <ExecutionDetails key={taskDetail.id} run={taskDetail} />}
+              {stream && <StreamSummary data={stream} />}
               <details className="provenance-details">
                 <summary>任务与调度标识</summary>
                 <div className="run-meta-strip">

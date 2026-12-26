@@ -8,6 +8,7 @@ import {
   type MetricSeriesGroup,
   type MetricSeriesItem,
   type MetricSeriesPoint,
+  type MetricSeriesResponse,
 } from '@/shared/domain/types';
 import { useTaskMetricSeries } from '../api/tasksApi';
 import {
@@ -293,7 +294,9 @@ export function MetricPanel({
   attempt,
   live = false,
   compact = false,
+  stream,
 }: {
+  stream?: MetricSeriesResponse;
   taskId?: string;
   attempt?: number;
   live?: boolean;
@@ -306,11 +309,13 @@ export function MetricPanel({
   const [xAxis, setXAxis] = useState<'step' | 'elapsed'>('step');
 
   const isLatestAttempt = selectedAttempt === attempt;
-  const { data: seriesData, isError: seriesError } = useTaskMetricSeries(
+  const streamed = live && isLatestAttempt ? stream : undefined;
+  const { data: history, isError: seriesError } = useTaskMetricSeries(
     taskId,
     selectedAttempt,
-    live && isLatestAttempt,
+    live && isLatestAttempt && !streamed,
   );
+  const seriesData = streamed ?? history;
 
   const effectiveSeries = useMemo<Record<string, MetricSeriesItem>>(
     () => seriesData?.series ?? {},
