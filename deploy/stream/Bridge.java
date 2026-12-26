@@ -28,7 +28,9 @@ public final class Bridge {
              Connection db = connect();
              Statement query = db.createStatement();
              PreparedStatement ack = db.prepareStatement("UPDATE stream_outbox SET published=true WHERE id=?")) {
-            try (ResultSet lock = query.executeQuery("SELECT pg_try_advisory_lock(804196343)")) {
+            // Two-int keys occupy a separate PostgreSQL lock space from the
+            // single-bigint transaction locks used by accounts and migrations.
+            try (ResultSet lock = query.executeQuery("SELECT pg_try_advisory_lock(804196343, 1)")) {
                 lock.next();
                 if (!lock.getBoolean(1)) throw new SQLException("Relay is already running");
             }

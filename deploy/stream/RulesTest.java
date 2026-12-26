@@ -9,7 +9,7 @@ public final class RulesTest {
         ObjectNode point = Rules.JSON.createObjectNode().put("reward_std", 0);
         ObjectNode result = null;
         for (int i : new int[]{1, 3, 2}) {
-            point.put("timestamp", "2026-12-26T07:00:0" + i + "Z").put("loss", i)
+            point.put("timestamp", "2026-12-26T07:00:0" + i + ".446433+00:00").put("loss", i)
                 .put("steps_per_second", i == 3 ? 1 : 10).put("grad_norm", i == 3 ? 15 : 1);
             result = Rules.metric(state, point);
             if (i == 3) assert result.path("alerts").toString().contains("gradient_spike");

@@ -2,7 +2,7 @@ package io.traincloud;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.*;
 import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.*;
 import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.node.*;
@@ -46,7 +46,7 @@ final class Rules {
         if (m.path("grad_norm").asDouble() > GRAD_LIMIT) alerts.add("gradient_spike");
         if (!m.has("loss")) return out; // evaluation records and summaries are still delivered
         long ts;
-        try { ts = Instant.parse(m.path("timestamp").asText()).toEpochMilli(); }
+        try { ts = OffsetDateTime.parse(m.path("timestamp").asText()).toInstant().toEpochMilli(); }
         catch (RuntimeException badTime) { return out.put("invalid_time", true); }
         long latest = Math.max(ts, state.path("latest").asLong());
         state.put("latest", latest);

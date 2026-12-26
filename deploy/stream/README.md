@@ -41,6 +41,12 @@ kubectl -n traincloud rollout restart deploy/traincloud-api deploy/traincloud-co
 s exec kafka-0 -- /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group traincloud-s2
 ```
 
+在 relay 运行且没有账号写入或应用迁移时，用应用库管理员执行 [check-locks.sql](check-locks.sql)。发送进程使用双整数会话锁，账号与迁移使用单整数事务锁，两个锁空间必须独立。启动后在 Flink 容器内再运行一次规则测试，覆盖训练器带微秒和时区偏移的时间戳。
+
+```sh
+s exec deploy/live -c flink -- sh -c 'cd /opt/traincloud/stream && java -ea -cp "flink-1.20.3/lib/*:*" io.traincloud.RulesTest'
+```
+
 登录用户提交训练，用 [双机验收程序](../../tests/verify_distributed.py) 验证完整恢复与账单。用相同会话订阅任务流，收到事件后断开并用 Last-Event-ID 续读，确认不重复、结算吻合、其他普通用户访问为 404。检查日志和曲线、任务重试、排队零费用、异常与断线降级。数据库核查用以下查询。
 
 ```sql
