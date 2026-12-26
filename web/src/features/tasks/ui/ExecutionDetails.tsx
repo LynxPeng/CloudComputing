@@ -51,9 +51,14 @@ export function ExecutionDetails({ run }: { run: TaskDetail }) {
   }
   if (!data?.trainer_arguments) return <p className="muted">暂无执行参数</p>;
   const args = data.trainer_arguments as Record<string, unknown>;
+  const distributed = run.result?.distributed as { replicas: { node: string; step: number }[] } | undefined;
   return (
     <div className="subpanel">
       <h4 className="subpanel-title">实际执行参数</h4>
+      {distributed && (
+        <p>双机 DDP · Gloo · {distributed.replicas.map((item) => item.node).join(' / ')} · 第 {distributed.replicas[0].step} 步参数一致</p>
+      )}
+      {run.result?.sample_source === 'hdfs' && <p>训练与验证数据已从 HDFS 读取并通过 SHA-256 校验</p>}
       <p>
         {String(args.optim)} · {String(args.lr_scheduler_type)} · 批大小 {String(args.per_device_train_batch_size)}{' '}
         × 累积 {String(args.gradient_accumulation_steps)} 步 · {args.bf16 ? 'BF16' : args.fp16 ? 'FP16' : 'FP32'}

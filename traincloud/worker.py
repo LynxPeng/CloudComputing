@@ -43,7 +43,9 @@ def main():
     args = parser.parse_args()
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
     directory = run_directory(root, args.run, args.attempt)
-    with (directory / "worker.log").open("a", encoding="utf-8", buffering=1) as log:
+    rank = int(os.getenv("JOB_COMPLETION_INDEX", "0"))
+    filename = f"worker-rank-{rank}.log" if rank else "worker.log"
+    with (directory / filename).open("a", encoding="utf-8", buffering=1) as log:
         with redirect_stdout(JobLogStream(sys.stdout, log)), redirect_stderr(JobLogStream(sys.stderr, log)):
             try:
                 print(json.dumps({"event": "worker_started", "stage": args.stage, "attempt": args.attempt}), flush=True)
@@ -72,7 +74,11 @@ def execute(root, run_id, attempt, stage):
     elif stage == "prepare-model":
         result = prepare_model(root, directory, request["config"], inputs.get("dataset"))
     elif stage in {"pretrain", "continue-pretrain", "sft"}:
-        result = run_training(root, directory, request)
+        from traincloud.distributed import process_group
+        with process_group(directory, request["config"].get("workers", 1)) as rank:
+            result = run_training(root, directory, request)
+            if rank:
+                return
     elif stage == "grpo":
         result = run_grpo(root, directory, request)
     elif stage == "evaluate":

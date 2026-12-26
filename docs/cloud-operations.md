@@ -1,6 +1,6 @@
 # 云端服务器运维交接
 
-访问与证书核对日期为 2026-12-21，其余信息核对日期为 2026-12-20（UTC+8）。本文记录 TrainCloud 云端服务器的部署情况。更换服务器、证书方案或发布流程后，直接修订对应章节。IP、版本和资源量以操作前的查询结果为准。
+应用发布、租户与训练验收核对日期为 2026-12-26，域名与证书为 2026-12-21，其余信息为 2026-12-20（UTC+8）。本文记录 TrainCloud 云端服务器的部署情况。更换服务器、证书方案或发布流程后，直接修订对应章节。IP、版本和资源量以操作前的查询结果为准。
 
 | 要做的事 | 先看这里 |
 |---|---|
@@ -74,17 +74,21 @@
 
 ### 调度规则
 
+2026-12-26 在主节点安装 Kueue v0.21.2（离线镜像，IfNotPresent）。`traincloud-execution` 的额外开关由 [execution.patch.json](../deploy/cluster/execution.patch.json) 维护，恢复基础配置后需要重新合并。LocalQueue `training` 连接 ClusterQueue `traincloud-cpu`，总量为 4 核、10 GiB 内存、24 GiB 临时盘。Kueue 对挂起的 Job 准入后才开始 Job 期限计时。租户预留覆盖排队过程，扣费始于工作容器运行。
+
+[HDFS 3.4.2](../deploy/cluster/README.md) 位于 traincloud-hdfs，主节点 nn-0、两台计算节点各一台 DataNode。卷由 local-path 提供，NameNode 单实例，数据副本数为 2。仅在授权训练阶段选用 HDFS 时通过内部 WebHDFS 访问分集。平台备份仍覆盖 PostgreSQL 和共享资产，未备份 HDFS 缓存。升级前备份为主节点 `/var/backups/traincloud/pre-distributed-20261226T040503Z/`。
+
 主节点承载网页、API、任务控制器、PostgreSQL 和共享存储。`traincloud` 命名空间的 `traincloud-execution` ConfigMap 选择 `TRAIN_DEVICE=cpu`。两台计算节点使用标签 `traincloud.io/worker=cpu` 和同名 `NoSchedule` 污点，控制器通过 `CPU_NODE_SELECTOR`、`CPU_TOLERATIONS` 生成工作 Pod。
 
-每个 Job 的 Pod 只能放到一台计算节点，同一节点可以运行多个 Pod。两台机器各为系统预留 350m CPU 和 650 MiB 内存，核对时可分配 CPU 分别为 1650m、3650m。判断任务能否放下时，按单个节点的可分配量扣除已调度请求，并查看 Pod 调度事件。
+单机任务各创建一个 Pod，双机任务使用一个 Indexed Job 和两个强制分散的 Pod。两台机器各为系统预留 350m CPU 和 650 MiB 内存，核对时可分配 CPU 分别为 1650m、3650m。每个 DataNode 请求 100m CPU 和 384 MiB 内存。判断任务能否放下时，按单个节点的可分配量扣除已调度请求，并查看 Pod 调度事件。
 
 | 每个 Pod | CPU 请求 / 上限 | 内存请求及上限 |
 |---|---|---|
-| 数据准备、分词与模型准备 | 400m / 1 核 | 1024 MiB |
-| 模型或数据集导入、各训练阶段、评估 | 800m / 1 核 | 1792 MiB |
+| 数据准备、分词与模型准备 | 1 核 / 1 核 | 1024 MiB |
+| 模型或数据集导入、各训练阶段、评估 | 1 核 / 1 核 | 1792 MiB |
 
-- 上表为标准档。云端服务器已发布的 `76e9462` 支持按阶段选档。CPU 部署的计算增强档申请 1.5 核、3 GiB，上限 2 核、3 GiB，内存增强档申请和上限均为 1 核、4 GiB。Job 默认期限 14400 秒，包含调度等待时间。
-- 仓库新增[自定义容器配置](../README.md#容器配置)，尚未在云端服务器发布验证。按上次核对的节点总量，两台节点分别最多可申请 1 核和 3 核。上线后核对 `GET /api/container-capacity` 与节点的可分配量、任务详情和工作 Pod 的 CPU、内存、临时磁盘请求与上限，并验证排队与取消。共享存储容量单独检查。
+- 上表为 CPU 部署默认值，临时磁盘分别为 2048 和 4096 MiB。允许[自定义容器配置](../README.md#容器配置)，共享存储容量单独检查。单任务超租户上限时拒绝提交，合计超限时排队，获准执行后才创建 Job。Job 默认期限 14400 秒，包含 Kubernetes 调度等待时间。
+- [个人租户与计费](../README.md#租户与训练计费)已部署。用户打开 `/billing` 查看本人账单，管理员进入 `/admin/billing` 选择租户调整费率、配额和访问状态。准入时冻结费率，按容器运行时间结算模拟积分。工作容器通过 NFS 的 subPath 挂载独立执行目录和只读输入。
 - 云端服务器的配置上限为 `MAX_MODEL_PARAMETERS=15000000`、`MAX_TRAIN_BATCH_SIZE=4`、`MAX_SEQUENCE_LENGTH=256`。这些上限不保证所有组合都能在内存限制内运行。`ALLOW_PYTHON_REWARDS=false`，未配置 GPU 和外部 MLflow 跟踪地址。
 - [controller.py](../traincloud/controller.py) 负责读取环境并协调 Job。修改 CPU 资源规则时同步检查 [静态调度测试](../tests/test_static_cpu.py)，保留 [WSL 本地 GPU 配置](../deploy/overlays/local/kustomization.yaml) 的独立行为。
 
@@ -110,7 +114,7 @@ NFS 导出配置位于 `/etc/exports.d/traincloud.exports`，仅允许 `172.29.4
 
 ### 集群配置与离线镜像
 
-仓库的[官方示例](../README.md#官方测试示例)尚未在云端发布验证。镜像构建复制 `traincloud/fixtures`，应用发布时 [pack_examples.py](../deploy/ci/pack_examples.py) 将示例编码到同一版本 ConfigMap 的 `_example_data.py`。CI 打包后调用接收程序的 `unpack` 检查 8 MiB 压缩包与 900,000 字节代码上限。新增示例前应检查剩余空间。
+[官方示例](../README.md#官方测试示例)已在云端验证 nano-gpt 和 Tiny Shakespeare。镜像构建复制 `traincloud/fixtures`，应用发布时 [pack_examples.py](../deploy/ci/pack_examples.py) 将示例编码到同一版本 ConfigMap 的 `_example_data.py`。2026-12-26 首次打包超过 8 MiB，改用 [package_release.py](../deploy/ci/package_release.py) 对文本进行 ZIP LZMA 压缩，保留原有字体和示例。CI 用接收程序的 `unpack` 检查 8 MiB 压缩包与 900,000 字节代码上限。新增示例前应检查剩余空间。
 
 首次选用将完整文件原子发布到 `/artifacts/examples/<示例 ID>/<内容摘要>/`，数据库按账号登记。历史版本可能仍被任务引用，迁移或备份须保留。上线后可登录查看目录，重复选用同一示例核对版本 ID，再检查模型下载和数据分集。仅查看示例不会创建训练任务。
 
@@ -168,4 +172,7 @@ Resolve-DnsName xn--vhq83a48sdq1apwprwb.site -Type A -Server 223.5.5.5
 - 三节点 Ready，网页、API、控制器和数据库各一份就绪。已验证两类账号、权限隔离、跨节点文件读写、IP 的两个 HTTPS 入口、IP 的 7080 跳转和 IP 证书模拟续期。域名验证结果见[域名证书与自动续期](#域名证书与自动续期)。真实的下一次自动续期仍需通过定时器日志核对。
 - 两台工作节点都已加载 PyTorch `2.10.0+cpu`、Transformers `4.57.6`、TRL `0.24.0`、Datasets `4.4.1` 和 PyArrow `26.0.1`，检查覆盖 Trainer 与 GRPOTrainer 导入和 CPU 张量运算。
 - `demo` 的 `K3s deployment check` 数据准备任务 `a0a860a0-8946-467e-a2fe-545049c8ade0` 由调度器放到 `worker-02`，20 条样本划分为训练 12、验证 4、测试 4，已登记产物。历史任务查平台数据库，Kubernetes 中完成的 Job 可能已清理。
-- 云端服务器尚未执行实际模型训练，暂无七阶段训练、双任务并发、峰值内存或训练速度的实测结论。用户此前要求部署时不跑训练。其他环境的证据见[实施进度](implementation-progress.md)。
+- 2026-12-26 [发布工作流](https://github.com/LynxPeng/CloudComputing/actions/runs/51889469048)成功。API、控制器和网页均为 `bae73b6`。发布前的数据库和产物备份位于主节点 `/var/backups/traincloud/pre-tenant-20261226T031621Z/`。Apifox 的 Git SHA 与两个租户接口已同步，但日志显示 7 份 Markdown 导入失败，前后端交接正文仍为旧版。排查 Git 同步时核对 Markdown 导入日志及正文。
+- 两个临时租户各限制一个并发任务。匿名访问和错误密码返回 401，错误入口与越权管理返回 403，跨租户任务查询、取消、资产引用及下载返回 404。停用撤销会话并阻止登录，重新启用后旧会话依然无效。超出单任务配额返回 422。
+- 两个租户分别在 worker-02、worker-01 完成 40 步和 12 步 CPU 继续预训练，容器运行时间重叠 25 秒。每次申请 1 核、1792 MiB 内存、4096 MiB 临时磁盘。租户 A 首次准入后 CPU 单价由 100 调至 200，原任务仍按旧价结算 0.911250 积分。第二个任务排队，获准后取消，按新价结算 0.265159，重新运行 6 步结算 1.045972。租户 B 结算 0.945000。四笔均已独立复算，配额全部释放。
+- 已归档测试用量、设置变更和任务目录至主节点 `/var/backups/traincloud/acceptance-bae73b6-0b8dd31459/`，清理临时账号、任务、专属资产记录和测试 Job。原有 5 个账号、1 个已完成任务保留。此次未进行 GPU 或七阶段云端验收。其他环境的证据见[实施进度](implementation-progress.md)。

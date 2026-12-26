@@ -1,0 +1,8 @@
+{
+  "data": {
+    "KUEUE_QUEUE": "training",
+    "KUEUE_CAPACITY": "{\"cpu_cores\":4,\"memory_mib\":10240,\"disk_mib\":24576}",
+    "DISTRIBUTED_CPU": "true",
+    "WEBHDFS_ENABLED": "true"
+  }
+}

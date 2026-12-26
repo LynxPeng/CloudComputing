@@ -117,7 +117,9 @@ class Controller:
                 try:
                     saved = run.get("resources")
                     resources = TaskResources.model_validate(saved) if saved is not None else None
-                    job_spec = training_job(run_id, run["attempt"], run["stage"], self.settings, resources)
+                    job_spec = training_job(run_id, run["attempt"], run["stage"], self.settings, resources,
+                                            workers=run["config"].get("workers", 1),
+                                            hdfs=run["config"].get("dataset_storage") == "hdfs")
                 except ValueError as exc:
                     self.update(connection, run_id, "failed", message=str(exc))
                     return
@@ -175,6 +177,8 @@ class Controller:
                 active = next((pod for pod in pods if pod.status.phase == "Running"), None)
                 waiting_reason = next((condition.message for pod in pods for condition in pod.status.conditions or []
                                        if condition.type == "PodScheduled" and condition.status == "False"), None)
+                if getattr(getattr(job, "spec", None), "suspend", False) is True:
+                    waiting_reason = f"等待 Kueue 队列 {self.settings.queue} 分配资源"
                 self.update(connection, run_id, "running" if active else "pending", uid, waiting_reason)
 
     def cancel(self, connection, run):
@@ -237,6 +241,9 @@ def job_settings():
         training_image=os.getenv("TRAINING_IMAGE"),
         train_device=device,
         code_map=os.getenv("TRAINCLOUD_CODE_MAP", ""),
+        queue=os.getenv("KUEUE_QUEUE", ""),
+        distributed_cpu=os.getenv("DISTRIBUTED_CPU") == "true",
+        webhdfs=os.getenv("WEBHDFS_ENABLED") == "true",
         nfs_server=os.getenv("ARTIFACT_NFS_SERVER", ""),
         nfs_path=os.getenv("ARTIFACT_NFS_PATH", ""),
         allow_python_rewards=os.getenv("ALLOW_PYTHON_REWARDS") == "true",

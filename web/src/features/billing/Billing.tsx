@@ -112,7 +112,7 @@ export default function Billing({ account, onTask }: { account: Account; onTask:
             ['临时磁盘 GiB·时', bill.disk_gib_hours], ['GPU 额度时', bill.gpu_slot_hours],
           ].map(([label, value]) => <div key={label}>{label}<strong>{number(value)}</strong></div>)}
         </div>
-        <p>按申请资源与工作容器运行时间结算，排队不计费。失败或取消按已记录的运行时长计费，重试单独结算。</p>
+        <p>排队不计费，重试单独结算。双机任务显示资源合计与两台容器的平均运行秒数，按各自实际用时计费。</p>
       </section>
       <section>
         <h2>当前占用与配额</h2>

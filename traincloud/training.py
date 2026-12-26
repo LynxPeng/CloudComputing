@@ -28,7 +28,11 @@ def select_model(root, asset, *, allow_initialize=False):
 
 
 def is_complete_checkpoint(path):
-    required = {"trainer_state.json", "optimizer.pt", "scheduler.pt", "rng_state.pth", "commit.json"}
+    required = {"trainer_state.json", "optimizer.pt", "scheduler.pt", "commit.json"}
+    if (path / "rng_state_0.pth").exists() or (path / "rng_state_1.pth").exists():
+        required.update({"rng_state_0.pth", "rng_state_1.pth"})
+    else:
+        required.add("rng_state.pth")
     return (path.is_dir() and path.name.removeprefix("checkpoint-").isdigit()
             and all((path / name).is_file() for name in required)
             and ((path / "model.safetensors").is_file() or (path / "model.safetensors.index.json").is_file()))
@@ -142,6 +146,10 @@ def training_recorder(output, checkpoints, publish=False):
             print(json.dumps(record, allow_nan=False), flush=True)
 
         def on_save(self, args, state, control, **kwargs):
+            if torch.distributed.is_initialized():
+                torch.distributed.barrier()
+                if torch.distributed.get_rank() != 0:
+                    return
             path = checkpoints / f"checkpoint-{state.global_step}"
             write_json(path / "commit.json", {"step": state.global_step})
             if publish and is_complete_checkpoint(path):
@@ -184,7 +192,8 @@ def run_training(root, output, request):
     dataset = dataset_for(root, inputs.get("dataset"))
     text_field = config.get("text_field", "text")
     cache = None
-    if random_init and (preflight_file := source.parent / "preflight.json").is_file():
+    use_hdfs = config.get("dataset_storage") == "hdfs"
+    if not use_hdfs and random_init and (preflight_file := source.parent / "preflight.json").is_file():
         preflight = json.loads(preflight_file.read_text(encoding="utf-8"))
         if (preflight["dataset"], preflight["sequence_length"], preflight["text_field"]) == (
             dataset.relative_to(root).as_posix(), context, text_field,
@@ -219,7 +228,14 @@ def run_training(root, output, request):
                                        render_messages if tokenizer.chat_template and 'prompt_template' not in config else None)
         return causal_samples(rows, encode, tokenizer.eos_token_id, context, text_field)
 
-    train, validation = samples("train"), samples("validation")
+    evidence = {}
+    if use_hdfs:
+        from traincloud.hdfs import staged_dataset
+        with staged_dataset(dataset, inputs["dataset"]["id"]) as (dataset, manifest):
+            train, validation = samples("train"), samples("validation")
+            evidence["hdfs"] = manifest
+    else:
+        train, validation = samples("train"), samples("validation")
     if not train:
         raise ValueError("No usable training sequences")
 
@@ -250,6 +266,11 @@ def run_training(root, output, request):
                                        chat_template=tokenizer.chat_template if stage == 'sft' and 'prompt_template' not in config else None)
     restore = request.get("resume_checkpoint")
     trainer.train(resume_from_checkpoint=str(artifact_path(root, restore)) if restore else None)
+    if config.get("workers", 1) == 2:
+        from traincloud.distributed import verify_replicas
+        evidence["distributed"] = verify_replicas(trainer)
+        if not trainer.is_world_process_zero():
+            return
     bundle = output / "model"
     model.config.use_cache = True
     trainer.save_model(bundle)
@@ -257,11 +278,11 @@ def run_training(root, output, request):
     checkpoint = complete_checkpoint(checkpoints)
     if checkpoint is None:
         raise RuntimeError("Training finished without a complete checkpoint")
-    return {"model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
+    return {**evidence, "model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
             "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
             "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),
-            "sample_source": "prepared_cache" if cache is not None else "tokenized_on_worker",
+            "sample_source": "hdfs" if use_hdfs else "prepared_cache" if cache is not None else "tokenized_on_worker",
             "device": "cpu" if use_cpu else torch.cuda.get_device_name(0)}
 
 
@@ -271,5 +292,6 @@ def record_effective_config(output, trainer, requested, **data):
                  'optimizer': type(trainer.optimizer).__name__,
                  'optimizer_groups': [{k: v for k, v in group.items() if k != 'params'}
                                       for group in trainer.optimizer.param_groups]}
-    write_json(output / 'effective-training-config.json', effective)
+    if trainer.is_world_process_zero():
+        write_json(output / 'effective-training-config.json', effective)
     return effective

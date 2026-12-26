@@ -32,9 +32,9 @@ class TenantPolicy(BaseModel):
     rates: Rates = Field(default_factory=Rates)
 
 
-def allocations(resources: TaskResources):
-    return dict(max_tasks=1, cpu_cores=resources.cpu_cores, memory_mib=resources.memory_mib,
-                disk_mib=resources.disk_mib, gpu_slots=int(bool(resources.gpu_resource)))
+def allocations(resources: TaskResources, workers=1):
+    return dict(max_tasks=1, cpu_cores=resources.cpu_cores * workers, memory_mib=resources.memory_mib * workers,
+                disk_mib=resources.disk_mib * workers, gpu_slots=int(bool(resources.gpu_resource)) * workers)
 
 
 def occupied(conn, owner):
@@ -62,16 +62,17 @@ def reserve(conn, run, resources):
     if not account["enabled"]:
         return "账号已停用，等待管理员恢复"
     policy = TenantPolicy.model_validate(account["tenant_policy"])
-    requested = allocations(resources)
+    workers = run["config"].get("workers", 1)
+    requested = allocations(resources, workers)
     reason = overflow(policy, requested, occupied(conn, owner))
     if reason:
         return f"等待租户配额释放或调整（{reason}）"
     conn.execute(
         """INSERT INTO training_usage (run_id, attempt, owner_id, cpu_cores, memory_mib,
-                                      disk_mib, gpu_slots, rates)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
-        (run["id"], run["attempt"], owner, resources.cpu_cores, resources.memory_mib,
-         resources.disk_mib, requested["gpu_slots"], Jsonb(policy.rates.model_dump())),
+                                      disk_mib, gpu_slots, rates, workers)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+        (run["id"], run["attempt"], owner, requested["cpu_cores"], requested["memory_mib"],
+         requested["disk_mib"], requested["gpu_slots"], Jsonb(policy.rates.model_dump()), workers),
     )
     return None
 
@@ -88,6 +89,19 @@ def observe(conn, run, pods, uid, *, cancel=False):
             if not state or not state.started_at or state.started_at.year < 1970:
                 continue
             end = getattr(state, "finished_at", None)
+            if run["config"].get("workers", 1) > 1:
+                conn.execute(
+                    """INSERT INTO worker_interval VALUES (%s,%s,%s,%s,coalesce(%s,CASE WHEN %s THEN clock_timestamp() END))
+                       ON CONFLICT (run_id,attempt,pod_uid) DO UPDATE
+                       SET ended_at=coalesce(worker_interval.ended_at,excluded.ended_at)""",
+                    (run["id"], run["attempt"], pod.metadata.uid, state.started_at, end, cancel),
+                )
+                conn.execute(
+                    """UPDATE training_usage SET started_at=least(started_at,%s)
+                       WHERE run_id=%s AND attempt=%s AND settled_at IS NULL""",
+                    (state.started_at, run["id"], run["attempt"]),
+                )
+                continue
             conn.execute(
                 """UPDATE training_usage SET started_at=coalesce(started_at,%s),
                    ended_at=coalesce(ended_at,%s,CASE WHEN %s THEN clock_timestamp() END)
@@ -106,6 +120,18 @@ def settle(conn, run_id, outcome):
     if row is None:
         return
     seconds = row["elapsed"]
+    if row["workers"] > 1:
+        # Resource columns hold the whole reservation. Equivalent seconds times
+        # that reservation equals the sum of actual per-container consumption.
+        intervals = conn.execute(
+            """SELECT CASE WHEN bool_and(ended_at IS NOT NULL AND ended_at >= started_at)
+                            AND count(*) >= %s THEN sum(extract(epoch FROM ended_at-started_at)) / %s END AS seconds,
+                      max(ended_at) AS last_end
+               FROM worker_interval WHERE run_id=%s AND attempt=%s""",
+            (row["workers"] if outcome == "succeeded" else 1, row["workers"], run_id, row["attempt"]),
+        ).fetchone()
+        seconds = intervals["seconds"]
+        row["ended_at"] = intervals["last_end"]
     credits = None
     if seconds is not None and seconds >= 0:
         rates = row["rates"]
@@ -115,7 +141,7 @@ def settle(conn, run_id, outcome):
     else:
         seconds = None  # No reliable execution interval. Never charge estimated wall time.
     conn.execute(
-        """UPDATE training_usage SET settled_at=clock_timestamp(), outcome=%s, seconds=%s, credits=%s
+        """UPDATE training_usage SET settled_at=clock_timestamp(), outcome=%s, seconds=%s, credits=%s, ended_at=%s
            WHERE run_id=%s AND attempt=%s AND settled_at IS NULL""",
-        (outcome, seconds, credits, run_id, row["attempt"]),
+        (outcome, seconds, credits, row["ended_at"], run_id, row["attempt"]),
     )

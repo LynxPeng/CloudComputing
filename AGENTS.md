@@ -44,6 +44,8 @@
 
 ## 部署与技术路线
 
+- 云端 CPU 集群按 [扩展配置](deploy/cluster/README.md) 使用 Kueue。实验依赖、租户配额、队列准入和节点放置分层处理。预训练、继续预训练、SFT 支持可选双机 CPU DDP 与 HDFS 数据读取。配置按容器填写，租户预留计入全部进程，按各容器实际用量结算。完整恢复须保留每个 rank 的 RNG 状态。HDFS 存放版本化的训练与验证分集，原始资产和模型产物继续由共享卷管理。
+
 - 课程演示的云端服务器使用[固定 CPU 节点](deploy/overlays/cpu-demo/README.md)。管理员负责服务器及入群，平台只创建和管理 Kubernetes Job。调度器按节点标签及资源请求放置工作 Pod，资源不足时等待。默认本地 GPU 部署和双任务验收保持独立。
 
 - **平台基于标准 Kubernetes API。本机参考部署为 WSL2 + K3s，交付须可移植到独立 Linux 或云主机 Kubernetes 集群。** 训练与数据处理使用原生 Kubernetes Job，常驻服务使用 Deployment 和 Service。WSL/K3s 专用的安装、运行时和单卡共享设置放在本地部署层。

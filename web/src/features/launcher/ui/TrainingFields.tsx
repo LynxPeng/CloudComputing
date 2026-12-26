@@ -7,6 +7,8 @@ const groups = [
   [
     '训练参数',
     'steps',
+    'workers',
+    'dataset_storage',
     'batch_size',
     'gradient_accumulation',
     'learning_rate',
@@ -135,10 +137,10 @@ export function TrainingFields({
               )
             }
           >
-            <option value="">默认 · {fallback}</option>
+            <option value="">默认 · {key === 'dataset_storage' ? '共享卷' : fallback}</option>
             {options.map((v) => (
               <option key={v} value={v}>
-                {v === 'true' ? '开启' : v === 'false' ? '关闭' : v}
+                {v === 'true' ? '开启' : v === 'false' ? '关闭' : v === 'hdfs' ? 'HDFS' : v === 'shared' ? '共享卷' : v}
               </option>
             ))}
           </select>
@@ -182,6 +184,9 @@ export function TrainingFields({
 
   return (
     <div className="stage-form-body">
+      {config.workers === 2 && (
+        <p>双机 CPU 训练，每台节点按所填资源申请，按两个容器的实际运行时间计费。批大小为每个节点的批大小。</p>
+      )}
       {conflicts.length > 0 && (
         <div role="alert" className="alert alert-danger">
           {conflicts.join(' · ')}

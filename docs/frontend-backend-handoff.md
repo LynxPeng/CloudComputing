@@ -1,5 +1,9 @@
 # TrainCloud 前后端交接文档
 
+## 双机训练和 HDFS
+
+`GET /api/training/config-schema/{stage}` 仅在已启用的环境向预训练、继续预训练、SFT 返回相应字段。可独立设置 `config.workers` 为 1 或 2，`config.dataset_storage` 为 `shared` 或 `hdfs`。双机时每节点各一个容器，批大小和 resources 按容器填写。完整恢复沿用原配置。任务的 `message` 区分 Kueue 等待和租户限额，成功后 `result.distributed.replicas` 给出节点、rank、步数和模型摘要，`result.hdfs` 给出分集路径、摘要和字节数。账单的资源列按合计返回，seconds 等于各容器运行秒数之和除以申请节点数。
+
 前端视觉设计见 [TrainCloud 设计文档](../DESIGN.md)。其中包含 Logo 源文件、任务状态配色、训练曲线和集群监控的显示规则。
 
 ## 个人租户与训练计费

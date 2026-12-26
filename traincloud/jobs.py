@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 IMPORT_STAGES = frozenset({'import-model', 'import-dataset'})
+DDP_STAGES = frozenset({"pretrain", "continue-pretrain", "sft"})
 CPU_STAGES = frozenset({"prepare-data", "prepare-model"}) | IMPORT_STAGES
 GPU_STAGES = frozenset({"pretrain", "continue-pretrain", "sft", "grpo", "evaluate"})
 
@@ -35,6 +36,9 @@ class JobSettings:
     nfs_server: str = ""
     nfs_path: str = ""
     code_map: str = ""
+    queue: str = ""
+    distributed_cpu: bool = False
+    webhdfs: bool = False
 
     def __post_init__(self):
         if self.train_device not in {"cpu", "cuda"}:
@@ -100,7 +104,7 @@ def scope_artifacts(job, run, inputs, resume):
 
 
 def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
-                 resources: TaskResources | None = None) -> dict:
+                 resources: TaskResources | None = None, *, workers: int = 1, hdfs: bool = False) -> dict:
     if stage not in CPU_STAGES | GPU_STAGES:
         raise ValueError(f"Unsupported training stage: {stage}")
     if not 1 <= attempt <= 999999:
@@ -195,7 +199,7 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
     if settings.image_pull_secrets:
         pod["imagePullSecrets"] = [{"name": name} for name in settings.image_pull_secrets]
 
-    return {
+    job = {
         "apiVersion": "batch/v1",
         "kind": "Job",
         "metadata": {
@@ -209,3 +213,26 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
             "template": {"metadata": {"labels": dict(labels)}, "spec": pod},
         },
     }
+    if workers != 1:
+        if workers != 2 or not cpu_only or not settings.distributed_cpu or stage not in DDP_STAGES:
+            raise ValueError("Two-node CPU training is unavailable for this stage")
+        job["spec"].update(completionMode="Indexed", completions=workers, parallelism=workers,
+                           podReplacementPolicy="Failed")
+        pod["affinity"] = {"podAntiAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": [{
+            "topologyKey": "kubernetes.io/hostname",
+            "labelSelector": {"matchLabels": {"traincloud.io/run": str(run_id),
+                                             "traincloud.io/attempt": str(attempt)}},
+        }]}}
+        container["env"].extend([
+            {"name": "WORLD_SIZE", "value": str(workers)},
+            {"name": "POD_IP", "valueFrom": {"fieldRef": {"fieldPath": "status.podIP"}}},
+            {"name": "NODE_NAME", "valueFrom": {"fieldRef": {"fieldPath": "spec.nodeName"}}},
+        ])
+    if hdfs:
+        if not settings.webhdfs or stage not in DDP_STAGES:
+            raise ValueError("HDFS is unavailable for this stage")
+        job["spec"]["template"]["metadata"]["labels"]["traincloud.io/webhdfs"] = "enabled"
+    if settings.queue:
+        job["metadata"]["labels"]["kueue.x-k8s.io/queue-name"] = settings.queue
+        job["spec"]["suspend"] = True
+    return job

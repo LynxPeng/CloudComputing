@@ -44,6 +44,8 @@ class CommonTraining(BaseModel):
 
 
 class Supervised(CommonTraining):
+    workers: int = Field(1, ge=1, le=2, description="每节点一个进程，2 表示双机 CPU DDP")
+    dataset_storage: Literal["shared", "hdfs"] = "shared"
     data_seed: int | None = Field(None, ge=0, le=2**31-1)
     sequence_length: int = Field(128, ge=8, le=4096)
     eval_strategy: Literal['steps', 'no'] = 'steps'
@@ -121,6 +123,8 @@ SCHEMAS = {'pretrain': CausalTraining, 'continue-pretrain': CausalTraining,
 
 
 def validate_training(stage, config):
+    if stage not in SCHEMAS and {"workers", "dataset_storage"} & config.keys():
+        raise ValueError("This stage does not support distributed training or HDFS")
     if stage in SCHEMAS:
         SCHEMAS[stage].model_validate(config)
     return config

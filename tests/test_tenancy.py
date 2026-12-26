@@ -144,6 +144,31 @@ class TenantTests(unittest.TestCase):
         self.assertEqual(self.bill(offset=1)["items"][0]["status"], "failed")
         self.assertEqual(Decimal(self.bill()["credits"]), 56)
 
+    def test_two_workers_charge_actual_intervals_once(self):
+        from traincloud import tenancy
+        from traincloud.jobs import TaskResources
+
+        task = self.submit()
+        with app.state.database.connect() as conn:
+            run = conn.execute("SELECT * FROM run WHERE id=%s FOR UPDATE", (task,)).fetchone()
+            run["config"] = {"workers": 2}
+            resources = TaskResources(cpu_cores=1, memory_mib=1024, disk_mib=2048)
+            self.assertIsNone(tenancy.reserve(conn, run, resources))
+            self.assertEqual(tenancy.occupied(conn, self.owner)["cpu_cores"], 2)
+            start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+            for minutes in (10, 20, 10):
+                state = Obj(terminated=Obj(started_at=start, finished_at=start + timedelta(minutes=minutes)))
+                self.observe_job(task, state)
+                pods = self.core.list_namespaced_pod.return_value.items
+                pods[0].metadata.uid = str(minutes)
+                tenancy.observe(conn, run, pods, "worker-uid")
+            tenancy.settle(conn, task, "succeeded")
+            tenancy.settle(conn, task, "succeeded")
+        bill = self.bill()
+        self.assertEqual(Decimal(bill["cpu_hours"]), Decimal("0.5"))
+        self.assertEqual(Decimal(bill["credits"]), 56)
+        self.assertEqual(Decimal(bill["items"][0]["seconds"]), 900)
+
     def test_cancel_while_running_and_repeated_delete(self):
         task = self.submit()
         self.controller.reconcile(task)

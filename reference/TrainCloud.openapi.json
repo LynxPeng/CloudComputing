@@ -2353,7 +2353,7 @@
             }
           }
         ],
-        "description": "提交独立任务并锁定输入版本。完整恢复时指定检查点，沿用原阶段、输入和配置。返回 202 表示已受理。 每个阶段可在 config 同级传 resources，指定 cpu_cores、memory_mib 和 disk_mib。与旧版 container_profile 互斥，均省略时沿用标准档。"
+        "description": "提交独立任务并锁定输入版本。返回 202 表示已受理。resources 为每个容器的 cpu_cores、memory_mib 和 disk_mib。按训练 Schema 可指定 config.workers=2 启用双机 DDP，config.dataset_storage=hdfs 通过 HDFS 读取训练与验证集。完整恢复沿用原阶段、输入和配置。"
       }
     },
     "/api/tasks/{task_id}": {
@@ -2409,7 +2409,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。 container_profile 为提交时锁定的资源配置，旧记录可为空。"
+        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。message 提示等待 Kueue 准入。成功任务按配置返回 result.distributed 各节点步数和参数摘要、result.hdfs 各数据分集路径、字节数及摘要。"
       }
     },
     "/api/experiments/{experiment_id}/tasks": {
@@ -2808,7 +2808,7 @@
         "tags": [
           "训练配置"
         ],
-        "description": "查询指定阶段的训练参数 JSON Schema 和部署限制，供提交前校验及生成配置表单。"
+        "description": "查询指定阶段的训练参数 JSON Schema 和部署限制。已启用的 CPU 集群在预训练、继续预训练和 SFT 中提供 workers（1 或 2）和 dataset_storage（shared 或 hdfs）。"
       }
     },
     "/api/tasks/{task_id}/training-config": {
@@ -3891,7 +3891,7 @@
         "tags": [
           "租户与训练计费"
         ],
-        "description": "查询个人租户的实时配额占用、累计已结算用量、模拟积分及分页执行明细。无可靠起止时间的记录不扣费。"
+        "description": "查询个人租户的实时配额占用、累计已结算用量、模拟积分及分页执行明细。双机任务的资源列为两个容器的合计，seconds 为各容器实际运行秒数之和除以申请节点数。排队不计费，无可靠起止时间的记录不扣费。"
       }
     },
     "/api/admin/tenants/{tenant_id}": {

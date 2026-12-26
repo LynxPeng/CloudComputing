@@ -193,3 +193,13 @@ CREATE TABLE IF NOT EXISTS training_usage (
 );
 CREATE INDEX IF NOT EXISTS usage_by_tenant ON training_usage(owner_id, reserved_at DESC);
 CREATE INDEX IF NOT EXISTS usage_open ON training_usage(owner_id) WHERE settled_at IS NULL;
+ALTER TABLE training_usage ADD COLUMN IF NOT EXISTS workers INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE IF NOT EXISTS worker_interval (
+    run_id UUID NOT NULL,
+    attempt INTEGER NOT NULL,
+    pod_uid TEXT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ,
+    PRIMARY KEY (run_id, attempt, pod_uid),
+    FOREIGN KEY (run_id, attempt) REFERENCES training_usage ON DELETE CASCADE
+);

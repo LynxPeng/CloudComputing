@@ -1,0 +1,184 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traincloud-hdfs
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hdfs-internal
+  namespace: traincloud-hdfs
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: hdfs}
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traincloud}
+          podSelector:
+            matchLabels: {traincloud.io/webhdfs: enabled}
+      ports:
+        - {port: 9870}
+        - {port: 9864}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dfs
+  namespace: traincloud-hdfs
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: hdfs}
+  ports:
+    - {name: rpc, port: 8020}
+    - {name: webhdfs, port: 9870}
+    - {name: data, port: 9864}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hadoop
+  namespace: traincloud-hdfs
+data:
+  core-site.xml: |
+    <configuration>
+      <property><name>fs.defaultFS</name><value>hdfs://nn-0.dfs.traincloud-hdfs.svc.cluster.local:8020</value></property>
+    </configuration>
+  hdfs-site.xml: |
+    <configuration>
+      <property><name>dfs.replication</name><value>2</value></property>
+      <property><name>dfs.namenode.name.dir</name><value>file:///data/name</value></property>
+      <property><name>dfs.datanode.data.dir</name><value>file:///data/blocks</value></property>
+      <property><name>dfs.datanode.hostname</name><value>${env.POD_NAME}.dfs.traincloud-hdfs.svc.cluster.local</value></property>
+      <property><name>dfs.namenode.http-address</name><value>0.0.0.0:9870</value></property>
+      <property><name>dfs.webhdfs.enabled</name><value>true</value></property>
+    </configuration>
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nn
+  namespace: traincloud-hdfs
+spec:
+  serviceName: dfs
+  replicas: 1
+  selector:
+    matchLabels: {app: hdfs, role: nn}
+  template:
+    metadata:
+      labels: {app: hdfs, role: nn}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: 1000
+      nodeSelector: {kubernetes.io/hostname: traincloud-master}
+      containers:
+        - name: hadoop
+          image: apache/hadoop:3.4.2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              if [ ! -e /data/name ]; then
+                hdfs namenode -format -nonInteractive
+              fi
+              exec hdfs namenode
+          env:
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: HADOOP_HEAPSIZE_MAX, value: "320m"}
+            - {name: HADOOP_LOG_DIR, value: /tmp}
+            - {name: HADOOP_OPTS, value: "-XX:ActiveProcessorCount=2"}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            tcpSocket: {port: 9870}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml}
+      volumes:
+        - name: conf
+          configMap: {name: hadoop}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dn
+  namespace: traincloud-hdfs
+spec:
+  serviceName: dfs
+  replicas: 2
+  selector:
+    matchLabels: {app: hdfs, role: dn}
+  template:
+    metadata:
+      labels: {app: hdfs, role: dn}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: 1000
+      nodeSelector: {traincloud.io/worker: cpu}
+      tolerations:
+        - {key: traincloud.io/worker, value: cpu, effect: NoSchedule}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: hdfs, role: dn}
+      containers:
+        - name: hadoop
+          image: apache/hadoop:3.4.2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              exec hdfs datanode
+          env:
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: HADOOP_HEAPSIZE_MAX, value: "320m"}
+            - {name: HADOOP_LOG_DIR, value: /tmp}
+            - {name: HADOOP_OPTS, value: "-XX:ActiveProcessorCount=2"}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            tcpSocket: {port: 9864}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml}
+            - {name: conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml}
+      volumes:
+        - name: conf
+          configMap: {name: hadoop}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 5Gi}

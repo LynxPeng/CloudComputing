@@ -107,8 +107,7 @@ def stage_capacity(gpu: str | None) -> StageCapacity:
         if min(cpu, memory, disk) < 1:
             continue
         capacity = ContainerResources(cpu_cores=cpu, memory_mib=memory, disk_mib=disk)
-        if capacity not in capacities:
-            capacities.append(capacity)
+        capacities.append(capacity)
     return StageCapacity(gpu_resource=gpu, capacities=capacities)
 
 
@@ -128,8 +127,19 @@ def resolve_resources(step: StageRequest) -> dict:
         raise HTTPException(422, f"{step.stage} 当前在集群中不可用，请刷新后重试")
     device = os.getenv("TRAIN_DEVICE", "cuda")
     requested = step.resources or default_resources(step.stage, device)
-    if step.resources is not None:
+    workers = step.config.get("workers", 1)
+    if step.config.get("dataset_storage") == "hdfs" and os.getenv("WEBHDFS_ENABLED") != "true":
+        raise HTTPException(422, "当前部署未启用 HDFS")
+    if workers == 2 and (device != "cpu" or os.getenv("DISTRIBUTED_CPU") != "true"):
+        raise HTTPException(422, "当前部署未启用双机 CPU 训练")
+    if os.getenv("KUEUE_QUEUE") and (quota := os.getenv("KUEUE_CAPACITY")):
+        cap = ContainerResources.model_validate_json(quota)
+        if any(getattr(requested, key) * workers > limit for key, limit in cap.model_dump().items()):
+            raise HTTPException(422, "任务资源总量超过 Kueue 队列容量，请调低单节点申请")
+    if step.resources is not None or workers == 2:
         capacities = stage_capacity(gpu).capacities
+        if workers == 2 and capacities is not None and sum(requested.fits(cap) for cap in capacities) < workers:
+            raise HTTPException(422, "双机训练要求两个不同的计算节点分别满足每个容器的资源申请")
         if capacities is not None and not any(requested.fits(cap) for cap in capacities):
             raise HTTPException(422, f"{step.stage} 没有单个计算节点能同时满足所选 CPU、内存和临时磁盘，请调整资源")
     return TaskResources(**requested.model_dump(), gpu_resource=gpu).model_dump()
@@ -367,25 +377,26 @@ def submit_task(payload, db, account, experiment_id=None):
 
 
 def _insert_validated_task(connection, db, payload, account, experiment_id=None, *, prior_tasks=None):
-    resources = resolve_resources(payload)
+    if payload.resume_checkpoint_id:
+        config, inputs = resume_inputs(connection, db, payload, account)
+        upstream = {}
+    else:
+        config = payload.config
+    resources = resolve_resources(payload.model_copy(update={"config": config}))
     tenant = connection.execute(
         "SELECT tenant_policy FROM app_account WHERE id=%s AND enabled FOR SHARE", (account.id,),
     ).fetchone()
     if not tenant:
         raise HTTPException(401, "Sign in required")
     reason = tenancy.overflow(tenancy.TenantPolicy.model_validate(tenant["tenant_policy"]),
-                              tenancy.allocations(TaskResources.model_validate(resources)))
+                              tenancy.allocations(TaskResources.model_validate(resources), config.get("workers", 1)))
     if reason:
         raise HTTPException(422, f"单任务申请超过租户配额（{reason}），请调整资源或联系管理员")
     if payload.output_asset_id:
         asset = get_asset(connection, payload.output_asset_id, account.id)
         if asset["kind"] != catalog.OUTPUTS[payload.stage][0]:
             raise HTTPException(422, "Output asset kind does not match the stage")
-    if payload.resume_checkpoint_id:
-        config, inputs = resume_inputs(connection, db, payload, account)
-        upstream = {}
-    else:
-        config = payload.config
+    if not payload.resume_checkpoint_id:
         inputs, upstream = resolve_inputs(connection, db, payload, account.owner_scope, experiment_id, prior_tasks)
     if account.role != "admin" and uses_python_reward(StageRequest(stage=payload.stage, config=config)):
         raise HTTPException(403, "Python reward execution requires administrator access")

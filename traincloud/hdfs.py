@@ -1,0 +1,114 @@
+"""Immutable prepared splits in the internal two-replica WebHDFS store."""
+import hashlib
+import json
+import os
+from contextlib import contextmanager
+from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlencode, urlsplit
+from uuid import UUID, uuid4
+
+DOMAIN = "dfs.traincloud-hdfs.svc.cluster.local"
+NAMENODE = f"nn-0.{DOMAIN}"
+DATANODES = {f"dn-{i}.{DOMAIN}" for i in range(2)}
+
+
+def target(location, path):
+    url = urlsplit(location)
+    if (url.scheme != "http" or url.hostname not in DATANODES or url.port != 9864
+            or url.username is not None or url.path != "/webhdfs/v1" + path):
+        raise ValueError("Unexpected WebHDFS DataNode redirect")
+    return url.hostname, url.path + "?" + url.query
+
+
+def operation(path, op, method="GET", **params):
+    query = urlencode({"op": op, "user.name": "traincloud", **params})
+    conn = HTTPConnection(NAMENODE, 9870, timeout=30)
+    try:
+        conn.request(method, f"/webhdfs/v1{path}?{query}")
+        response = conn.getresponse()
+        if response.status == 307 and op in {"OPEN", "CREATE"}:
+            return target(response.getheader("Location"), path)
+        if response.status == 404 and op == "GETFILESTATUS":
+            return None
+        if response.status != 200 or op in {"OPEN", "CREATE"}:
+            raise OSError(f"WebHDFS {op} returned HTTP {response.status}")
+        return json.load(response)
+    finally:
+        conn.close()
+
+
+def publish(source, path, size):
+    status = operation(path, "GETFILESTATUS")
+    if status:
+        if status["FileStatus"]["length"] != size:
+            raise ValueError("HDFS split length mismatch")
+        return
+    temporary = f"{path}.{uuid4()}.pending"
+    host, url = operation(temporary, "CREATE", "PUT", replication=2, overwrite="false")
+    conn = HTTPConnection(host, 9864, timeout=90)
+    try:
+        with source.open("rb") as data:
+            conn.request("PUT", url, body=data, headers={"Content-Length": str(size),
+                                                       "Content-Type": "application/octet-stream"})
+            response = conn.getresponse()
+            if response.status != 201:
+                raise OSError(f"DataNode CREATE returned HTTP {response.status}")
+        # Another task may have published this immutable version concurrently.
+        if not operation(temporary, "RENAME", "PUT", destination=path)["boolean"]:
+            if not operation(path, "GETFILESTATUS"):
+                raise OSError("Could not commit HDFS split")
+            operation(temporary, "DELETE", "DELETE")
+    except Exception:
+        try:
+            operation(temporary, "DELETE", "DELETE")
+        except OSError:
+            pass
+        raise
+    finally:
+        conn.close()
+
+
+def download(path, destination, expected):
+    host, url = operation(path, "OPEN")
+    conn = HTTPConnection(host, 9864, timeout=90)
+    digest = hashlib.sha256()
+    try:
+        conn.request("GET", url)
+        response = conn.getresponse()
+        if response.status != 200:
+            raise OSError(f"DataNode OPEN returned HTTP {response.status}")
+        with destination.open("xb") as stream:
+            while chunk := response.read(1024 * 1024):
+                digest.update(chunk)
+                stream.write(chunk)
+        if digest.hexdigest() != expected:
+            raise ValueError("HDFS split checksum mismatch")
+    finally:
+        conn.close()
+
+
+@contextmanager
+def staged_dataset(source, version):
+    import torch.distributed as dist
+
+    manifest = {}
+    if not dist.is_initialized() or dist.get_rank() == 0:
+        for split in ("train", "validation"):
+            file = source / f"{split}.jsonl"
+            with file.open("rb") as stream:
+                sha = hashlib.file_digest(stream, "sha256").hexdigest()
+            path = f"/traincloud/datasets/{UUID(version)}/{split}-{sha}.jsonl"
+            size = file.stat().st_size
+            publish(file, path, size)
+            manifest[split] = {"path": path, "sha256": sha, "bytes": size}
+    if dist.is_initialized():
+        payload = [manifest]
+        dist.broadcast_object_list(payload, src=0)
+        manifest = payload[0]
+    with TemporaryDirectory() as folder:
+        for split, item in manifest.items():
+            download(item["path"], Path(folder) / f"{split}.jsonl", item["sha256"])
+            print(f"WebHDFS verified rank={os.getenv('RANK', '0')} split={split} bytes={item['bytes']}", flush=True)
+        yield Path(folder), manifest

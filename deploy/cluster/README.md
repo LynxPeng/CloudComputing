@@ -1,0 +1,53 @@
+# CPU 云端集群的队列、双机训练与 HDFS
+
+这里的清单对应一个主节点和两个专用 CPU 工作节点。先按 [CPU 部署说明](../overlays/cpu-demo/README.md) 设置节点、共享卷、镜像和平台服务。应用发布不安装这些集群资源。更新前确认集群上下文、工作负载、备份与镜像余量，线上差异见[运维交接](../../docs/cloud-operations.md)。
+
+## 1. Kueue
+
+云端使用 K3s v1.37.3 和 [Kueue v0.21.2](https://github.com/kubernetes-sigs/kueue/releases/tag/v0.21.2)。已有 Kueue 的集群先核对 v1beta2 CRD、Job 集成和准入策略。新集群可执行以下命令。
+
+```sh
+curl -fLsS https://github.com/kubernetes-sigs/kueue/releases/download/v0.21.2/manifests.yaml -o kueue.yaml
+echo 'ae04f2b736de3dca279bcb34d15ef5109dfd45599f573975ca6d04bb2226e910  kueue.yaml' | sha256sum -c -
+kubectl apply --server-side -f kueue.yaml
+kubectl -n kueue-system rollout status deployment/kueue-controller-manager
+kubectl apply -f deploy/cluster/queue.yaml
+kubectl -n traincloud wait --for=condition=Active localqueue/training
+```
+
+离线安装时先导入主节点镜像 `registry.k8s.io/kueue/kueue:v0.21.2`，校验清单后将该镜像的拉取策略改为 IfNotPresent。Hadoop 镜像为 `apache/hadoop:3.4.2`，三节点均需导入。可在联网机器用 `crane pull --platform linux/amd64 IMAGE FILE.tar` 下载，传输后比对 SHA-256，再在目标机器执行 `k3s ctr images import FILE.tar`。
+
+ClusterQueue 限定 traincloud 命名空间，BestEffortFIFO 允许暂时容纳不下的大任务后面的作业先运行。应用先锁定租户配额，再提交挂起的 Job，由 Kueue 准入和解挂。Kubernetes 负责具体节点放置，准入不保证所有 Pod 同时启动。变更资源总额时同步更新 execution.patch.json 中的 KUEUE_CAPACITY，防止单个请求永久超过队列上限。
+
+## 2. 双机 CPU DDP
+
+每个 Indexed Job 的两个 Pod 通过强制反亲和落到不同主机。需要可跨节点读写的执行目录、集群 DNS 与 Pod 间 TCP 通信。rank 0 原子发布本次尝试的会合地址，Gloo 使用 29500 和动态端口，等待超时会使任务失败。Trainer 在各节点分配数据并同步梯度，两个进程分别写随机状态，只有 rank 0 发布快照、指标、模型和结果。完整恢复沿用原节点数。DDP 在单个任务内工作，独立实验的并发规则不变。
+
+## 3. HDFS
+
+按目标集群调整主节点名、工作节点标签、StorageClass 和 DNS 后缀。清单使用一个 NameNode、两个分散的 DataNode 和三个独立 PVC。NameNode 只在首次初始化空目录时格式化。没有自动故障转移。local-path 的申请量不保证物理磁盘硬隔离，需监控节点剩余容量。
+
+```sh
+kubectl apply -f deploy/cluster/hdfs.yaml
+kubectl -n traincloud-hdfs rollout status sts/nn
+kubectl -n traincloud-hdfs rollout status sts/dn
+kubectl -n traincloud-hdfs exec nn-0 -- hdfs dfsadmin -report
+kubectl -n traincloud-hdfs exec nn-0 -- bash -ec 'hdfs dfs -mkdir -p /traincloud/datasets && hdfs dfs -chown traincloud /traincloud/datasets && hdfs dfs -chmod 700 /traincloud/datasets'
+kubectl -n traincloud patch cm traincloud-execution --type merge --patch-file deploy/cluster/execution.patch.json
+kubectl -n traincloud rollout restart deploy/traincloud-controller deploy/traincloud-api
+```
+
+已部署新版代码时重启读取配置。首次升级先更新配置，再发布应用即可。只安装部分功能时删去补丁中未安装项并核对现有配置。确认环境支持 NetworkPolicy。HDFS 使用集群内简单认证和共享服务身份，只有带标签的受信工作容器可访问 WebHDFS。不要对公网开放，不适用于允许不受信任代码执行或需要租户独立存储凭据的环境。
+
+数据按资产版本 UUID、分集与 SHA-256 发布。rank 0 从只读的共享输入计算摘要，缺失时用临时文件上传后原子改名。各 rank 下载两份分集到本机临时目录并验证摘要，读取失败即报错。NFS 保留原始资产、检查点和模型。HDFS 缓存跨任务保留，目前需要运维定期核对无引用版本和中断上传的临时文件。
+
+## 复测
+
+使用有权登记官方示例的测试账号，在项目环境运行 `python tests/verify_distributed.py https://<平台地址>`。脚本会创建真实训练和恢复任务，占用配额并产生模拟账单。通过以下命令核对队列、节点与副本。
+
+```sh
+kubectl -n traincloud get workloads,jobs,pods -o wide
+kubectl -n traincloud-hdfs exec nn-0 -- hdfs fsck /traincloud/datasets -files -blocks -locations
+```
+
+关闭功能前先停止新提交并等待在途作业结束，移除 ConfigMap 中对应开关后重启控制器和 API。保留 HDFS 卷和命名空间。仍有挂起 Job 时不要卸载 Kueue。

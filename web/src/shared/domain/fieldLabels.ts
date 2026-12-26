@@ -5,6 +5,8 @@ export const FIELD_LABELS: Record<string, string> = {
   splits: '数据划分',
   max_rows_per_split: '每个分集最多读取行数',
   data_seed: '数据随机种子',
+  workers: '训练节点数（1 或 2）',
+  dataset_storage: '训练数据读取位置',
   optim: '优化器',
   weight_decay: '权重衰减',
   adam_beta1: 'Adam β₁',

@@ -50,7 +50,12 @@ def import_status(task_id: UUID, request: Request, account: SignedIn):
 def training_schema(stage: str, account: SignedIn):
     if stage not in SCHEMAS:
         raise HTTPException(404, 'Unknown training stage')
-    return {'stage': stage, 'schema': SCHEMAS[stage].model_json_schema(),
+    schema = SCHEMAS[stage].model_json_schema()
+    if os.getenv("DISTRIBUTED_CPU") != "true" or os.getenv("TRAIN_DEVICE") != "cpu":
+        schema["properties"].pop("workers", None)
+    if os.getenv("WEBHDFS_ENABLED") != "true":
+        schema["properties"].pop("dataset_storage", None)
+    return {'stage': stage, 'schema': schema,
             'limits': {key: int(os.environ[key]) for key in ('MAX_MODEL_PARAMETERS', 'MAX_TRAIN_BATCH_SIZE', 'MAX_SEQUENCE_LENGTH') if key in os.environ}}
 
 
