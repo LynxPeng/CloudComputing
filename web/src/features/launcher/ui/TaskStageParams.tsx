@@ -202,7 +202,7 @@ export function TaskStageParams({
   if (stage === 'evaluate') {
     const metric = String(config.metric ?? 'perplexity');
     return (
-      <div className="form-grid-3">
+      <div className="form-grid-3 evaluation-fields">
         <label className="form-field">
           <span>评估分集</span>
           <select value={String(config.split ?? 'test')} onChange={(e) => onUpdate({ split: e.target.value })}>
