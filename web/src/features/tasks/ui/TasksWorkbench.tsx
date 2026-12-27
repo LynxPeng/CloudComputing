@@ -12,6 +12,7 @@ import { downloadUrl } from '@/shared/domain/portal';
 import { isImportStage, isTrainingStage, stageMeta } from '@/shared/domain/stages';
 import {
   CAN_CANCEL,
+  isLiveJobState,
   STATUS_META,
   type AssetKind,
   type LaunchPreset,
@@ -96,7 +97,12 @@ export function TasksWorkbench({
     if (sidebarMode === 'experiments') {
       const list = expDetail?.tasks ?? [];
       if (selectedTaskId && list.some((t) => t.id === selectedTaskId)) return selectedTaskId;
-      return list.find((t) => ['running', 'pending', 'failed'].includes(t.status))?.id ?? list[0]?.id;
+      // Follow the FIFO queue between attempts and keep the delivery visible on completion.
+      const current = list.find((t) => isLiveJobState(t.status) && t.status !== 'waiting')
+        ?? list.find((t) => t.status === 'failed')
+        ?? list.find((t) => t.status === 'waiting')
+        ?? list.at(-1);
+      return current?.id;
     }
     if (selectedTaskId) return selectedTaskId;
     return allTasks[0]?.id;
@@ -342,7 +348,8 @@ export function TasksWorkbench({
                   taskDetail.message.includes('backoff limit')
                 ) && (
                   <Alert
-                    type={STATUS_META[taskDetail.status].tone === 'danger' ? 'error' : 'warning'}
+                    type={STATUS_META[taskDetail.status].tone === 'danger' ? 'error'
+                      : taskDetail.status === 'running' || taskDetail.status === 'waiting' ? 'info' : 'warning'}
                     showIcon
                     title="任务状态说明"
                     description={translateTaskMessage(taskDetail.message)}

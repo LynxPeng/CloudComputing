@@ -178,6 +178,11 @@ class Controller:
             elif "Failed" in conditions:
                 failed = conditions["Failed"]
                 self.update(connection, run_id, "failed", uid, failed.message or failed.reason)
+            elif (pods and all(pod.status.phase in {"Succeeded", "Failed"} for pod in pods)
+                  and getattr(getattr(job, "spec", None), "suspend", False) is not True):
+                # Pod termination can precede a terminal Job condition. Keep this attempt
+                # in execution until Kubernetes confirms it, without publishing outputs early.
+                self.update(connection, run_id, "running", uid, "计算进程已结束，正在等待 Kubernetes 确认作业结果")
             else:
                 active = next((pod for pod in pods if pod.status.phase == "Running"), None)
                 waiting_reason = next((condition.message for pod in pods for condition in pod.status.conditions or []

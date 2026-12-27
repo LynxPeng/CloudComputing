@@ -165,6 +165,29 @@ class TenantTests(unittest.TestCase):
         self.client.cookies.clear()
         self.assertEqual(self.client.get(url).status_code, 401)
 
+    def test_terminal_pods_wait_for_job_confirmation_without_returning_to_the_resource_queue(self):
+        task = self.submit()
+        self.controller.reconcile(task)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        self.observe_job(task, Obj(terminated=None, running=Obj(started_at=start)))
+        self.controller.reconcile(task)
+        self.assertEqual(self.client.get(f"/api/tasks/{task}").json()["status"], "running")
+        self.observe_job(task, Obj(terminated=Obj(started_at=start, finished_at=start + timedelta(seconds=8))))
+        pod = self.core.list_namespaced_pod.return_value.items[0]
+        for phase in ["Succeeded", "Failed"]:
+            with self.subTest(phase=phase):
+                pod.status.phase = phase
+                self.controller.reconcile(task)
+                detail = self.client.get(f"/api/tasks/{task}").json()
+                self.assertEqual(detail["status"], "running")
+                self.assertIn("等待 Kubernetes 确认", detail["message"])
+                self.assertFalse(detail["outputs"])
+                self.assertIsNone(detail["result"])
+                self.assertEqual(self.bill()["occupied"]["max_tasks"], 1)
+        pod.status.phase = "Pending"
+        self.controller.reconcile(task)
+        self.assertEqual(self.client.get(f"/api/tasks/{task}").json()["status"], "pending")
+
     def test_rate_snapshot_terminal_observation_retry_and_no_double_charge(self):
         task = self.submit()
         self.controller.reconcile(task)

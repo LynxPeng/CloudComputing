@@ -4,6 +4,17 @@ import { useRunObservations } from '../api/tasksApi';
 import type { LiveData } from '../api/useTaskStream';
 import { parseLogLines } from '../model/parseLogLines';
 
+function RewardScore({ name, score }: { name: string; score: number }) {
+  const exact = /^exact_match_(\d+)$/.exec(name);
+  const binary = exact && (score === 0 || score === 1);
+  const label = binary ? `精确匹配 #${exact[1]} · ${score === 1 ? '命中' : '未命中'}` : name;
+  return (
+    <span className={binary && score === 1 ? 'pill pill-success' : 'pill pill-neutral'} title={name}>
+      {label} <strong className="mono">{score.toFixed(3)}</strong>
+    </span>
+  );
+}
+
 export function RunObservations({ run, stream }: { run: Run; stream?: LiveData }) {
   const [deadline] = useState(() => Date.now() + 90_000);
   const [rawMode, setRawMode] = useState(false);
@@ -36,19 +47,17 @@ export function RunObservations({ run, stream }: { run: Run; stream?: LiveData }
       {isGrpo && data && data.rollouts.length > 0 && (
         <div className="subpanel">
           <div className="subpanel-head">
-            <h4 className="subpanel-title">GRPO 生成样例与奖励评分（共 {data.rollouts.length} 条）</h4>
+            <h4 className="subpanel-title">GRPO 生成样例与奖励评分（已记录 {data.rollouts.length} 条）</h4>
           </div>
           <div className="rollout-grid">
             {data.rollouts.map((row, idx) => (
               <article className="rollout-card" key={idx}>
                 <div className="rollout-head">
-                  <span className="pill pill-active">第 {row.step} 步采样</span>
+                  <span className="pill pill-active">{row.step === 0 ? '首次更新前采样' : `完成 ${row.step} 步后采样`}</span>
                   {row.truncated && <span className="pill pill-warn">文本已截断</span>}
                   <div className="rollout-rewards">
                     {Object.entries(row.rewards).map(([name, score]) => (
-                      <span key={name} className="pill pill-success">
-                        {name}: <strong className="mono">{Number(score).toFixed(3)}</strong>
-                      </span>
+                      <RewardScore key={name} name={name} score={score} />
                     ))}
                   </div>
                 </div>

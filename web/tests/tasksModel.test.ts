@@ -47,5 +47,6 @@ describe('tasks pure domain models', () => {
     };
     expect(resolveBlockingUpstream(blockedTask, queueExp, [])).toEqual(['基础模型 / 检查点：预训练（运行失败）']);
     expect(translateTaskMessage('Waiting for the selected task output')).toBe('正在等待上游任务输出');
+    expect(translateTaskMessage('Waiting for earlier tasks in the queue')).toBe('正在等待同一队列中的前序任务完成');
   });
 });

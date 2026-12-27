@@ -38,6 +38,25 @@ describe('metricSeries', () => {
     expect(metricColor('tokens_per_second', 'performance')).toBe('var(--teal)');
   });
 
+  test('the two GRPO overview charts retain both reward signals, even when the logged loss is zero', () => {
+    const metric = (label: string, group: MetricSeriesItem['group']): MetricSeriesItem => ({
+      label, group, description: label, unit: 'scalar', count: 1, min: 0, max: 0, latest: 0,
+      sampled: false, points: [{step:1,value:0,timestamp:null,elapsed_seconds:null}], invalid_steps: [],
+    });
+    const cards = buildChartCards({
+      loss: metric('训练损失','loss'),
+      'completions/mean_length': metric('completions/mean_length','grpo'),
+      'rewards/example_1/mean': metric('rewards/example_1/mean','grpo'),
+      reward_std: metric('奖励标准差','grpo'),
+      reward: metric('总奖励','grpo'),
+    });
+    expect(cards.slice(0,2).map(c => c.title)).toEqual(['总奖励','奖励标准差']);
+    expect(cards).toHaveLength(5);
+    expect(cards.find(c => c.title === '平均生成长度')?.lines[0].key).toBe('completions/mean_length');
+    expect(cards.find(c => c.title === 'example_1 · 奖励均值')?.lines[0].key).toBe('rewards/example_1/mean');
+    expect(cards.find(c => c.title === '训练损失')?.lines[0].series.latest).toBe(0);
+  });
+
   test('builds combined comparison cards and formats values/ticks from backend series', () => {
     const mk = (
       label: string,

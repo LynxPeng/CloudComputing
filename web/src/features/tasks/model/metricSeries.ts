@@ -113,6 +113,36 @@ export function formatAxisTick(value: number, unit: MetricSeriesUnit, key: strin
   return value.toFixed(3);
 }
 
+const generationLabels: Record<string, string> = {
+  'completions/mean_length': '平均生成长度',
+  'completions/min_length': '最短生成长度',
+  'completions/max_length': '最长生成长度',
+  'completions/clipped_ratio': '生成截断比例',
+  'completions/mean_terminated_length': '正常结束的平均生成长度',
+  'completions/min_terminated_length': '正常结束的最短生成长度',
+  'completions/max_terminated_length': '正常结束的最长生成长度',
+  'clip_ratio/low_mean': '下界裁剪比例均值',
+  'clip_ratio/low_min': '下界裁剪比例最小值',
+  'clip_ratio/high_mean': '上界裁剪比例均值',
+  'clip_ratio/high_max': '上界裁剪比例最大值',
+  'clip_ratio/region_mean': '区间外裁剪比例均值',
+};
+
+function chartLabel(key: string, item: MetricSeriesItem) {
+  if (item.group !== 'grpo' || item.label !== key) return item.label;
+  const reward = /^rewards\/(.+)\/(mean|std)$/.exec(key);
+  if (reward) return `${reward[1]} · ${reward[2] === 'mean' ? '奖励均值' : '奖励标准差'}`;
+  return generationLabels[key] ?? key;
+}
+
+function chartPriority(card: ChartCardSpec) {
+  // Compact mode displays the first two cards. GRPO's batch loss can be zero
+  // even with a nonzero policy gradient, so lead with the reward distribution.
+  if (card.id === 'single-reward') return -2;
+  if (card.id === 'single-reward_std') return -1;
+  return GROUP_ORDER.indexOf(card.group);
+}
+
 export function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): ChartCardSpec[] {
   const consumed = new Set<string>();
   const cards: ChartCardSpec[] = [];
@@ -205,16 +235,17 @@ export function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): Ch
   remainingKeys.forEach((key) => {
     const item = seriesMap[key];
     if (!item.points.length) return;
+    const title = chartLabel(key, item);
     cards.push({
       id: `single-${key}`,
-      title: item.label,
+      title,
       group: item.group,
-      description: item.description,
+      description: title === item.label ? item.description : `${item.description} · ${key}`,
       unit: item.unit,
       lines: [
         {
           key,
-          label: item.label,
+          label: title,
           color: metricColor(key, item.group),
           unit: item.unit,
           series: item,
@@ -223,6 +254,6 @@ export function buildChartCards(seriesMap: Record<string, MetricSeriesItem>): Ch
     });
   });
 
-  cards.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+  cards.sort((a, b) => chartPriority(a) - chartPriority(b));
   return cards;
 }

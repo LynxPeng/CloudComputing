@@ -27,6 +27,27 @@ const sampleExperiments = [
 ];
 
 describe('TasksWorkbench interaction', () => {
+  test.each(['waiting','submitted','succeeded'])('follows the next or final stage (%s) until the user selects a task', async (status) => {
+    const tasks = [
+      {...sampleTask, id:'first', status:'succeeded'},
+      {...sampleTask, id:'last', stage:'evaluate', position:1, status},
+    ];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/experiments')) return jsonResponse(sampleExperiments);
+      if (url.endsWith('/api/experiments/exp-1')) return jsonResponse({...sampleExperiments[0], tasks});
+      if (url.includes('/api/tasks?limit=100')) return jsonResponse(tasks);
+      const selected = tasks.find(t => url.endsWith('/api/tasks/' + t.id));
+      return selected ? jsonResponse({...sampleTaskDetail, ...selected}) : jsonResponse({}, 404);
+    });
+    renderWithProviders(<TasksWorkbench isAdmin={false} initialExperimentId="exp-1" onLaunch={vi.fn()} onOpenAsset={vi.fn()} />);
+    const queue = await screen.findByRole('navigation', {name:'实验队列任务'});
+    expect(queue.querySelector('.selected')).toHaveTextContent('评估与交付');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/last', expect.anything()));
+    await userEvent.setup().click(screen.getByRole('button',{name:/#1.*数据准备/}));
+    await waitFor(() => expect(queue.querySelector('.selected')).toHaveTextContent('数据准备'));
+  });
+
   test('renders tasks from TanStack Query, allows canceling a running task, and creates a new experiment queue', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {

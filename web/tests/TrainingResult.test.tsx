@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { ResultView } from '@/features/tasks/ui/ResultView';
+import { RunObservations } from '@/features/tasks/ui/RunObservations';
 import type { Run } from '@/shared/domain/types';
+import { jsonResponse, renderWithProviders } from './testUtils';
 
 const run: Run = {
   id: 'run', stage: 'pretrain', status: 'succeeded', attempt: 1,
@@ -51,4 +53,22 @@ test('presents the absolute difference in exact match rates in percentage points
   render(<ResultView run={{...run,stage:'evaluate',result}} />);
   expect(screen.getByText('匹配率变化')).toBeVisible();
   expect(screen.getByText('+20.0 个百分点')).toBeVisible();
+});
+
+test('GRPO labels saved samples by completed updates and distinguishes matches from custom scores', async () => {
+  const sample = {prompt:'q', completion:'a', truncated:false};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async () => jsonResponse({
+    log:'', log_truncated:false, rollouts:[
+      {...sample, step:0, rewards:{exact_match_1:0, python_2:-1}},
+      {...sample, step:3, rewards:{exact_match_1:1, python_2:0}},
+    ],
+  }));
+  renderWithProviders(<RunObservations run={{...run,stage:'grpo'}} />);
+  expect(await screen.findByText('首次更新前采样')).toBeVisible();
+  expect(screen.getByText('完成 3 步后采样')).toBeVisible();
+  const rows = screen.getAllByRole('article');
+  expect(rows[0]).toHaveTextContent(/未命中.*0\.000/);
+  expect(rows[0]).toHaveTextContent(/python_2.*-1\.000/);
+  expect(rows[0].querySelector('.pill-success')).toBeNull();
+  expect(rows[1].querySelector('.pill-success')).toHaveTextContent(/命中.*1\.000/);
 });

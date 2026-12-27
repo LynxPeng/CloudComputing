@@ -175,7 +175,7 @@ export function InfrastructureConsole() {
                 <div className="overview-total cpu">
                   <span>CPU 容量</span>
                   <strong>
-                    {nodesAvailable ? formatNumber(cpuTotal, 0) : '—'} <small>核</small>
+                    {nodesAvailable ? formatNumber(cpuTotal) : '—'} <small>核</small>
                   </strong>
                 </div>
                 <div className="overview-total memory">
