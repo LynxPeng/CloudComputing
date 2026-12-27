@@ -280,6 +280,15 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 语料来自 [nanoGPT 字符级示例](https://github.com/karpathy/nanoGPT/blob/master/data/shakespeare_char/prepare.py) 使用的 [char-rnn Tiny Shakespeare](https://github.com/karpathy/char-rnn/blob/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare/input.txt)。本项目将后 10% 等分为验证和测试段，每段按最多 512 字符写入 JSONL。用项目训练环境执行 `python examples/build_official_models.py <原始input.txt路径>` 可校验语料并重新训练。运行服务直接读仓库中已打包的文件，无需访问外网或再次训练。
 
+### 用两个数据集串联七阶段
+
+1. 在「数据集 → 官方示例」登记英文加法指令。到「模型广场」选 GPT-2 架构，从数据广场选 Tiny Shakespeare 原始语料，打开预训练表单并切换到「全部七阶段」。
+2. 前三阶段依次划分语料、构建分词器与模型配置、随机初始化并预训练。支持双机 CPU 训练和 HDFS 的集群可在预训练阶段选两个进程和 HDFS，每个节点都要满足填写的容器资源要求。
+3. 从继续预训练开始，后四个阶段均选同一版英文加法指令，模型依次引用上一步产出。继续预训练读取 `text`，SFT 使用 `{prompt}` 模板，GRPO 直接使用 `prompt`，内置精确匹配奖励读取 `target`。提示词长度与生成长度之和须在模型上下文和部署限制内。
+4. 评估选择测试集和精确匹配率，模板同样填写 `{prompt}`，参考答案字段填 `completion`。选择预训练阶段的输出作为基线，对比最终模型。核对表中的输入版本、训练步数和资源后提交。任务完成后在评估详情下载含报告的模型包。
+
+示例用于验证服务流程。可按训练目标替换数据、架构、奖励和指标。比较两个版本时，应使用相同的评估分集和生成设置。
+
 ## 资产和实验队列 API
 
 工作台可先展示资产和任务。实验是一条按添加顺序执行的队列。用户也可以提交独立任务，直接使用自己的任何已登记版本。各实验队列以及独立任务共享 Kubernetes 资源池。

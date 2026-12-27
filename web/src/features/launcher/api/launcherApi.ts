@@ -57,9 +57,10 @@ export function useContainerCapacity() {
   });
 }
 
-export function useTrainingConfigSchema(stage: string) {
+export function useTrainingConfigSchema(stage: string, enabled = true) {
   return useQuery({
     queryKey: launcherKeys.trainingSchema(stage),
+    enabled,
     queryFn: ({ signal }) => api<TrainingSchemaContract>('/training/config-schema/' + stage, { signal }),
     staleTime: Infinity,
   });

@@ -26,7 +26,7 @@ class ExampleTests(unittest.TestCase):
     @patch.dict(os.environ, TRAIN_DEVICE="cpu", HF_HUB_OFFLINE="1", GALLERY_HDFS="true")
     def test_gallery_prepare_and_train_from_scratch(self):
         from uuid import uuid4
-        from transformers import AutoConfig, AutoModelForCausalLM, set_seed
+        from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, set_seed
         from traincloud.gallery import raw_bundle
         from traincloud.prepare_data import prepare_data
         from traincloud.prepare_model import prepare_model
@@ -58,6 +58,8 @@ class ExampleTests(unittest.TestCase):
                         "sequence_length": 32, "shape": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64}}, data)
                     config = AutoConfig.from_pretrained(root / out["model_config"], local_files_only=True)
                     self.assertEqual(config.model_type, arch)
+                    tokenizer = AutoTokenizer.from_pretrained(root / out["model_config"], local_files_only=True)
+                    self.assertEqual(set(tokenizer("Monday")), {"input_ids", "attention_mask"})
                     if arch == "bert":
                         self.assertTrue(config.is_decoder)
                     set_seed(42)
@@ -69,6 +71,35 @@ class ExampleTests(unittest.TestCase):
                     self.assertEqual(trained["steps"], 1)
                     after = AutoModelForCausalLM.from_pretrained(root / trained["model"], local_files_only=True)
                     self.assertFalse(torch.equal(before.get_input_embeddings().weight, after.get_input_embeddings().weight))
+
+    @patch.dict(os.environ, TRAIN_DEVICE="cpu", HF_HUB_OFFLINE="1")
+    def test_grpo_from_legacy_tokenizer_keeps_training_inputs_on_reload(self):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from traincloud.grpo import run_grpo
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            source = examples.publish(root, *examples.bundle("nano-gpt"))
+            dataset = examples.publish(root, *examples.bundle("addition"))
+            original = (root / source / "tokenizer_config.json").read_bytes()
+            output = root / "grpo"
+            output.mkdir()
+            result = run_grpo(root, output, {
+                "stage": "grpo",
+                "inputs": {"model": {"id": "parent", "path": source, "format": "model"},
+                           "dataset": {"id": "instructions", "path": dataset, "format": "prepared_dataset"}},
+                "config": {"steps": 1, "max_prompt_length": 32, "max_completion_length": 4,
+                           "rewards": [{"type": "exact_match", "target_field": "target", "weight": 1}]},
+            })
+            self.assertEqual((root / source / "tokenizer_config.json").read_bytes(), original)
+            model = AutoModelForCausalLM.from_pretrained(root / result["model"], local_files_only=True).eval()
+            tokenizer = AutoTokenizer.from_pretrained(root / result["model"], local_files_only=True)
+            batch = tokenizer("What is 1 + 4?", return_tensors="pt")
+            with torch.inference_mode():
+                # A zero segment ID would add GPT-2's word embedding at index 0 to every token.
+                expected = model(input_ids=batch.input_ids, attention_mask=batch.attention_mask).logits
+                torch.testing.assert_close(model(**batch).logits, expected)
 
     def test_concurrent_first_use_and_damaged_storage(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -136,6 +167,8 @@ class ExampleTests(unittest.TestCase):
                                            "config": {"steps": 1, "eval_strategy": "no"}})
                     self.assertEqual(trained["steps"], 1)
                     weights = AutoModelForCausalLM.from_pretrained(root / trained["model"], local_files_only=True)
+                    saved_tokenizer = AutoTokenizer.from_pretrained(root / trained["model"], local_files_only=True)
+                    self.assertEqual(set(saved_tokenizer("where?")), {"input_ids", "attention_mask"})
                     self.assertFalse(torch.equal(model.get_input_embeddings().weight, weights.get_input_embeddings().weight))
                     result = evaluate(root, output, {"inputs": inputs, "upstream": [], "config": {}})
                     self.assertTrue(math.isfinite(result["metrics"]["perplexity"]))

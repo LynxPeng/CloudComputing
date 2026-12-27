@@ -7,13 +7,13 @@ from traincloud.prepare_model import dataset_for, dimension
 from traincloud.rewards import build_rewards, record_rollouts
 from traincloud.training import (artifact_path, budget, complete_checkpoint, select_model,
                                  training_recorder)
-from traincloud.training_samples import load_rows
+from traincloud.training_samples import load_causal_tokenizer, load_rows
 
 
 def run_grpo(root, output, request):
     import torch
     from datasets import Dataset
-    from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
+    from transformers import AutoModelForCausalLM, set_seed
     from trl import GRPOConfig, GRPOTrainer
 
     options = request["config"]
@@ -29,7 +29,7 @@ def run_grpo(root, output, request):
     model_path, _, parent = select_model(root, inputs.get("model"))
     model = AutoModelForCausalLM.from_pretrained(model_path, local_files_only=True, trust_remote_code=False)
     budget("MAX_MODEL_PARAMETERS", model.num_parameters())
-    tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True, trust_remote_code=False)
+    tokenizer = load_causal_tokenizer(model_path)
     if tokenizer.eos_token_id is None:
         raise ValueError("GRPO requires an EOS token")
     if tokenizer.pad_token_id is None:

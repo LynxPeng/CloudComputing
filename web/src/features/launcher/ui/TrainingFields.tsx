@@ -175,11 +175,6 @@ export function TrainingFields({
     config.eval_strategy === 'no' &&
       (config.eval_steps || config.eval_batch_size) &&
       '关闭验证时请清空验证间隔和验证批大小',
-    stage === 'grpo' &&
-      (Number(config.batch_size ?? 2) * Number(config.gradient_accumulation ?? 1)) %
-        Number(config.num_generations ?? 2) !==
-        0 &&
-      '批大小乘以梯度累积步数须能被每组生成数整除',
   ].filter(Boolean);
 
   return (

@@ -24,6 +24,14 @@ POST /api/admin/gallery 新建时省略 id 和 version，编辑时两个字段�
 
 对外目录只列已上架条目。架构条目 id 与底层 engine 分离。模型准备提交 gallery_id、gallery_version、architecture（对应 engine）、shape 及 vocab_size。未带条目引用的自定义配置仍需有对应引擎上架。旧任务从已保存配置运行。
 
+## 七阶段流水线
+
+工作台「全部七阶段」保留已选的固定版本。增删阶段时显式选择的上游引用跟随原阶段，移除来源后需重新选择。评估基线默认留空。核对表展示提交时使用的数据与模型来源，点击阶段名称可回到对应设置。操作示例见[用两个数据集串联七阶段](../README.md#用两个数据集串联七阶段)。
+
+GRPO 表单默认将 256 个词元分为 224 个提示词元和 32 个生成词元。表单检查部署限制、已知模型的上下文和生成组大小。精确匹配评估使用已有的 `prompt_template` 与 `target_field` 配置。单序列因果训练、GRPO 采样和新产物的分词器均使用 `input_ids` 与 `attention_mask`，避免 GPT-2 将分段编号当作额外的词嵌入。
+
+双机任务按每个节点核对容器资源。任务完成后只有 `distributed.replicas` 的进程编号齐全、节点互异、步数与总步数匹配且权重摘要一致时，详情才显示同步证据。任务配置只代表请求，实际读取方式以结果的 `sample_source` 为准。
+
 ## 模型广场与数据广场
 
 用户入口为 `/gallery/models` 与 `/gallery/data`，管理员入口加 `/admin` 前缀。登录后 `GET /api/gallery` 返回 architectures、sources、storage。只浏览不登记资产。`POST /api/gallery/{source_id}/use?revision=内容摘要` 返回本人的 asset_id 和原始版本 id。重复选用同一版本复用 ID，旧版本请求返回 409。使用入口会话与标准写请求头。

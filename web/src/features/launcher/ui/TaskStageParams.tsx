@@ -213,7 +213,9 @@ export function TaskStageParams({
         </label>
         <label className="form-field">
           <span>评估指标</span>
-          <select value={metric} onChange={(e) => onUpdate({ metric: e.target.value })}>
+          <select value={metric} onChange={(e) => onUpdate(e.target.value === 'exact_match'
+            ? { metric: 'exact_match', sequence_length: undefined, text_field: undefined }
+            : { metric: 'perplexity', max_new_tokens: undefined, prompt_template: undefined, target_field: undefined })}>
             <option value="perplexity">困惑度 (Perplexity)</option>
             <option value="exact_match">精确匹配率 (Exact Match)</option>
           </select>
@@ -229,15 +231,28 @@ export function TaskStageParams({
             />
           </label>
         ) : (
-          <label className="form-field">
-            <span>最大生成 Token 数</span>
-            <input
-              type="number"
-              min={1}
-              value={Number(config.max_new_tokens ?? 16)}
-              onChange={(e) => onUpdate({ max_new_tokens: Number(e.target.value) || 1 })}
-            />
-          </label>
+          <>
+            <label className="form-field">
+              <span>最大生成 Token 数</span>
+              <input
+                type="number"
+                min={1}
+                value={Number(config.max_new_tokens ?? 16)}
+                onChange={(e) => onUpdate({ max_new_tokens: Number(e.target.value) || 1 })}
+              />
+            </label>
+            <label className="form-field">
+              <span>参考答案字段</span>
+              <input value={String(config.target_field ?? '')} placeholder="completion"
+                onChange={(e) => onUpdate({target_field: e.target.value || undefined})} />
+            </label>
+            <label className="form-field">
+              <span>评估提示模板</span>
+              <textarea rows={2} placeholder="默认在 {prompt} 后换行" value={String(config.prompt_template ?? '')}
+                onChange={(e) => onUpdate({prompt_template: e.target.value || undefined})} />
+            </label>
+            <p className="muted text-xs">模板须包含一个 <code>{'{prompt}'}</code>。请与训练时的提问格式保持一致，包括换行。</p>
+          </>
         )}
       </div>
     );

@@ -130,8 +130,12 @@ def verify(root):
             destination = export_root / member.name
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(archive.extractfile(member).read())
-    AutoModelForCausalLM.from_pretrained(export_root / "model", local_files_only=True)
-    AutoTokenizer.from_pretrained(export_root / "model", local_files_only=True)
+    exported = AutoModelForCausalLM.from_pretrained(export_root / "model", local_files_only=True).eval()
+    tokenizer = AutoTokenizer.from_pretrained(export_root / "model", local_files_only=True)
+    prompt = tokenizer(rollouts[0]["prompt"], return_tensors="pt")
+    with torch.inference_mode():
+        expected = exported(input_ids=prompt.input_ids, attention_mask=prompt.attention_mask).logits
+        torch.testing.assert_close(exported(**prompt).logits, expected)
     identity = uuid4()
     failed_run = run_directory(root, identity, 1)
     write_json(failed_run / "request.json", {"stage": "prepare-data", "config": {}, "inputs": {}})

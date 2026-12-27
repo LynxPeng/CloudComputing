@@ -11,6 +11,7 @@ import {
 } from '@/shared/domain/stages';
 import {
   ASSET_FORMAT_META,
+  asNumber,
   formatBytes,
   isRecord,
   SLOT_LABELS,
@@ -22,8 +23,10 @@ import {
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
 import { DatasetUpload } from '@/shared/ui/DatasetUpload';
-import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog } from '../api/launcherApi';
+import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog, useTrainingConfigSchema } from '../api/launcherApi';
+import { grpoBudgetError, missingMappedFields, validatePromptTemplate } from '../validation';
 import { TaskStageParams } from './TaskStageParams';
+import { PipelineReview } from './PipelineReview';
 import { modelSettings } from '@/shared/api/gallery';
 
 type DraftStage = {
@@ -64,6 +67,7 @@ function defaultSlotValue(
   datasetId?: string,
   modelId?: string,
 ): string {
+  if (slot === 'baseline') return '';
   for (let i = priorSteps.length - 1; i >= 0; i -= 1) {
     if (formats.includes(STAGE_OUTPUT_FORMAT[priorSteps[i].stage])) {
       return `step:${i}`;
@@ -74,8 +78,29 @@ function defaultSlotValue(
   return '';
 }
 
+function selectStages(previous: DraftStage[], keys: Stage[]): DraftStage[] {
+  const order = STAGES.map(({ key }) => key).filter((key) => keys.includes(key));
+  return order.map((stage) => {
+    const current = previous.find((item) => item.stage === stage);
+    if (!current) return makeDraft(stage);
+    const inputs = { ...current.inputs };
+    // Explicit links follow their source through insertions. Don't silently
+    // replace a removed source with a different model or dataset.
+    for (const { slot } of requiredSlotsFor(stage)) {
+      const value = inputs[slot];
+      if (!value?.startsWith('step:')) continue;
+      const source = previous[Number(value.slice(5))];
+      const index = source ? order.indexOf(source.stage) : -1;
+      inputs[slot] = index < 0 ? '' : `step:${index}`;
+    }
+    return { ...current, inputs };
+  });
+}
+
 function gallerySteps(preset?: LaunchPreset): DraftStage[] {
-  if (!preset?.architecture) return [makeDraft('prepare-data')];
+  if (!preset?.architecture) {
+    return preset?.mode === 'pipeline' ? STAGES.map(({key}) => makeDraft(key)) : [makeDraft('prepare-data')];
+  }
   const settings = modelSettings(preset.architecture);
   const prepare = makeDraft('prepare-model', settings);
   const train = makeDraft('pretrain', {sequence_length:settings.sequence_length});
@@ -116,20 +141,46 @@ export function Composer({
 
   const { data: catalog } = useLauncherCatalog(true);
   const versions = useMemo(() => catalog?.versions ?? [], [catalog]);
+  const versionNames = new Map(versions.map((v) => ['ver:' + v.id, `${v.name ?? '资产'} · v${v.version}`]));
+  for (const item of [dataset, modelAsset]) {
+    if (item && !versionNames.has('ver:' + item.id)) versionNames.set('ver:' + item.id, item.name);
+  }
   const createExperiment = useCreateExperimentBatch();
   const busy = uploading || createExperiment.isPending;
 
   const configs = steps.map((step) => draftConfig(step.config, step.rawJson, step.jsonMode));
-  const modelIndex = steps.findIndex((step) => step.stage === 'prepare-model');
+  const inputs = steps.map((step, index) => Object.fromEntries(requiredSlotsFor(step.stage).map((spec) => [
+    spec.slot,
+    step.inputs[spec.slot] ?? defaultSlotValue(spec.slot, spec.formats, steps.slice(0, index), dataset?.id, modelAsset?.id),
+  ])));
+  const modelInputs = steps.map((_, index) => {
+    let source = inputs[index].model;
+    while (source?.startsWith('step:')) {
+      const owner = Number(source.slice(5));
+      if (steps[owner].stage === 'prepare-model') {
+        const config = configs[owner];
+        const shape = isRecord(config.shape) ? config.shape : config.gpt2;
+        return { upstreamModel: config, context: isRecord(shape) ? asNumber(shape.n_positions) ?? 256 : 256 };
+      }
+      source = inputs[owner].model;
+    }
+    const model = versions.find((version) => source === 'ver:' + version.id)?.metadata ??
+      (modelAsset && source === 'ver:' + modelAsset.id ? { bytes: modelAsset.bytes } : undefined);
+    return { model, context: asNumber(model?.context_length) };
+  });
+  const grpoIndex = steps.findIndex((step) => step.stage === 'grpo');
+  const { data: contract } = useTrainingConfigSchema('grpo', grpoIndex >= 0);
+  const budgetError = grpoIndex < 0 ? '' :
+    grpoBudgetError(configs[grpoIndex], contract?.limits, modelInputs[grpoIndex].context);
   const plans = steps.map(({ stage }, index) =>
     resourcePlan(
       stage,
       capacities?.[stage],
       {
         config: configs[index],
-        dataset: dataset ? { bytes: dataset.bytes } : undefined,
-        model: modelAsset && modelIndex < 0 ? { bytes: modelAsset.bytes } : undefined,
-        upstreamModel: modelIndex >= 0 && modelIndex < index ? configs[modelIndex] : undefined,
+        dataset: versions.find((v) => (inputs[index].dataset ?? inputs[index].source) === 'ver:' + v.id)?.metadata ??
+          (dataset && inputs[index].source === 'ver:' + dataset.id ? { bytes: dataset.bytes } : undefined),
+        ...modelInputs[index],
       },
       drafts[stage],
     ),
@@ -175,25 +226,12 @@ export function Composer({
   }
 
   function applyPreset(stageKeys: Stage[]) {
-    setSteps((previous) =>
-      STAGES.filter((s) => stageKeys.includes(s.key)).map((s) => {
-        const existing = previous.find((item) => item.stage === s.key);
-        return existing ? { ...existing, inputs: {} } : makeDraft(s.key);
-      }),
-    );
+    setSteps((previous) => selectStages(previous, stageKeys));
   }
 
   function toggleStage(stage: Stage, checked: boolean) {
-    setSteps((previous) =>
-      checked
-        ? STAGES.flatMap(({ key }) => {
-            const existing = previous.find((item) => item.stage === key);
-            if (existing) return [{ ...existing, inputs: {} }];
-            if (key === stage) return [makeDraft(stage)];
-            return [];
-          })
-        : previous.filter((item) => item.stage !== stage).map((item) => ({ ...item, inputs: {} })),
-    );
+    const keys = [...selectedStageSet];
+    applyPreset(checked ? [...keys, stage] : keys.filter((key) => key !== stage));
   }
 
   async function upload(file: File | undefined, kind: 'reward' | 'model') {
@@ -216,17 +254,14 @@ export function Composer({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!profilesReady) return;
+    if (!profilesReady || budgetError) return;
     setError('');
     try {
       const tasks = steps.map((step, index) => {
         const resources = plans[index].resources;
-        const prior = steps.slice(0, index);
         const resolvedInputs: Record<string, string | { task_index: number }> = {};
         for (const spec of requiredSlotsFor(step.stage)) {
-          const rawVal =
-            step.inputs[spec.slot] ??
-            defaultSlotValue(spec.slot, spec.formats, prior, dataset?.id, modelAsset?.id);
+          const rawVal = inputs[index][spec.slot];
           if (!rawVal) {
             if (spec.required) {
               throw new Error(`请为「${stageMeta(step.stage).label}」选择「${SLOT_LABELS[spec.slot] ?? spec.slot}」`);
@@ -248,6 +283,14 @@ export function Composer({
           cfg = parsed;
         } else {
           cfg = cleanEmptyStrings(step.config);
+        }
+        validatePromptTemplate(step.stage, cfg);
+        const data = resolvedInputs.dataset;
+        if (typeof data === 'object') {
+          const missing = missingMappedFields(step.stage, cfg, configs[data.task_index].fields);
+          if (missing.length) throw new Error(
+            `「${stageMeta(step.stage).label}」需要字段 ${missing.join('、')}，请在数据准备中保留这些字段或另选数据集。`,
+          );
         }
         return { stage: step.stage, inputs: resolvedInputs, config: cfg, resources };
       });
@@ -341,7 +384,7 @@ export function Composer({
       <section className="panel">
         <div className="panel-head-row">
           <div>
-            <h2 className="panel-title">2. 选择运行阶段（原子创建实验队列）</h2>
+            <h2 className="panel-title">2. 选择运行阶段</h2>
           </div>
           <div className="preset-bar">
             <span className="muted text-xs">快捷组合：</span>
@@ -398,7 +441,7 @@ export function Composer({
             const slots = requiredSlotsFor(step.stage);
 
             return (
-              <div className="panel stage-config-card" key={step.stage}>
+              <div className="panel stage-config-card" key={step.stage} id={'stage-' + step.stage} tabIndex={-1}>
                 <div className="panel-head-row">
                   <div>
                     <h3 className="stage-config-title">
@@ -408,6 +451,11 @@ export function Composer({
                     <p className="muted text-xs">{meta.desc}</p>
                   </div>
                   <div className="segmented">
+                    {steps.length > 1 && (
+                      <button type="button" onClick={() => document.getElementById('pipeline-review')?.focus()}>
+                        核对流水线
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={!step.jsonMode ? 'active' : ''}
@@ -427,9 +475,7 @@ export function Composer({
 
                 <div className="form-grid-2" style={{ marginBottom: '0.75rem' }}>
                   {slots.map((spec) => {
-                    const selected =
-                      step.inputs[spec.slot] ??
-                      defaultSlotValue(spec.slot, spec.formats, prior, dataset?.id, modelAsset?.id);
+                    const selected = inputs[index][spec.slot];
                     const compatiblePrior = prior
                       .map((p, idx) => ({ idx, stage: p.stage }))
                       .filter((p) => spec.formats.includes(STAGE_OUTPUT_FORMAT[p.stage]));
@@ -489,6 +535,7 @@ export function Composer({
                     onChange={(fields) => setDrafts((current) => ({ ...current, [step.stage]: fields }))}
                   />
                 )}
+                {index === grpoIndex && budgetError && <div className="alert alert-danger" role="alert">{budgetError}</div>}
                 {step.jsonError && (
                   <div className="alert alert-danger" role="alert">
                     {step.jsonError}
@@ -528,6 +575,15 @@ export function Composer({
         </section>
       )}
 
+      {steps.length > 1 && (
+        <PipelineReview name={name.trim()} versionNames={versionNames}
+          rows={steps.map(({stage}, index) => ({
+            stage, inputs: inputs[index], config: configs[index],
+            budgetError: index === grpoIndex ? budgetError : '',
+            resources: plans[index].resources, gpu: capacities?.[stage]?.gpu_resource,
+          }))}
+        />
+      )}
       {error && (
         <div className="alert alert-danger" role="alert">
           {error}
@@ -538,7 +594,7 @@ export function Composer({
         <button type="button" className="btn-secondary" onClick={onClose}>
           取消
         </button>
-        <button type="submit" className="btn-primary" disabled={busy || !profilesReady || !steps.length || !name.trim()}>
+        <button type="submit" className="btn-primary" disabled={busy || !profilesReady || !!budgetError || !steps.length || !name.trim()}>
           {busy ? '正在提交…' : `提交训练实验（共 ${steps.length} 个阶段）`}
         </button>
       </div>

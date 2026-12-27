@@ -9,7 +9,7 @@ from pathlib import Path
 
 from traincloud.artifacts import artifact_path, snapshot_checkpoint, write_json
 from traincloud.prepare_model import dataset_for, dimension
-from traincloud.training_samples import causal_samples, instruction_samples, load_rows
+from traincloud.training_samples import causal_samples, instruction_samples, load_causal_tokenizer, load_rows
 
 
 def budget(name, configured):
@@ -160,7 +160,7 @@ def training_recorder(output, checkpoints, publish=False):
 
 def run_training(root, output, request):
     import torch
-    from transformers import (AutoConfig, AutoModelForCausalLM, AutoTokenizer, Trainer,
+    from transformers import (AutoConfig, AutoModelForCausalLM, Trainer,
                               TrainingArguments, set_seed)
 
     config, stage = request["config"], request["stage"]
@@ -172,7 +172,7 @@ def run_training(root, output, request):
     set_seed(dimension(config, "seed", 42, 0, 2**31 - 1))
     inputs = request.get("inputs", {})
     source, random_init, parent = select_model(root, inputs.get("model"), allow_initialize=stage == "pretrain")
-    tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=True, trust_remote_code=False)
+    tokenizer = load_causal_tokenizer(source)
     if tokenizer.eos_token_id is None:
         raise ValueError("The tokenizer must define an EOS token")
     if tokenizer.pad_token_id is None:

@@ -6,6 +6,17 @@ const unknown: StageCapacity = { gpu_resource: null, capacities: null };
 const draft = { cpu: '2', memory: '2.5', disk: '4.1' };
 
 describe('resources', () => {
+  test('schedules a distributed request only if both nodes can fit a full worker', () => {
+    const small = { cpu_cores: 1, memory_mib: 4096, disk_mib: 4096 };
+    const large = { ...small, cpu_cores: 3 };
+    const capacity = { ...unknown, capacities: [small, large] };
+    const workload = { config: { workers: 2, batch_size: 4, sequence_length: 128 } };
+    expect(resourcePlan('pretrain', capacity, workload).resources?.cpu_cores).toBe(1);
+    const manual = { cpu: '2', memory:'2', disk:'2' };
+    expect(resourcePlan('pretrain', capacity, workload, manual).resources).toBeNull();
+    expect(resourcePlan('pretrain', capacity, {config:{workers:1}}, manual).resources).toBeTruthy();
+    expect(resourcePlan('sft', {...capacity, capacities:[large]}, workload).resources).toBeNull();
+  });
   test('custom CPU uses whole cores and GiB is rounded up to MiB', () => {
     expect(parseResources(draft)).toEqual({ cpu_cores: 2, memory_mib: 2560, disk_mib: 4199 });
     for (const cpu of ['', '0', '1.5', '-2', 'NaN', 'Infinity']) {

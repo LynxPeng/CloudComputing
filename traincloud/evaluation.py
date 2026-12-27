@@ -8,12 +8,12 @@ from traincloud.artifacts import write_json
 from traincloud.model_import import MODEL_FILE
 from traincloud.prepare_model import dataset_for, dimension
 from traincloud.training import select_model
-from traincloud.training_samples import causal_samples, load_rows, text_field
+from traincloud.training_samples import causal_samples, load_causal_tokenizer, load_rows, text_field
 
 
 def evaluate(root, output, request):
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoModelForCausalLM
 
     options = request["config"]
     inputs = request.get("inputs", {})
@@ -33,7 +33,7 @@ def evaluate(root, output, request):
     def score(path):
         model = AutoModelForCausalLM.from_pretrained(path, local_files_only=True, trust_remote_code=False)
         model = model.to(device).eval()
-        tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+        tokenizer = load_causal_tokenizer(path)
         if tokenizer.eos_token_id is None:
             raise ValueError("Evaluation requires an EOS token")
         context = min(4096, getattr(model.config, "max_position_embeddings", 4096))

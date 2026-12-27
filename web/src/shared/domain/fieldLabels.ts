@@ -40,7 +40,7 @@ export const FIELD_LABELS: Record<string, string> = {
   vocab_size: '词表大小',
   sequence_length: '序列长度',
   steps: '训练总步数',
-  batch_size: '单卡批大小 (Batch Size)',
+  batch_size: '每进程批大小 (Batch Size)',
   gradient_accumulation: '梯度累积步数',
   learning_rate: '学习率',
   save_steps: '检查点保存间隔',

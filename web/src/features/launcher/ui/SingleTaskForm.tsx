@@ -15,6 +15,7 @@ import {
 } from '@/shared/domain/stages';
 import {
   ASSET_FORMAT_META,
+  asNumber,
   isRecord,
   shortId,
   SLOT_LABELS,
@@ -30,7 +31,9 @@ import {
   useQueueTasks,
   useSourceTask,
   useSubmitTask,
+  useTrainingConfigSchema,
 } from '../api/launcherApi';
+import { grpoBudgetError, validatePromptTemplate } from '../validation';
 import { TaskStageParams } from './TaskStageParams';
 
 function versionLabel(v: AssetVersion): string {
@@ -131,11 +134,17 @@ export function SingleTaskForm({
     return versions.find((v) => selected === 'ver:' + v.id)?.metadata ?? exampleFor(selected)?.metadata;
   }
 
+  const currentConfig = forkMode === 'resume' ? (sourceTask?.config ?? {}) : draftConfig(config, rawJson, jsonMode);
+  const checkGeneration = forkMode !== 'resume' && stage === 'grpo';
+  const { data: contract } = useTrainingConfigSchema('grpo', checkGeneration);
+  const budgetError = checkGeneration
+    ? grpoBudgetError(currentConfig, contract?.limits, asNumber(inputMetadata('model')?.context_length))
+    : '';
   const plan = resourcePlan(
     activeStage,
     capacities?.[activeStage],
     {
-      config: forkMode === 'resume' ? (sourceTask?.config ?? {}) : draftConfig(config, rawJson, jsonMode),
+      config: currentConfig,
       dataset: inputMetadata(activeStage === 'prepare-data' ? 'source' : 'dataset'),
       model: inputMetadata('model'),
       baseline: inputMetadata('baseline'),
@@ -190,7 +199,7 @@ export function SingleTaskForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!plan.resources) return;
+    if (!plan.resources || budgetError) return;
     setSubmitError('');
     try {
       let targetExperimentId: string | null = null;
@@ -218,6 +227,7 @@ export function SingleTaskForm({
       } else {
         const parsedConfig = jsonMode ? JSON.parse(rawJson) : config;
         if (!isRecord(parsedConfig)) throw new Error('配置必须是 JSON 对象');
+        validatePromptTemplate(stage, parsedConfig);
         if ('resources' in parsedConfig) {
           throw new Error('请在容器配置中填写资源。');
         }
@@ -281,7 +291,7 @@ export function SingleTaskForm({
     }
   }
 
-  const error = submitError || (catalogError instanceof Error ? catalogError.message : '');
+  const error = budgetError || submitError || (catalogError instanceof Error ? catalogError.message : '');
 
   const profilePicker = capacities && (
     <ContainerProfiles
@@ -601,7 +611,7 @@ export function SingleTaskForm({
           type="submit"
           className="btn-primary"
           disabled={
-            !plan.resources || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)
+            !plan.resources || !!budgetError || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)
           }
         >
           {submitting

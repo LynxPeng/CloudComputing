@@ -3,6 +3,20 @@
 import json
 
 
+# Single-sequence causal training uses no segment IDs. In GPT-2 even a zero
+# token_type_id adds a word embedding, changing the policy used for generation.
+CAUSAL_MODEL_INPUTS = ["input_ids", "attention_mask"]
+
+
+def load_causal_tokenizer(path):
+    from transformers import AutoTokenizer
+
+    # Pass at construction so both old checkpoints and newly saved tokenizers
+    # use the same inputs for sampling, scoring and downstream inference.
+    return AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False,
+                                         model_input_names=CAUSAL_MODEL_INPUTS)
+
+
 def load_rows(path):
     with path.open(encoding="utf-8") as stream:
         for line in stream:

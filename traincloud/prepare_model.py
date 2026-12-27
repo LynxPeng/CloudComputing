@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from traincloud.artifacts import artifact_path, write_json
-from traincloud.training_samples import causal_samples, load_rows
+from traincloud.training_samples import CAUSAL_MODEL_INPUTS, causal_samples, load_rows
 
 
 SPECIAL_TOKENS = ["<pad>", "<bos>", "<eos>", "<unk>"]
@@ -69,7 +69,7 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
         special_tokens=SPECIAL_TOKENS, show_progress=False,
     ))
     tokenizer = PreTrainedTokenizerFast(
-        tokenizer_object=backend, model_max_length=context, pad_token="<pad>",
+        tokenizer_object=backend, model_max_length=context, model_input_names=CAUSAL_MODEL_INPUTS, pad_token="<pad>",
         bos_token="<bos>", eos_token="<eos>", unk_token="<unk>",
     )
     common = dict(vocab_size=len(tokenizer), bos_token_id=tokenizer.bos_token_id,

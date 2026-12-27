@@ -145,7 +145,8 @@ export function defaultStageConfig(stage: Stage): Record<string, unknown> {
         num_generations: 2,
         batch_size: 2,
         gradient_accumulation: 1,
-        max_prompt_length: 256,
+        // The default model has a 256-token window including the generated answer.
+        max_prompt_length: 224,
         max_completion_length: 32,
         learning_rate: 0.00001,
         beta: 0.0,

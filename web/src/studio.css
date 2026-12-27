@@ -1337,6 +1337,14 @@ button:not([class*="ant-"]):disabled {
   font-weight: 650;
 }
 
+.pipeline-review .data-table { min-width: 830px; table-layout: fixed; }
+.pipeline-review th:first-child { width: 16%; }
+.pipeline-review th:nth-child(2) { width: 24%; }
+.pipeline-review td { vertical-align: middle; overflow-wrap: anywhere; padding-block: 14px; }
+.pipeline-review .btn-link { text-align: left; padding: 0; font-size: inherit; }
+.pipeline-review p { margin: 12px 0 0; }
+.pipeline-review:focus-visible, .stage-config-card:focus-visible { outline: 2px solid var(--accent); }
+
 .stage-form-body {
   display: flex;
   flex-direction: column;

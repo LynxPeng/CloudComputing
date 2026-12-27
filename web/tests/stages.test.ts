@@ -23,7 +23,9 @@ describe('stages domain rules', () => {
 
   test('provides consistent default configs and required slots per stage', () => {
     expect(defaultStageConfig('sft')).toMatchObject({ steps: 20, sequence_length: 128, learning_rate: 0.0002 });
-    expect(defaultStageConfig('grpo')).toMatchObject({ num_generations: 2, max_prompt_length: 256 });
+    const grpo = defaultStageConfig('grpo');
+    expect(grpo.num_generations).toBe(2);
+    expect(Number(grpo.max_prompt_length) + Number(grpo.max_completion_length)).toBeLessThanOrEqual(256);
     expect(defaultStageConfig('prepare-data')).toMatchObject({ fields: { text: 'text' }, seed: 42 });
     expect(requiredSlotsFor('import-model')).toEqual([]);
     expect(requiredSlotsFor('prepare-data').map((s) => s.slot)).toEqual(['source']);

@@ -301,17 +301,54 @@ function PrepareModelResult({ result }: { result: Record<string, unknown> }) {
   );
 }
 
+function ReplicaSummary({ distributed, steps }: { distributed: unknown; steps?: number }) {
+  if (!isRecord(distributed) || !Array.isArray(distributed.replicas)) return null;
+  const rows = distributed.replicas.filter(isRecord);
+  if (!rows.length) return null;
+  const count = asNumber(distributed.world_size);
+  const digest = asString(rows[0].sha256);
+  const ranks = new Set(rows.map((row) => row.rank));
+  const consistent = count !== undefined && count > 1 && rows.length === count &&
+    steps !== undefined && digest && /^[a-f0-9]{64}$/i.test(digest) &&
+    new Set(rows.map((row) => row.node)).size === count &&
+    rows.every((row, i) => ranks.has(i) && asString(row.node) && row.step === steps && row.sha256 === digest);
+  return (
+    <div className="subpanel">
+      <div className="subpanel-head">
+        <h4 className="subpanel-title">分布式训练 · DDP {asString(distributed.backend)?.toUpperCase()}</h4>
+        <span className={consistent ? 'pill pill-success' : 'pill pill-warn'}>
+          {consistent ? `${count} 个节点的步数与模型权重一致` : '尚未确认副本同步'}
+        </span>
+      </div>
+      <div className="table-wrap">
+        <table className="data-table" aria-label="分布式训练副本">
+          <thead>
+            <tr><th>进程编号</th><th>计算节点</th><th className="num">完成步数</th><th>权重摘要 · SHA-256</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i}>
+                <td>Rank {formatNumber(row.rank, 0)}</td>
+                <td>{asString(row.node) ?? '—'}</td>
+                <td className="num mono">{formatNumber(row.step, 0)}</td>
+                <td className="mono" title={asString(row.sha256)}>{asString(row.sha256)?.slice(0, 16) ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function TrainingResult({ result }: { result: Record<string, unknown> }) {
   const steps = asNumber(result.steps);
   const params = asNumber(result.parameters);
-  const device = asString(result.device) ?? '—';
+  const device = asString(result.device);
   const sampleSource = asString(result.sample_source);
-  const sampleSourceLabel =
-    sampleSource === 'prepared_cache'
-      ? '复用准备阶段样本缓存'
-      : sampleSource === 'tokenized_on_worker'
-        ? '训练节点实时分词'
-        : sampleSource;
+  const sampleSourceLabel = sampleSource === 'hdfs' ? 'HDFS'
+    : sampleSource === 'prepared_cache' ? '复用准备阶段样本缓存'
+    : sampleSource === 'tokenized_on_worker' ? '训练节点实时分词' : sampleSource;
 
   return (
     <div className="result-stack">
@@ -328,18 +365,19 @@ function TrainingResult({ result }: { result: Record<string, unknown> }) {
         </div>
         <div className="stat-card">
           <span className="stat-label">执行计算设备</span>
-          <strong className="stat-value stat-value-sm">{device}</strong>
-          <span className="stat-sub">{device.toLowerCase() === 'cpu' ? 'CPU 模式' : 'GPU 加速'}</span>
+          <strong className="stat-value stat-value-sm">{device === 'cpu' ? 'CPU' : device ?? '—'}</strong>
+          <span className="stat-sub">{!device ? '暂无设备信息' : device.toLowerCase() === 'cpu' ? 'CPU 模式' : 'GPU 加速'}</span>
         </div>
         {sampleSourceLabel && (
           <div className="stat-card">
             <span className="stat-label">样本加载方式</span>
             <strong className="stat-value stat-value-sm">{sampleSourceLabel}</strong>
-            <span className="stat-sub">数据管线</span>
+            <span className="stat-sub">{sampleSource === 'hdfs' ? '按版本读取并校验训练与验证分集' : '数据管线'}</span>
           </div>
         )}
       </div>
 
+      <ReplicaSummary distributed={result.distributed} steps={steps} />
       <ProvenanceList
         items={[
           { label: '产出模型目录', value: asString(result.model), copyable: true },
@@ -375,15 +413,15 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
   const baseEm = baselineMetrics ? asNumber(baselineMetrics.exact_match) : undefined;
 
   let deltaText = '';
-  let deltaGood = false;
+  let deltaTone = '';
   if (isPpl && ppl !== undefined && basePpl !== undefined && basePpl > 0) {
     const diff = ((ppl - basePpl) / basePpl) * 100;
-    deltaGood = diff <= 0;
-    deltaText = `${diff > 0 ? '+' : ''}${diff.toFixed(2)}% ${diff <= 0 ? '困惑度下降（更优）' : '困惑度上升'}`;
+    if (diff) deltaTone = diff < 0 ? 'tone-success' : 'tone-warn';
+    deltaText = diff === 0 ? '持平' : `${diff > 0 ? '+' : ''}${diff.toFixed(2)}% ${diff < 0 ? '困惑度下降（更优）' : '困惑度上升'}`;
   } else if (!isPpl && exactMatch !== undefined && baseEm !== undefined) {
     const diff = (exactMatch - baseEm) * 100;
-    deltaGood = diff >= 0;
-    deltaText = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} 百分点`;
+    if (diff) deltaTone = diff > 0 ? 'tone-success' : 'tone-warn';
+    deltaText = diff === 0 ? '持平' : `${diff > 0 ? '+' : ''}${diff.toFixed(1)} 个百分点`;
   }
 
   return (
@@ -463,8 +501,8 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
             </div>
             {deltaText && (
               <div className="compare-card">
-                <span className="stat-label">相对变化</span>
-                <strong className={`stat-value stat-value-sm ${deltaGood ? 'tone-success' : 'tone-warn'}`}>
+                <span className="stat-label">{isPpl ? '相对变化' : '匹配率变化'}</span>
+                <strong className={`stat-value stat-value-sm ${deltaTone}`}>
                   {deltaText}
                 </strong>
                 <span className="stat-sub">同分集同指标对比</span>

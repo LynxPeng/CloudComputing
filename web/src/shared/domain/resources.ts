@@ -60,7 +60,7 @@ function estimate(stage: Stage, { config, model, dataset, baseline, upstreamMode
   const modelMiB = positive(model?.bytes) / mib;
   const batch = positive(config.batch_size, grpo ? 2 : 1);
   const sequence = grpo
-    ? positive(config.max_prompt_length, 256) + positive(config.max_completion_length, 32)
+    ? positive(config.max_prompt_length, 224) + positive(config.max_completion_length, 32)
     : config.metric === 'exact_match'
       ? positive(config.max_new_tokens, 16)
       : positive(config.sequence_length, 128);
@@ -121,12 +121,14 @@ export function resourcePlan(
 ) {
   const recommended = estimate(stage, workload);
   const limits = capacity?.capacities;
+  const nodes = workload.config.workers === 2 ? 2 : 1;
   let estimateTooLarge = false;
   if (limits?.length) {
     const suitable = limits.filter(
       (c) => c.memory_mib >= recommended.memory * 1024 && c.disk_mib >= recommended.disk * 1024,
     );
-    if (suitable.length) recommended.cpu = Math.min(recommended.cpu, Math.max(...suitable.map((c) => c.cpu_cores)));
+    const cores = suitable.map((c) => c.cpu_cores).sort((a, b) => b - a);
+    if (cores.length >= nodes) recommended.cpu = Math.min(recommended.cpu, cores[nodes - 1]);
     else estimateTooLarge = true;
   }
   const fields = draft ?? {
@@ -138,6 +140,8 @@ export function resourcePlan(
   let error = '';
   if (!capacity || limits?.length === 0) error = '当前阶段没有可用的计算节点。';
   else if (!values) error = 'CPU 必须为正整数，内存和临时磁盘必须大于 0 且在有效范围内。';
+  else if (nodes === 2 && limits && limits.filter((c) => fits(values, c)).length < nodes)
+    error = '双机训练需要两个节点各自满足所选的 CPU、内存和临时磁盘要求。';
   else if (limits && !limits.some((c) => fits(values, c))) error = '所选资源超过单个节点容量，请调低配置。';
   return { fields, recommended, estimateTooLarge, edited: !!draft, capacity, error, resources: error ? null : values };
 }
