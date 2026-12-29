@@ -16,7 +16,7 @@ Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器�
 | 手动转发 API | `http://127.0.0.1:8000` | 在本地集群运行 `kubectl -n traincloud port-forward svc/traincloud-api 8000:8000` 并保持终端打开 |
 | 云端服务器 | `https://101.200.144.116` | 使用 [运维交接中的当前 HTTPS 入口](cloud-operations.md#访问与证书)，先做只读检查 |
 
-在「TrainCloud → 登录与会话」打开 `Login`，发送 `POST /api/auth/login`。选择 JSON 请求体，检查请求头 `X-TrainCloud-Request: 1`。登录、退出和其余写请求都需要这个头。
+在「TrainCloud → 登录与会话」打开 `Login`，发送 `POST /api/auth/login`。选择 JSON 请求体，同时提供 `X-TrainCloud-Request: 1` 和 `X-TrainCloud-Portal: user`。前者用于所有写请求，后者用于选择会话。管理员将入口改为 `admin`。
 
 ```json
 {
@@ -25,7 +25,7 @@ Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器�
 }
 ```
 
-默认不传 `X-TrainCloud-Portal`。登录返回 200 后，在 [Cookie 管理器](https://docs.apifox.com/create-and-send-cookie) 确认同一主机下有 `traincloud_session`。保持相同环境，依次发送以下请求。不要把实际密码、Cookie、令牌或带凭据的截图保存为共享示例。
+缺少入口返回 422。登录返回 200 后，在 [Cookie 管理器](https://docs.apifox.com/create-and-send-cookie) 确认同一主机下有 `traincloud_user_session` 或 `traincloud_admin_session`。保持相同环境，依次发送以下请求。不要把实际密码、Cookie、令牌或带凭据的截图保存为共享示例。
 
 验证双入口时，分别携带 `X-TrainCloud-Portal: user` 和 `X-TrainCloud-Portal: admin` 登录对应角色，确认 `traincloud_user_session` 和 `traincloud_admin_session` 同时存在。后续请求和退出沿用对应请求头。退出其中一个入口后，用两个入口分别请求 `/api/auth/me`，已退出的一端应返回 401，另一端仍返回 200。
 
@@ -42,7 +42,7 @@ Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器�
 
 用独立的测试邮箱在普通用户页完成注册。先检查 `GET /api/auth/registration-challenge` 返回 `parameters` 和 `signature`，再由浏览器的 ALTCHA 组件完成验证。把组件返回的 Base64 `payload` 作为 `captcha_token`，有效期 120 秒，重复使用返回 400。`POST /api/auth/register` 要求邮箱、密码（9 至 128 个字符）和证明，用户名可选。初次提交需通过人机验证。保留 204 响应设置的 `traincloud_resend` Cookie，60 秒后向 `POST /api/auth/resend` 仅提交原 `email`。新邮件发送成功时旧链接立即失效，截止时间仍以首次注册返回的 `X-Registration-Expires` 为准。遇到 429 按 `Retry-After` 等待。在 30 分钟内打开邮件链接，页面自动向 `POST /api/auth/activate` 提交 `{"token":"…"}`。返回 201 后使用邮箱和注册时的密码登录。不要在共享示例保存证明或邮件令牌。
 
-登录后用 `PATCH /api/auth/me` 改名，再用 `GET /api/auth/me` 核对账号 ID 未变。邮箱换绑和密码更新会使原会话失效。409 表示邮箱或用户名已占用，410 表示链接无效或超时，503 表示服务配置或外部调用不可用。配置和旧账号绑定见 [账户与登录 API](../README.md#账户与登录-api)。
+登录后用 `PATCH /api/auth/me` 改名，再用 `GET /api/auth/me` 核对账号 ID 未变。邮箱换绑和密码更新会使原会话失效。409 表示邮箱或用户名已占用，410 表示链接无效或超时，503 表示服务配置或外部调用不可用。配置和管理员开通见 [账户与登录 API](../README.md#账户与登录-api)。
 
 ## 修改接口和说明
 
@@ -58,6 +58,10 @@ Specs 的 API Overview 列出本机直连、WSL 本地部署和云端服务器�
 4. 在「项目设置 → Git & Branches」核对仓库、Webhook 状态和 `main` 的提交。点该行「… → 查看日志」，分别检查 OpenAPI 和 Markdown。再打开变更的接口及文档核对实际内容。若提交落后，在确认远端已有目标文件后选择「重新同步」。
 
 ## 自动回归
+
+仓库内集合已覆盖队列草稿、批量追加、保留引用的编辑、移除保护和显式启动。客户端在 `POST /api/experiments` 或追加任务后需再请求 `POST /api/experiments/{experiment_id}/start`，才可等待运行结果。合入 main 后按下文核对新接口、分支和提交 SHA。
+
+2026-12-29 已备份并更新 8 个团队场景。场景按用户或管理员入口发送请求头，03 在追加任务后显式启动队列，04 按预置数据的第一个游标 `after=1` 查询下一页。本机隔离回归通过 105 个请求、165 条断言，结合辅助测试覆盖 74 个接口操作。Git 同步不会改写这些手动步骤，后续接口变更仍需单独核对团队场景。
 
 在 CloudComputing 的 `main` 分支，打开「接口管理 → 具体接口 → 测试用例」查看单个请求、输入参数和断言。在「自动化测试 → 测试场景」查找“后端 01”至“后端 08”，按业务流程执行。保存用例不会自动启动测试。
 
@@ -103,7 +107,7 @@ python tests/functional/run.py --cloud
 
 [工作流](../.github/workflows/traincloud.yml) 中的 `apifox` 作业在 PR、`main` 和 `codex/**` 推送时执行[仓库集合](../tests/functional/collection.py)，比对 FastAPI 与 OpenAPI 规范，检查请求和断言有没有漏跑。
 
-推送或手动运行 `main` 时，独立的 `apifox-team` 作业在隔离的本机服务上执行全部 8 个团队场景。登录和后续请求默认使用独立 API 会话，仅在验证入口限制时指定 `X-TrainCloud-Portal`。在 Actions 日志中搜索 `Scenario` 查看每个场景的请求数和断言数。两个 Apifox 作业都通过才允许发布。
+推送或手动运行 `main` 时，独立的 `apifox-team` 作业在隔离的本机服务上执行全部 8 个团队场景。团队场景需为登录、后续请求和退出指定对应的 `X-TrainCloud-Portal`。新建任务需使用 `config.shape`，原始指标按 `next_cursor` 向后翻页。在 Actions 日志中搜索 `Scenario` 查看每个场景的请求数和断言数。两个 Apifox 作业都通过才允许发布。
 
 在 GitHub 仓库 Settings → Environments → `apifox-ci` 中仅允许 `main` 分支，并将访问令牌保存为环境密钥 `APIFOX_ACCESS_TOKEN`。PR 不使用此密钥。密钥缺失或登录失败时，团队场景作业会失败。轮换时优先使用仅有测试所需权限的 CI 账号。
 

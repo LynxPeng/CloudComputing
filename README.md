@@ -1,5 +1,11 @@
 # TrainCloud
 
+[技术架构与设计](docs/architecture/README.md) 从功能架构、概念架构、逻辑架构和三节点部署全景开始，按技术分篇说明调度、存储、实时计算与训练交付。
+
+[技术目录与单张原图](docs/architecture/README.md#技术目录) · [PDF 合订本](output/pdf/TrainCloud-Architecture.pdf) · [横版图册](output/pdf/TrainCloud-Figures.pdf) · [Draw.io 源文件](docs/architecture/TrainCloud.drawio)
+
+图册记录的是 `573da03` 的部署和队列行为。当前版本支持草稿、虚拟结果和按依赖并发执行，操作步骤见[资产和实验队列 API](#资产和实验队列-api)。
+
 管理员可从「集群管理 → [组件管控](deploy/ops/README.md)」查看 Redis、HDFS、Kafka、Flink、Kueue 和 PostgreSQL 的实例与运行状态，执行巡检、快照、主备切换、队列控制等受限操作并查看操作记录。管理入口为 `/admin#components`。
 
 云端 API 使用 [Redis 与 Sentinel](deploy/redis/README.md) 共享训练曲线、SSE 回放、节点容量及监控快照，也加速登录限流、注销和验证码防重放检查。Redis 异常时自动回源。未启用 Redis 的部署沿用原有行为。
@@ -32,11 +38,13 @@ TrainCloud 将模型训练的七个阶段作为 Kubernetes 作业执行。用户
 | 本地临时磁盘 | 32 GiB | 1 / GiB |
 | GPU 调度额度 | 4 个 | 1000 / 额度 |
 
+在「发起任务」中，可拖动滑块或输入精确数值。容器配置按当前账号的单价显示每小时模拟积分、每分钟预估值和各项资源的费用。默认资源随任务参数调整，手动修改后会保留申请量，并列出推荐配置的费率，点击「使用推荐值」可恢复自动调整。双机训练按每台填写，页面显示两台同时运行的合计速率。流水线核对表逐阶段显示费率。训练步数等参数可能改变运行时长，相同资源申请的小时费率保持一致。
+
 配额只是租户上限。实际能同时运行多少任务取决于集群容量。GPU 额度可设为 0，时间切片仍按共享额度统计。单个任务申请超过租户上限时返回 422。多个任务合计暂时超限时，任务排队并显示等待原因。控制器在 PostgreSQL 事务内按租户串行预留额度，确认提交预留后才创建 Job。已准入但仍在等待 Kubernetes 调度的任务占用租户额度，尚未开始计费。
 
 七个阶段和两个导入阶段都按执行次数单独记账。每次的模拟积分等于容器运行秒数除以 3600，再乘以各项申请量与准入单价的乘积之和。内存和临时磁盘按 1024 MiB 换算为 1 GiB。按次四舍五入到小数点后六位。使用 Kubernetes 的 worker 容器起止时间，主动取消运行中的任务按控制器发起删除时截止。失败按已记录的时长结算。起止时间缺失或异常时显示「未计费」，不推算时长。任务重试沿用任务 ID，执行次数递增，重新申请额度并锁定当时的费率。积分只用于模拟记账，不涉及支付或余额扣款。
 
-现有账号自动获得默认策略。数据库初始化会增加账号状态、租户配置、设置变更审计和执行用量表。历史任务和升级前已经提交的 Job 不追溯收费，建议在没有运行中任务时升级。新 Job 使用共享卷的 `subPath` 挂载本次执行目录，已选模型、数据、恢复点和插件只读挂载。部署必须保证控制器与工作容器对执行目录具有兼容的文件权限。当前采用应用层租户和任务挂载隔离，共用 Kubernetes 命名空间，未提供租户自选容器或执行任意代码的权限。
+新账号自动获得默认租户策略。Job 使用共享卷的 `subPath` 挂载本次执行目录，已选模型、数据、恢复点和插件只读挂载。部署必须保证控制器与工作容器对执行目录具有兼容的文件权限。当前采用应用层租户和任务挂载隔离，共用 Kubernetes 命名空间，未提供租户自选容器或执行任意代码的权限。
 
 ## 用 Apifox 查接口和联调
 
@@ -96,6 +104,10 @@ bash deploy/smoke/verify-gpu.sh
 
 ## 构建和部署
 
+**开发环境使用空 PostgreSQL 数据库。** 为新实例创建独立数据库，将 `traincloud-database` 的 `database-url` 指向该库。API 和控制器启动时按 [schema.sql](traincloud/schema.sql)、[stream.sql](traincloud/stream.sql) 和 [operations.sql](traincloud/operations.sql) 创建表和索引。相同结构可重复启动，已存在的表不会被修改或清空。结构变化时请换用空开发库，重新创建管理员、登记资产和配置可选组件。切换前停止关联任务并核对库名和存储卷。
+
+基础 CPU 集群使用 [cpu-demo](deploy/overlays/cpu-demo/README.md)。安装 Kueue、HDFS、Redis 和事件流后使用 [cpu-cluster](deploy/overlays/cpu-cluster/README.md) 渲染完整应用清单。可选[组件管控](deploy/ops/README.md)与流处理一起部署。
+
 在项目根目录构建四个镜像。控制平面读取 `DATABASE_URL` 连接 PostgreSQL，控制器根据任务依赖和状态创建原生 Kubernetes Job。
 
 ```bash
@@ -120,7 +132,7 @@ docker build -f containers/web.Dockerfile -t traincloud/web:dev .
 
 前后端交接接口可通过 `python tests/verify_handoff_api.py http://127.0.0.1:18089` 实机复测；脚本会使用登录账号新建一组资产和队列，执行微型 GPU 预训练、完整恢复、提升、下载重导入和评估。
 
-本地参考配置允许管理员上传和运行 Python 奖励插件。插件在训练容器内执行，并与训练作业共享所挂载的产物卷。普通用户可选择内置奖励。云集群的示例默认禁用上传 Python 代码。只有在管理员和作业代码可信时，由部署管理员同时为 API 和训练作业启用 `ALLOW_PYTHON_REWARDS`。
+本地参考配置允许管理员上传和运行 Python 奖励与评测插件。普通用户可选择内置奖励、评测指标和加权组合。云端示例默认关闭 Python 插件。仅在信任管理员和作业代码时，在 API 和控制器按需启用 `ALLOW_PYTHON_REWARDS` 和 `ALLOW_PYTHON_METRICS`。两项权限独立，插件在对应工作容器中执行。详见[评测函数示例](docs/training-evaluation.md#python-评测函数)。
 
 ### 本地前端连接云端服务器
 
@@ -151,7 +163,7 @@ TRAINCLOUD_API=https://101.200.144.116
 | `/admin/users` | 管理员 | 账号管理 |
 | `/admin/workspace` | 管理员 | 全平台工作台 |
 
-可直接收藏各页面地址。同一个浏览器可同时登录普通用户和管理员。刷新时各自恢复会话，退出只影响当前入口。由旧版共享会话升级后，两个入口首次使用时需分别登录一次。
+可直接收藏各页面地址。同一个浏览器可同时登录普通用户和管理员。刷新时各自恢复会话，退出只影响当前入口。
 
 | 接口 | 数据范围 |
 | --- | --- |
@@ -162,7 +174,7 @@ TRAINCLOUD_API=https://101.200.144.116
 
 虚拟机页读取已安装的 KubeVirt API；当前 WSL K3s 未安装 KubeVirt，页面显示未接入及 WSL2 节点信息。集群页面目前提供查看和筛选，不提供资源删除或虚拟机启停操作。
 
-### 开通与迁移
+### 开通账号
 
 普通用户从 `/` 点击「注册账号」，填写邮箱、设置并确认密码（9 至 128 个字符），完成人机验证。用户名留空时生成 `user_` 加 16 位随机十六进制字符。邮箱及用户名去除首尾空格、转成小写后分别唯一，用户名为 3–64 位英文字母、数字或 `._-`，首位为字母或数字。请在 30 分钟内点击邮件链接，网页会自动激活账号，随后用注册时设置的密码登录。若非本人注册，请勿点击链接。待激活申请不能登录，过期后可以重新注册。右上角账号菜单中的「个人资料」支持修改用户名、换绑邮箱及改密。
 
@@ -173,16 +185,11 @@ kubectl -n traincloud exec -it deployment/traincloud-api -- \
   python -m traincloud.accounts create-admin admin admin@example.org
 ```
 
-**升级旧数据库时先备份。** API 启动时增量建表，原账号保留 ID、角色、密码和资产归属，邮箱初始为 NULL。部署者核实地址后，先为管理员、再为其他旧账号逐个执行以下命令，将示例改成真实用户名与邮箱。请在开放注册前完成绑定。该命令只接受尚未绑定邮箱的账号，未绑定时无法重新登录。验收脚本读取 `SMOKE_EMAIL` 和 `SMOKE_PASSWORD`。
-
-```bash
-kubectl -n traincloud exec deployment/traincloud-api -- \
-  python -m traincloud.accounts bind-email existing-name owner@example.org
-```
+HTTP 验收脚本通过 `SMOKE_EMAIL` 和 `SMOKE_PASSWORD` 读取账号。默认使用普通用户入口，管理员测试设置 `SMOKE_PORTAL=admin`。仅在本地提供凭据。
 
 ### 启用自助注册
 
-在 API 所在命名空间提供可选 Secret `traincloud-registration`。仅 API Deployment 引用它。未配置时注册返回 503，已绑定邮箱的登录不受影响。不要将密钥、邮件链接或实际地址写入仓库或 Apifox 共享变量。
+在 API 所在命名空间提供可选 Secret `traincloud-registration`。仅 API Deployment 引用它。未配置时注册返回 503，已有账号仍可登录。不要将密钥、邮件链接或实际地址写入仓库或 Apifox 共享变量。
 
 | 环境变量 | 用途 |
 | --- | --- |
@@ -206,7 +213,7 @@ kubectl -n traincloud rollout restart deployment/traincloud-api
 kubectl -n traincloud rollout status deployment/traincloud-api
 ```
 
-上线前通过真实浏览器验证注册、收信和激活。邮件链接由配置的 Web 地址生成，一次性令牌通过 URL 片段交给页面，服务器只持久化令牌摘要。待激活申请仅保存密码的 Argon2 哈希。升级前未设置密码的待激活申请需要重新注册。注册和换绑链接互不通用。已过期的记录在后续写入账号或申请时清理，激活时独立校验有效期。
+上线前通过真实浏览器验证注册、收信和激活。邮件链接由配置的 Web 地址生成，一次性令牌通过 URL 片段交给页面，服务器只持久化令牌摘要。待激活申请仅保存密码的 Argon2 哈希。注册和换绑链接互不通用。已过期的记录在后续写入账号或申请时清理，激活时独立校验有效期。
 
 ### 接口
 
@@ -226,18 +233,19 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 同源客户端由浏览器保存 `HttpOnly` 会话 Cookie。登录及其他写请求须携带 `X-TrainCloud-Request: 1`。新密码须为 9 至 128 个字符，会话有效期为 8 小时。通用部署默认启用 `Secure` Cookie，通过 HTTPS 访问。本地覆盖层允许在 `localhost` 的 HTTP 端口转发中使用会话。
 
-网页登录、业务请求和退出通过 `X-TrainCloud-Portal` 选择会话。`user` 使用 `traincloud_user_session`，`admin` 使用 `traincloud_admin_session`。原生下载链接使用 `?portal=user` 或 `?portal=admin`。脚本也可以始终省略入口，使用独立的 `traincloud_session`。服务端只检查所选会话，缺失或失效返回 401。凭据正确但入口不匹配时登录返回 403，已有会话保持不变。
+网页、脚本与 Apifox 在登录、业务请求和退出时必须通过 `X-TrainCloud-Portal` 选择会话。`user` 使用 `traincloud_user_session`，`admin` 使用 `traincloud_admin_session`。原生下载链接使用 `?portal=user` 或 `?portal=admin`。缺少入口返回 422。下载时同时提供查询参数和请求头，两者须一致，否则返回 400。服务端只检查所选会话，缺失或失效返回 401。凭据正确但入口不匹配时登录返回 403，已有会话保持不变。
 
-普通用户的实验、任务、指标、导出和上传产物复用按账号归属校验。管理员可以查看和管理全部实验，包括升级前的历史实验。`/healthz` 继续供集群探针使用。
+普通用户的实验、任务、指标、导出和上传产物复用按账号归属校验。管理员可查看所有实验。`/healthz` 继续供集群探针使用。
 
 ## 模型广场与数据广场
 
-登录后从「模型广场」选择架构，再选择已有数据集或广场原始数据。点击「配置训练」只生成草稿。使用已有数据集时默认包含分词与模型准备、预训练两个阶段。选择广场语料会先登记原始版本，并增加数据准备阶段。默认微型配置为 2 层、128 维、4 个注意力头、256 个上下文位置、目标词表 2048，可按资源调整。
+登录后从「模型广场」选择架构，再选择已有数据集或广场原始数据。点击「配置训练」只生成草稿。使用已有数据集时默认包含分词与模型准备、预训练两个阶段。选择广场语料会先登记原始版本，并增加数据准备阶段。模型准备通过 `config.architecture` 选架构，`config.shape` 设置 `n_layer`、`n_embd`、`n_head`、`n_positions`。默认微型配置为 2 层、128 维、4 个注意力头、256 个上下文位置、目标词表 2048，可按资源调整。
 
 |架构|训练方式|
 |---|---|
 |nanoGPT 风格|用 Transformers GPT-2 配置进行因果语言建模，支持调节规模，原生 nanoGPT 检查点需要格式转换|
-|BERT|BertLMHeadModel 开启因果解码，预测下一词元，不支持双向掩码训练|
+|BERT 因果解码器（`bert`）|BertLMHeadModel 预测下一词元，可用于指令微调、生成和 GRPO|
+|BERT 双向编码器（`bert_mlm`）|BertForMaskedLM 根据左右上下文还原掩码词元，支持预训练、继续预训练和 MLM 评估|
 |Llama|LlamaForCausalLM 使用旋转位置编码、RMSNorm 与门控前馈层，每头维度须为偶数|
 |Qwen2（可由管理员添加）|Qwen2ForCausalLM 使用旋转位置编码、带偏置的 Q/K/V 投影与门控前馈层|
 
@@ -253,17 +261,17 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 
 上传时可暂停，刷新后可从「数据集 → 查看并续传」或两个上传入口找回记录。重新选择原文件后浏览器核对指纹，只补传未确认的片段。全部分片确认后无需重选文件，点「继续处理」可恢复合并。回读校验通过后自动登记为个人原始数据版本。Parquet 上传校验文件头尾及摘要，列映射和完整解码在数据准备任务执行。待处理的临时文件可点「放弃」清理。
 
-云端也将旧接口上传的小文件存入私有 HDFS。未启用 HDFS 的独立部署继续使用 16 MiB 以内的共享卷直传。已有共享卷版本仍可读取。部署前按[集群说明](deploy/cluster/README.md#3-hdfs)初始化私有根目录。此部署假定 WebHDFS 只对可信服务开放。
+客户端先请求 `GET /api/datasets/uploads`。`hdfs=true` 时所有个人文件走分片上传，调用 `POST /api/datasets` 返回 409。`hdfs=false` 时使用 `POST /api/datasets` 上传到共享卷，单文件最大 16 MiB。部署前按[集群说明](deploy/cluster/README.md#3-hdfs)初始化私有根目录。此部署假定 WebHDFS 只对可信服务开放。
 
 ## 广场管理
 
 管理员登录 `/admin/gallery`，在模型广场和数据广场之间切换。新条目先保存为草稿，再点击上架并确认。编辑在线条目会立即生效，也可以先下架再修改。下架阻止新用户选用，已登记的个人数据版本和已提交任务不受影响。重启不会重置目录。
 
-- **模型架构**可选择 GPT-2、BERT 因果解码、Llama 或 Qwen2 的实现，配置层数、隐藏维度、注意力头数、上下文长度与词表大小。相同实现可有多套独立配置。新模型实现需要在训练器中增加适配，不在管理页执行用户提供的代码。
+- **模型架构**可选择 GPT-2、BERT 因果解码、BERT 双向掩码、Llama 或 Qwen2 的实现，配置层数、隐藏维度、注意力头数、上下文长度与词表大小。相同实现可有多套独立配置。新模型实现需要在训练器中增加适配，不在管理页执行用户提供的代码。
 - **原始数据集**填写名称、说明、语言和分类，选择 UTF-8 JSONL 或 NDJSON，每行一个对象，字段保持一致。单文件协议上限 1 TiB，单行上限 16 MiB。编辑时可保留原文件或上传新版本。实际可用大小取决于 HDFS 空间、配额和工作节点资源。
 - **上传与续传**使用 HTTPS 或 localhost 打开管理页。保存时浏览器分块读取文件以计算指纹，按 4 MiB 顺序上传，显示当前分片、已传字节、HDFS 确认量和百分比。可暂停再继续。刷新、断网或重新登录后，在「广场管理 → 数据广场」找到本人的上传记录，点击「继续上传」并重新选择原文件。核对指纹需重新读取本地文件，网络只补传未确认的分片。放弃上传会清理本次临时分片。
 - **合并与保存**全部分片确认后，服务端在 HDFS 内存放临时文件，通过 WebHDFS 流式合并并回读，验证各片摘要、整体 SHA-256 及 JSONL 结构。可关闭处理窗口，稍后点击「继续处理」保存，无需再选文件。新建数据集默认不上架。保存前不会变更已有条目。HDFS 故障时保留进度，不降级到共享卷。分片接口见[前后端交接](docs/frontend-backend-handoff.md#管理员维护广场)。
-- **部署**需按 [HDFS 配置说明](deploy/cluster/README.md#3-hdfs) 准备目录、网络策略和开关。曾部署旧版网络策略的集群需更新允许 API 访问 WebHDFS 的规则。
+- **部署**需按 [HDFS 配置说明](deploy/cluster/README.md#3-hdfs) 准备目录、网络策略和开关。网络策略须允许 API 访问 WebHDFS。
 
 ## 官方测试示例
 
@@ -273,10 +281,24 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | --- | --- | --- |
 | nanoGPT 风格 · GPT-2 | 14,848 个参数，Hugging Face GPT-2 格式 | 继续预训练、指令微调、GRPO、评估与导出 |
 | Micro BERT · 因果解码器 | 15,444 个参数，`BertLMHeadModel`，`is_decoder=true` | 同上，按从左到右的顺序预测下一个词元 |
+| Micro BERT · 双向编码器 | 4,383 个参数，`BertForMaskedLM`，128 个上下文位置 | 掩码继续预训练、掩码评估与导出 |
 | Tiny Shakespeare | 完整 1,115,394 字符，`text`，训练 / 验证 / 测试各 1,961 / 109 / 109 条 | 分词、因果语言建模、困惑度 |
 | 英文加法指令 | 100 道不重复的个位数加法题，按 80 / 10 / 10 划分 | `prompt` 和 `completion` 用于指令微调、精确匹配评估，`target` 供 GRPO 精确匹配奖励使用，`text` 可直接分词 |
 
-两个模型都附带用 Tiny Shakespeare 前 90% 内容训练 500 步的权重和字节级分词器，上下文长度为 256。选择这些模型会读取已有权重。要从随机权重开始，请先用「分词与模型」生成初始化配置。原生 nanoGPT 检查点和双向 BERT 掩码训练不在此示例的支持范围内。两款模型均用于流程测试，未针对加法训练。
+三款模型均附带用 Tiny Shakespeare 前 90% 内容训练 500 步的权重和字节级分词器。两款因果模型的上下文长度为 256。模型供验证流程使用，未针对数学或知识问答训练。要从随机权重开始，请先用「分词与模型」生成初始化配置。
+
+另有六套固定版本的公共数据集。表中数字依次为训练、验证、测试行数。选择离线样本可以立即试跑。在「数据广场 → 官方数据集导入」可以打开同一来源的联网导入配置，修改后再提交。抽样方法、来源、许可和完整分集选择见[数据说明](docs/training-evaluation.md#官方数据与联网导入)。
+
+| 离线数据集 | 行数 | 推荐试跑 |
+| --- | --- | --- |
+| TinyStories | 8 / 2 / 2 | nanoGPT 继续预训练，比较困惑度 |
+| WikiText-2 | 6 / 2 / 2 | 双向 Micro BERT 掩码词元准确率 |
+| 中文维基百科 | 5 / 2 / 2 | 用中文正文构建分词器和 BERT 双向模型 |
+| GSM8K | 8 / 0 / 7 | 数学问答 SFT 或按最终数值评测 |
+| MMLU | 5 / 3 / 8 | 英文高中地理选择题，默认测试集 |
+| C-Eval | 5 / 9 / 0 | 中文初中数学选择题，默认带答案的验证集 |
+
+在继续预训练和指令微调中选择「训练方式」，可使用全参数、LoRA 或 QLoRA。评估支持困惑度、掩码准确率、精确匹配、F1、BLEU、ROUGE、加权组合、管理员 Python 函数及三类基准。选择评测指标后再选择匹配的模型、数据与可选基线。见[训练与评测配置](docs/training-evaluation.md)。
 
 语料来自 [nanoGPT 字符级示例](https://github.com/karpathy/nanoGPT/blob/master/data/shakespeare_char/prepare.py) 使用的 [char-rnn Tiny Shakespeare](https://github.com/karpathy/char-rnn/blob/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare/input.txt)。本项目将后 10% 等分为验证和测试段，每段按最多 512 字符写入 JSONL。用项目训练环境执行 `python examples/build_official_models.py <原始input.txt路径>` 可校验语料并重新训练。运行服务直接读仓库中已打包的文件，无需访问外网或再次训练。
 
@@ -285,13 +307,23 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 1. 在「数据集 → 官方示例」登记英文加法指令。到「模型广场」选 GPT-2 架构，从数据广场选 Tiny Shakespeare 原始语料，打开预训练表单并切换到「全部七阶段」。
 2. 前三阶段依次划分语料、构建分词器与模型配置、随机初始化并预训练。支持双机 CPU 训练和 HDFS 的集群可在预训练阶段选两个进程和 HDFS，每个节点都要满足填写的容器资源要求。
 3. 从继续预训练开始，后四个阶段均选同一版英文加法指令，模型依次引用上一步产出。继续预训练读取 `text`，SFT 使用 `{prompt}` 模板，GRPO 直接使用 `prompt`，内置精确匹配奖励读取 `target`。提示词长度与生成长度之和须在模型上下文和部署限制内。
-4. 评估选择测试集和精确匹配率，模板同样填写 `{prompt}`，参考答案字段填 `completion`。选择预训练阶段的输出作为基线，对比最终模型。核对表中的输入版本、训练步数和资源后提交。任务完成后在评估详情下载含报告的模型包。
+4. 评估选择测试集和精确匹配率，模板同样填写 `{prompt}`，参考答案字段填 `completion`。选择预训练阶段的输出作为基线，对比最终模型。核对输入版本、训练步数和资源后点「保存草稿队列」，进入队列确认依赖后点「执行队列」。任务完成后在评估详情下载含报告的模型包。
 
 示例用于验证服务流程。可按训练目标替换数据、架构、奖励和指标。比较两个版本时，应使用相同的评估分集和生成设置。
 
 ## 资产和实验队列 API
 
-工作台可先展示资产和任务。实验是一条按添加顺序执行的队列。用户也可以提交独立任务，直接使用自己的任何已登记版本。各实验队列以及独立任务共享 Kubernetes 资源池。
+独立任务提交后立即进入调度。队列中的任务先存为草稿，可以重复添加任意阶段，只有点击「执行队列」后才进入调度。草稿不占用训练配额，也不消耗模拟积分。启动时锁定整批任务。各队列与独立任务共享 Kubernetes 资源池。
+
+### 用学习率网格创建一组实验
+
+1. 在「发起任务」选「新建实验队列并加入」，填写名称。也可以在「任务与实验 → 实验队列」创建空队列，再点「添加任务」。
+2. 选择预训练、Tiny Shakespeare 和 nanoGPT 风格模型。在「参数网格」点两次「添加搜索参数」，把学习率设成 `1e-4, 3e-4, 1e-3`，批大小设成 `1, 2`。预览 6 组参数与模拟费率后点击「加入队列」。还可组合梯度累积步数、权重衰减和随机种子，每批最多 32 项，可多次追加。
+3. 在清单选中任务可复制、编辑或移除。每个任务都有自己的输入、配置、容器和虚拟结果。修改配置会保留该任务的引用关系。已被引用的任务需先解除下游引用才能移除。
+4. 选中第 2 项，点「使用此结果」添加评估任务，将对比基线选为第 1 项的虚拟模型。「依赖图」会显示两条指向评估任务的箭头。也可以通过「添加任务 → 七阶段模板」向当前队列追加一组任务。
+5. 设置并发上限，点「执行队列」。默认并发为 1，设置为 3 时最多同时准入 3 个任务。只要 1、2 两项成功并发布版本，评估就可参与调度，其他训练任务无需全部结束。实际并行数还受租户配额、Kueue 和节点资源限制。
+
+### 创建与执行接口
 
 | 操作 | API |
 | --- | --- |
@@ -301,11 +333,14 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 | 按种类和格式直接分页查询版本 | `GET /api/asset-versions?kind=model&format=checkpoint&limit=100&offset=0` |
 | 将检查点登记为命名模型 | `POST /api/asset-versions/{id}/promote`，传 `name` 新建模型资产，或传 `target_asset_id` 向自己的模型资产追加版本 |
 | 下载模型版本、检查点权重包或评估报告 | `GET /api/asset-versions/{id}/download` |
-| 上传数据或模型 | [个人分片上传](docs/frontend-backend-handoff.md#个人数据集上传)使用 `/api/datasets/uploads`。保留小文件 `POST /api/datasets` 和模型 `POST /api/models`。传 `collection_id` 可在本人现有资产下追加版本，结果包含 `asset_id` 与 `version_id` |
+| 上传数据或模型 | [个人分片上传](docs/frontend-backend-handoff.md#个人数据集上传)使用 `/api/datasets/uploads`。共享卷部署使用 `POST /api/datasets`，模型上传使用 `POST /api/models`。传 `collection_id` 可在本人现有资产下追加版本，结果包含 `asset_id` 与 `version_id` |
 | 查看、提交独立任务 | `GET` 或 `POST /api/tasks`，`GET /api/tasks/{id}` |
 | 查看各阶段的单节点资源容量 | `GET /api/container-capacity`，详见[容器配置](#容器配置) |
-| 创建实验队列（支持原子批量编排）并追加任务 | `POST /api/experiments`（可附带 `tasks` 数组，通过 `{"task_index": i}` 引用本批前置阶段输出），`POST /api/experiments/{id}/tasks` |
-| 查看队列与排序后的任务 | `GET /api/experiments`，`GET /api/experiments/{id}` |
+| 创建草稿队列 | `POST /api/experiments` 传 `name`，可附带 `tasks` 数组 |
+| 追加一个任务或整批任务 | `POST /api/experiments/{id}/tasks` 传单项任务，`POST /api/experiments/{id}/batch` 传 `{"tasks":[...]}`。创建与批量追加均为原子操作，`{"task_index": i}` 引用本批次中靠前的任务，索引从 0 开始 |
+| 修改或移除草稿 | `PUT` 或 `DELETE /api/experiments/{id}/tasks/{task_id}?revision=...`。修改传同阶段的完整任务 |
+| 查看队列与图 | `GET /api/experiments`，`GET /api/experiments/{id}`。详情中 `position` 为展示位置，`input_tasks` 记录各槽位的上游任务 ID，`layer` 表示依赖深度 |
+| 执行一次 | `POST /api/experiments/{id}/start`，例如 `{"max_parallelism": 3, "revision": 7}`。使用最近核对的队列版本，版本过期、队列为空或已启动返回 409 |
 | 取消、重试和查看任务结果 | `/api/tasks/{id}/cancel`、`retry`、`metrics`、`observations`、`export` |
 | 查询训练曲线与指标说明 | `/api/tasks/{id}/metrics/series`；支持选指标、步数区间、历史 attempt 和降采样，详见 [训练监测接口](docs/training-metrics-api.md) |
 
@@ -322,13 +357,13 @@ kubectl -n traincloud rollout status deployment/traincloud-api
 }
 ```
 
-- 需要使用同一队列中较早任务的产出时，可将输入写成 `{"task_id": "上游任务 ID"}`。任务准备就绪后，控制器将它锁定为实际产出的版本。较早任务失败或取消后，后续独立任务可以继续，依赖其产出的任务会受阻。
+- 同队列已有任务的虚拟结果用 `{"task_id": "上游任务 ID"}` 引用。创建后可查看 `virtual_output.task_id` 和 `format`，成功发布主产物后才有 `version_id`。编辑允许引用列表中更靠后的任务，循环依赖返回 422。上游失败或取消时只阻塞依赖分支。重试会重新检查受阻的后继任务。
 - 使用 `resume_checkpoint_id` 完整续跑时，提交原训练阶段。服务端沿用原配置及已锁定的输入，检查点须位于原训练计划结束前。要改用新数据或新配置，可以用上例的 `inputs.model` 从该检查点的权重开始。
 - 所有训练任务发布的检查点均保留独立快照。存储用量随保留版本增加，可通过 `save_steps` 控制保存频率。多阶段流水线通过 `POST /api/experiments` 传入 `tasks` 原子创建，与实验队列使用同一套任务、输入槽位和血缘模型。
 
 通过本机工作台或 API 端口转发，可运行 `python tests/verify_asset_queue.py http://127.0.0.1:8080` 验证队列、运行中的检查点分叉、跨实验复用和评估。
 
-版本列表及详情直接提供 `name`、`kind`、`source_stage`、`source_total_steps` 和 `can_full_resume`；模型提升保留 `metadata.promoted_from_version_id`，引用同一检查点快照。下载的模型包只包含权重、配置与 Tokenizer，完整训练状态恢复仍使用平台内的检查点 ID。实验列表统一由 `GET /api/experiments` 返回，包含 `task_count` 和 `succeeded_count`。具体字段、状态码与权限边界见 [前后端交接文档](docs/frontend-backend-handoff.md#后端落实与前端接入契约2026-12-05)。
+版本列表及详情直接提供 `name`、`kind`、`source_stage`、`source_total_steps` 和 `can_full_resume`；模型提升保留 `metadata.promoted_from_version_id`，引用同一检查点快照。下载的模型包只包含权重、配置与 Tokenizer，完整训练状态恢复仍使用平台内的检查点 ID。实验列表统一由 `GET /api/experiments` 返回，包含 `task_count` 和 `succeeded_count`。具体字段、状态码与权限边界见 [前后端交接文档](docs/frontend-backend-handoff.md#资产与任务接口)。
 
 ### 容器配置
 
@@ -392,7 +427,7 @@ kubectl -n traincloud port-forward svc/traincloud-api 8000:8000
 python tests/verify_data_pipeline.py http://127.0.0.1:8000
 ```
 
-GPU 七阶段集成检查覆盖分词缓存复用、训练日志与生成样例、模型导出、重新导入和再次评估。脚本使用小型英文合成数据。普通账号使用 `--builtin-reward`，验证 Python 奖励插件时使用启用该功能的部署和管理员账号。启用 MLflow 的部署可追加 `--require-tracking`，核验每个阶段是否获得归档 ID。
+GPU 七阶段集成检查覆盖分词缓存复用、训练日志与生成样例、模型导出、重新导入和再次评估。脚本使用小型英文合成数据。普通账号使用 `--builtin-reward`，验证 Python 奖励插件时使用启用该功能的部署和管理员账号，并设置 `SMOKE_PORTAL=admin`。启用 MLflow 的部署可追加 `--require-tracking`，核验每个阶段是否获得归档 ID。
 
 ```bash
 python tests/verify_k8s_training.py http://127.0.0.1:8000 --builtin-reward

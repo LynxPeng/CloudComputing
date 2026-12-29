@@ -329,7 +329,7 @@ def registration_and_upload(root, origin, password, run):
 
 
 # Scenario IDs in CloudComputing/main, with the minimum expected request count.
-SCENARIOS = {9186891: 8, 9186889: 14, 9186890: 21, 9186892: 22, 9186893: 11,
+SCENARIOS = {9186891: 8, 9186889: 14, 9186890: 22, 9186892: 22, 9186893: 11,
              9186896: 8, 9186897: 10, 9186898: 10}
 ENVIRONMENT = "51204095"  # 手动转发 API, loopback only
 

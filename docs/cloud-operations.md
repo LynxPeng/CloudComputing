@@ -1,8 +1,42 @@
 # 云端服务器运维交接
 
+## 北京主节点数据库切换（2026-12-29）
+
+已在主节点建立仅管理员可读的备份，位于 `/var/backups/traincloud/20261229-2345-573da038/`。其中 `db.dump` 是旧库逻辑备份，`artifacts.tar` 对应共享目录，`hdfs-files.tar` 与 `hdfs.ls` 分别保存 HDFS 训练文件及其归属权限。已核验摘要、共享目录内容和 HDFS 文件大小。恢复时按清单还原 HDFS 权限。凭据继续由现有 Secret 提供。备份与服务同机，不能防止整机或磁盘丢失。
+
+已用 PostgreSQL 17 在隔离库还原旧库，新库用仓库中的三份 SQL 从空库建表。一次性导入在服务器上执行，逐行核对 25 张表、两条序列及资产归属，再向独立目标库复制数据并核对全表摘要。旧队列以创建时间标记启动，并发上限为 1。旧上传登记已有对应资产和版本。旧字段与停用表保存在旧库和备份中。已单独安装跳过草稿的流触发器，恢复流处理和组件管控的对象权限。
+
+一条旧数据准备任务没有资源配置和账单。按 Job UID 查到原容器请求 400m CPU 和 1 GiB 内存，CPU 上限为 1 核，未指定临时盘。新版要求整核和正整数磁盘，导入时按旧版默认值填写 1 核、1 GiB 内存、2 GiB 临时盘。这些值只用于满足配置格式，历史用量以原 Job 为准，未补计费用。
+
+切换时先停止旧 API 和控制器，核实无在途写入，再以停写快照校验新库，将旧库改名保留并禁止连接，目标库使用原服务库名。共享路径继续指向已核验的文件，版本与任务 ID 均不变。待发布程序更新挂载后再启动新 API 和控制器。核对三项部署的 SHA、健康检查、登录入口和字体响应。若需回退，先停写并备份新增数据，恢复与旧版配套的库及文件，再恢复旧应用。下方记录按各阶段完成时的状态保留。
+
+## Web 字体独立发布（2026-12-29）
+
+北京主节点已启用 `/opt/traincloud/fonts`，并已安装支持[增量同步](../deploy/ci/README.md#独立字体发布)的 [receive.py](../deploy/ci/receive.py)。线上 `/opt/traincloud/static-1220/deploy/overlays/cpu-demo/site.inc` 和 `traincloud-nginx-f7mm2d8k55` 的同名配置已同步，Nginx 通过语法检查后平滑重载。线上仍由 IP 和域名两个 server 共用该文件，仓库模板将同一规则写在 [default.conf](../deploy/overlays/cpu-demo/default.conf) 内。不要用模板覆盖线上证书配置。
+
+字体独立部署时 Web、API、控制器保持 `573da038ee170abfb59da16e0a513ff1356279c9`。当时 Web 使用原 `/assets/` 地址，版本目录内的 `fonts/` 通过硬链接提供新的内容地址。共享目录保留 142 个原文件名和 165 个 SHA-256 文件名，重复内容共享磁盘数据。工作区的 125 片中复用 102 片，首次补传 23 片共 1,790,244 字节。以后由接收程序给 Web 加只读的 `web-fonts` 挂载，覆盖容器内的 `/usr/share/nginx/html/fonts`。旧页面仍能按原文件名加载。
+
+已逐项比对 307 个 HTTPS 地址的内容。在 443、7443 上抽查了新旧路径的类型、缓存头、缺失响应和首页，公网另验一个 SHA-256 地址。线上再次查询全部摘要返回零缺片。原始站点配置和接收脚本备份在主节点 `/opt/traincloud/font-stage-573da038/`。回退时保留共享目录，恢复接收脚本前须核对发布工作流的协议。
+
+工作区的云端构建得到 1,042,961 字节的应用包，不含 WOFF2。部署步骤已用本地模拟的 GitHub 和 SSH 分别验证补传一个分片和零补传。新挂载在集群通过服务端 dry-run，实际切换及 GitHub Actions 增量流程待包含工作流变更的 main 发布时复核。此次未发布应用，仍须遵守下方开发库切换安排。
+
+## 开发库与实验队列（2026-12-29）
+
+仓库按空 PostgreSQL 库直接建表，启动时不会迁移或清空现有库。合入 main 会触发实际发布。全新环境首次启动后创建管理员，再初始化流处理和组件管控所需的角色、授权与触发器。北京部署已从备份导入原有账号，切换步骤见上文。
+
+客户端必须指定用户端或管理端。实验先保存为草稿，显式启动后按依赖与并发限制执行。API、控制器与网页需一起切换。启用 HDFS 后个人与公共数据上传均使用分片协议。
+
+启用流处理的部署需同步[状态触发器](../deploy/stream/enable.sql)以跳过草稿事件。基础设施 SQL 独立于应用发布。控制器仍按租户预留、Kueue 准入和 Kubernetes 节点资源运行。未调整线上资源池、接收程序或发布大小上限。
+
+## 训练与评估扩展的发布边界（2026-12-27）
+
+本次为仓库和本地验证记录，未变更线上服务。应用包包含三套模型和八套数据集，示例经 LZMA 压缩和 Base85 编码写入代码 ConfigMap，离线运行依赖沿用原镜像。接收程序、8 MiB 归档限制和 900,000 字节代码限制保持原样。构建后用接收程序的 `unpack` 校验归档。工作台字体继续按需加载，每片小于 100 KiB。
+
+CPU 演示清单保持 `ALLOW_PYTHON_METRICS=false`，未配置时同样关闭。普通用户可使用内置指标与加权评分。管理员 Python 评测须另行在可信环境配置 API 和控制器，独立于奖励插件开关。应用发布不会改写线上 ConfigMap 中的部署开关。离线用例只读取包内示例，联网导入需要目标集群能访问 Hub。参见[训练与评测配置](training-evaluation.md)。
+
 ## 七阶段流水线发布与复核（2026-12-27）
 
-本次调整工作台表单、训练结果和单序列因果分词器的输入。应用发布沿用现有镜像与存储，无需迁移历史模型。旧模型在下一次训练时按因果语言模型输入加载，已归档的旧包保留原内容。发布前确认三节点就绪、无运行中的 Job。发布后核对三个 Deployment 的版本与就绪数。
+本次调整工作台表单、训练结果和单序列因果分词器的输入。因果语言模型统一用相同的输入字段采样、评分和导出。发布前确认三节点就绪、无运行中的 Job。发布后核对三个 Deployment 的版本与就绪数。
 
 按[七阶段示例](../README.md#用两个数据集串联七阶段)验收云端 CPU 集群时，检查预训练的 HDFS 分集、两个不同节点的进程与权重摘要，确认评估基线和最终模型为不同版本。用标准 Transformers 离线重载下载包，按评估模板和生成参数复测。此项与本机单卡共享两个 GPU 调度额度的验收分开记录。
 
@@ -16,7 +50,7 @@
 
 本集群已按[集群说明](../deploy/cluster/README.md#3-hdfs)建立 /traincloud/private，归 hadoop，权限 1733。已确认 dfs.permissions.enabled 为 true。使用临时身份创建 700 子目录，第二个身份访问其内部路径的 WebHDFS 请求收到 403。WebHDFS 采用简单认证，依赖集群内可信调用者与网络隔离，不能为用户开放直连。
 
-个人上传会话存于 gallery_upload，scope 为 private。目录名使用账号 UUID，文件名含版本 UUID 和 SHA-256。数据准备任务由控制器传递 PRIVATE_DATASET_OWNER，按真实任务归属核对路径，不挂载原始文件。运维核对 HDFS 路径、目录属主、上传会话及 asset_version.storage_path 时须同时匹配所有者与版本。禁止跨租户按哈希合并。旧共享卷版本不迁移。未完成上传与成功版本均计入 HDFS 占用，合并需预留额外副本空间。
+个人上传会话存于 gallery_upload，scope 为 private。目录名使用账号 UUID，文件名含版本 UUID 和 SHA-256。数据准备任务由控制器传递 PRIVATE_DATASET_OWNER，按真实任务归属核对路径，不挂载原始文件。运维核对 HDFS 路径、目录属主、上传会话及 asset_version.storage_path 时须同时匹配所有者与版本。禁止跨租户按哈希合并。未完成上传与成功版本均计入 HDFS 占用，合并需预留额外副本空间。
 
 ## 公共语料分片上传（2026-12-26）
 
@@ -38,7 +72,7 @@
 
 ## 组件管控（2026-12-26）
 
-管理入口为 `/admin#components`。云端 traincloud-stream/live 在 worker-02 运行 relay、flink、ops 三个容器，后者使用离线控制面镜像、tc-ops ConfigMap、ops-db Secret 和单独挂载的服务账号令牌。重建 live 时按[组件管控部署](../deploy/ops/README.md)恢复补丁。受限发布程序不会更新此处的 RBAC、脚本或 jar。投递器已读取 stream_gate，旧 jar 回退副本位于 worker-02 的 /opt/traincloud/stream/before-ops.jar.bak。
+管理入口为 `/admin#components`。云端 traincloud-stream/live 在 worker-02 运行 relay、flink、ops 三个容器，后者使用离线控制面镜像、tc-ops ConfigMap、ops-db Secret 和单独挂载的服务账号令牌。重建 live 时按[组件管控部署](../deploy/ops/README.md)渲染包含三个容器的清单。受限发布程序不会更新此处的 RBAC、脚本或 jar。投递器已读取 stream_gate，旧 jar 回退副本位于 worker-02 的 /opt/traincloud/stream/before-ops.jar.bak。
 
 应用 51de8c1 上线后通过 HTTPS 核对六个组件共 17 个 Pod 就绪。管理员在网页实际保存 Redis RDB 快照并创建 Flink 检查点 #22。通过管理 API 巡检 HDFS、Kafka、Kueue、PostgreSQL，六条操作均成功且有记录，未登录请求返回 401。live 重建期间短时出现连接未就绪，后续采样恢复。
 
@@ -46,7 +80,7 @@
 
 ## Redis 共享缓存（2026-12-26）
 
-traincloud-redis 命名空间运行三组 Redis 7.4.12 与 Sentinel，数据卷 data-cache-0 至 data-cache-2。受限 API 凭据存于 traincloud 的 traincloud-cache，内部凭据存于 traincloud-redis 的 cache-credentials。云端 API 的 Deployment 单独叠加 [client.yaml](../deploy/redis/client.yaml)，用 redis-py-741 ConfigMap 挂载已验证的 redis-py 7.4.1 wheel。应用更新时保留补丁。部署、检查与回退见 [Redis 运维说明](../deploy/redis/README.md)。Redis 仅缓存可重建数据，不能替代 PostgreSQL 备份。
+traincloud-redis 命名空间运行三组 Redis 7.4.12 与 Sentinel，数据卷 data-cache-0 至 data-cache-2。受限 API 凭据存于 traincloud 的 traincloud-cache，内部凭据存于 traincloud-redis 的 cache-credentials。仓库中的 [API 缓存配置](../deploy/overlays/cpu-cluster/cache.yaml) 由扩展集群清单引入，用 redis-py-741 ConfigMap 挂载已验证的 redis-py 7.4.1 wheel。部署、检查与回退见 [Redis 运维说明](../deploy/redis/README.md)。Redis 仅缓存可重建数据，不能替代 PostgreSQL 备份。
 
 接入应用前暂停新建主实例的命令处理 16 秒，Sentinel 在约 8 秒后将 cache-1 提升为主，cache-0 恢复并成为副本。三个实例均读到已复制的测试值。RDB 后台保存与 AOF 写入状态正常。故障时以 Sentinel 实时拓扑为准，不能固定连接 cache-0。
 
@@ -79,7 +113,7 @@ worker-02 上的 traincloud-stream 独立部署 Kafka 3.9.1、relay 与 Flink 1.
 | TCP 80 | 平时没有网页监听。Certbot 的 HTTP-01 验证临时占用此端口，需保持公网可达 |
 
 - 普通用户从 `/` 登录或注册，管理员从 `/admin` 登录并访问 `/admin/users`。四个旧账号已在备份后直接写入互不重复的测试邮箱作为登录名，未验证收件能力。保留账号 ID、角色、密码及资产归属。建议通过「个人资料」换绑实际邮箱。初始凭据位于部署者 Windows 账户的 `%USERPROFILE%\.traincloud` 目录下，可按 `*-static-1220\login.txt` 定位。改密后以现有账号为准。不要把密码、会话、私钥、入群令牌或 Secret 内容写入仓库、命令输出或聊天记录。
-- 自助注册时设置密码并完成 ALTCHA 验证，30 分钟内点击邮件链接即可激活。旧版本未设置密码的待激活申请需重新注册，已激活账号不受影响。主节点已更新控制面镜像、`RUNTIME`、Nginx 注册限流及 API 的 `traincloud-registration` Secret 引用。发信配置与密钥在部署者本地 `%USERPROFILE%\.traincloud\registration\` 加密保存，主入口为邮件链接源地址。重新部署时检查注册、收信、激活、邮箱登录、角色隔离及测试账号清理。应用发布不会同步这些基础设施配置。
+- 自助注册时设置密码并完成 ALTCHA 验证，30 分钟内点击邮件链接即可激活。主节点已更新控制面镜像、`RUNTIME`、Nginx 注册限流及 API 的 `traincloud-registration` Secret 引用。发信配置与密钥在部署者本地 `%USERPROFILE%\.traincloud\registration\` 加密保存，主入口为邮件链接源地址。重新部署时检查注册、收信、激活、邮箱登录、角色隔离及测试账号清理。应用发布不会同步这些基础设施配置。
 - Nginx 将 `/api/` 转发到 `traincloud-api:8000`，前端使用同源接口。`AUTH_COOKIE_SECURE=true`，登录与 API 调用直接使用 HTTPS。普通用户访问 `/api/admin/cluster` 应收到 403，未登录访问 `/api/auth/me` 返回 401 属于预期行为。
 
 ### 域名
@@ -132,7 +166,7 @@ worker-02 上的 traincloud-stream 独立部署 Kafka 3.9.1、relay 与 Flink 1.
 
 首次[应用发布](https://github.com/LynxPeng/CloudComputing/actions/runs/51894612765)后从普通用户入口实测。双机 Job 等待 Kueue 28 秒，排队期间积分为零。准入后两个容器各执行 23 秒和 22 秒，合计 45 核秒，模拟扣费 1.518750。首次恢复遇到 Transformers 向 PyTorch 传入 `cpu:0` 导致优化器状态加载失败。修复版在云端以同一检查点重新验证，从第 4 步开始，最终两节点参数摘要均与连续训练一致。仅双机 CPU 路径使用 `CpuDDPArguments` 处理设备映射。复测见 [verify_distributed.py](../tests/verify_distributed.py)。
 
-2026-12-26 在主节点安装 Kueue v0.21.2（离线镜像，IfNotPresent）。`traincloud-execution` 的额外开关由 [execution.patch.json](../deploy/cluster/execution.patch.json) 维护，恢复基础配置后需要重新合并。LocalQueue `training` 连接 ClusterQueue `traincloud-cpu`，总量为 4 核、10 GiB 内存、24 GiB 临时盘。Kueue 对挂起的 Job 准入后才开始 Job 期限计时。租户预留覆盖排队过程，扣费始于工作容器运行。
+2026-12-26 在主节点安装 Kueue v0.21.2（离线镜像，IfNotPresent）。仓库的 [cpu-cluster](../deploy/overlays/cpu-cluster/README.md) 清单包含 Kueue、分布式训练、HDFS、事件流和 Redis 配置。线上仍沿用之前安装的配置，本次未重新应用。LocalQueue `training` 连接 ClusterQueue `traincloud-cpu`，总量为 4 核、10 GiB 内存、24 GiB 临时盘。Kueue 对挂起的 Job 准入后才开始 Job 期限计时。租户预留覆盖排队过程，扣费始于工作容器运行。
 
 [HDFS 3.4.2 高可用集群](../deploy/cluster/ha/README.md) 位于 traincloud-hdfs。nn-0 在主节点，nn-1 在 worker-02，每个 Pod 均有 ZKFC。三台机器各一个 JournalNode 和 ZooKeeper 3.8.4 成员，两台工作节点各一个 DataNode。10 个 local-path 卷，数据副本数为 2。通过 `kubectl -n traincloud-hdfs exec jn-0 -- hdfs haadmin -getAllServiceState` 查看当前角色。使用 hadoop-ha 配置，旧 hadoop 配置保留供迁移核对。2026-12-26 在原数据卷上初始化共享日志，冷备及演练记录位于主节点 `/var/backups/traincloud/hdfs-ha-20261226/`。常规平台备份不包含 HDFS 缓存，升级前共享产物和数据库备份位于 `/var/backups/traincloud/pre-distributed-20261226T040503Z/`。
 
