@@ -1,5 +1,6 @@
 """Fixed SSH receiver for the cloud K3s cluster. Runs from a root-owned copy."""
 import copy
+import hashlib
 import io
 import json
 import os
@@ -11,8 +12,70 @@ import tempfile
 import zipfile
 
 ROOT = Path("/opt/traincloud/releases")
+FONTS = Path("/opt/traincloud/fonts")
+FONT_SIZE = 100 * 1024
+FONT_COUNT = 512
+FONT_LIMIT = 16 * 1024 * 1024
 LIMIT = 8 * 1024 * 1024
 SERVICES = ("api", "controller", "web")
+
+
+def font_digests(web):
+    """Read the exact font set referenced by the built stylesheets."""
+    digests = set()
+    for path, raw in web.items():
+        if path.endswith(".css"):
+            for url in re.findall(rb"""url\(\s*['"]?(/fonts/[^'")\s]+)['"]?\s*\)""", raw):
+                match = re.fullmatch(rb"/fonts/([0-9a-f]{64})\.woff2", url)
+                if not match:
+                    raise ValueError("Expected a content-addressed font URL")
+                digests.add(match[1].decode("ascii"))
+    if len(digests) > FONT_COUNT:
+        raise ValueError("Too many font subsets")
+    return digests
+
+
+def missing_fonts(digests):
+    if len(digests) > FONT_COUNT or any(not re.fullmatch("[0-9a-f]{64}", d) for d in digests):
+        raise ValueError("Invalid font list")
+    missing = []
+    for digest in digests:
+        path = FONTS / (digest + ".woff2")
+        if not path.exists():
+            missing.append(digest)
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError("Corrupt font in shared store")
+    return missing
+
+
+def install_fonts(data):
+    """Only accept bounded, uncompressed WOFF2 files. Never replace published URLs."""
+    if len(data) > FONT_LIMIT:
+        raise ValueError("Font batch too large")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if not 0 < len(archive.infolist()) <= FONT_COUNT:
+            raise ValueError("Invalid font count")
+        pending = {}
+        for entry in archive.infolist():
+            name = entry.filename
+            if (not re.fullmatch(r"[0-9a-f]{64}\.woff2", name) or name in pending
+                    or entry.compress_type != zipfile.ZIP_STORED or entry.file_size >= FONT_SIZE):
+                raise ValueError("Invalid font entry")
+            raw = archive.read(entry)
+            if (len(raw) < 48 or raw[:4] != b"wOF2" or int.from_bytes(raw[8:12], "big") != len(raw)
+                    or hashlib.sha256(raw).hexdigest() != name[:-6]):
+                raise ValueError("Invalid font data or digest")
+            pending[name] = raw
+    missing = missing_fonts([name[:-6] for name in pending])
+    if not missing:
+        return
+    with tempfile.TemporaryDirectory(dir=FONTS) as directory:
+        for digest in missing:
+            name = digest + ".woff2"
+            staging = Path(directory) / name
+            staging.write_bytes(pending[name])
+            staging.chmod(0o644)
+            os.link(staging, FONTS / name)
 
 
 def unpack(data, runtime):
@@ -66,6 +129,8 @@ def save_release(sha, code, web):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             temp = Path(directory) / "web"
             (temp / "assets").mkdir(parents=True)
+            # The parent volume is read-only when the runtime mounts the font store.
+            (temp / "fonts").mkdir()
             for path, raw in web.items():
                 (temp / path).write_bytes(raw)
             temp.rename(target)
@@ -82,6 +147,11 @@ def template(previous, service, sha, name):
     if service == "web":
         volume = {"hostPath": {"path": str(ROOT / sha), "type": "Directory"}}
         path = "/usr/share/nginx/html"
+        spec["volumes"] = [v for v in spec["volumes"] if v["name"] != "web-fonts"]
+        spec["volumes"].append({"name": "web-fonts", "hostPath": {"path": str(FONTS), "type": "Directory"}})
+        mounts = container["volumeMounts"]
+        mounts[:] = [v for v in mounts if v["name"] != "web-fonts"]
+        mounts.append({"name": "web-fonts", "mountPath": path + "/fonts", "readOnly": True})
     else:
         volume = {"configMap": {"name": name}}
         path = "/app/traincloud"
@@ -118,6 +188,11 @@ def health(web):
     asset = next(k for k in web if k.endswith(".js"))
     if curl("https://127.0.0.1/" + asset) != web[asset]:
         raise RuntimeError("Web asset mismatch")
+    digests = font_digests(web)
+    if digests:
+        digest = min(digests)
+        if hashlib.sha256(curl(f"https://127.0.0.1/fonts/{digest}.woff2")).hexdigest() != digest:
+            raise RuntimeError("Web font mismatch")
 
 
 def current(service):
@@ -125,6 +200,8 @@ def current(service):
 
 
 def deploy(sha, code, web):
+    if missing_fonts(font_digests(web)):
+        raise ValueError("Missing shared fonts. Sync fonts before deploying.")
     name = save_release(sha, code, web)
     changed = {}
     try:
@@ -149,13 +226,27 @@ def deploy(sha, code, web):
     print("Healthy cloud release", sha, flush=True)
 
 
+def receive(stream):
+    prefix = stream.read(10)
+    if prefix == b"FONT-LIST\n":
+        data = stream.read(FONT_COUNT * 65 + 1)
+        if len(data) > FONT_COUNT * 65:
+            raise ValueError("Invalid font request")
+        for digest in missing_fonts(data.decode("ascii").splitlines()):
+            print(digest)
+    elif prefix == b"FONT-PUSH\n":
+        install_fonts(stream.read(FONT_LIMIT + 1))
+    else:
+        deploy(*unpack(prefix + stream.read(LIMIT + 1 - len(prefix)), (ROOT / "RUNTIME").read_bytes()))
+
+
 def main():
     import fcntl
 
     os.umask(0o022)
     with (ROOT / "deploy.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        deploy(*unpack(sys.stdin.buffer.read(LIMIT + 1), (ROOT / "RUNTIME").read_bytes()))
+        receive(sys.stdin.buffer)
 
 
 if __name__ == "__main__":

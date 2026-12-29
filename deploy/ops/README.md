@@ -15,20 +15,20 @@
 
 ## 安装或升级
 
-在现有 CPU 演示集群完成 [Redis](../redis/README.md)、[HDFS HA](../cluster/ha/README.md)、Kueue 和[事件流](../stream/README.md)部署后执行。先确认没有运行中的训练。旧版事件流需要先按下述步骤初始化数据库和授权，再按事件流说明用新版 Bridge.java 重建并替换 worker-02 的 /opt/traincloud/stream/traincloud.jar，保留回退副本。确认该节点已有 live-patch.yaml 中的控制面镜像。
+在现有 CPU 演示集群完成 [Redis](../redis/README.md)、[HDFS HA](../cluster/ha/README.md)、Kueue 和[事件流](../stream/README.md)部署后执行。先确认没有运行中的训练。确认 worker-02 已有 [管控执行器清单](kustomization.yaml) 指定的控制面镜像。
 
 ```sh
 sh deploy/ops/init.sh
-kubectl apply -f deploy/ops/rbac.yaml
 s() { kubectl -n traincloud-stream "$@"; }
 s create configmap tc-ops --from-file=deploy/ops/agent.py --dry-run=client -o yaml | kubectl apply -f -
-s patch deployment live --type strategic --patch-file deploy/ops/live-patch.yaml
-# 已经打过补丁且只更新脚本或 jar 时，执行 s rollout restart deployment/live
+kubectl apply --dry-run=server -k deploy/ops
+kubectl apply -k deploy/ops
+# 仅更新脚本或 jar 后运行 s rollout restart deployment/live
 s rollout status deployment/live
 s logs deployment/live -c ops --tail=20
 ```
 
-ops 是 live 的独立容器，无入站服务。只有该容器挂载 tc-ops 的短期 API 令牌，允许访问指定 Pod 的 exec 子资源和指定 LocalQueue。脚本仅执行固定命令，调用者不能指定 Pod、脚本或 SQL。exec 权限对目标容器本身仍有较高权限，严格限制修改该命名空间、镜像及 ConfigMap 的人员。数据库密码在 traincloud-stream/ops-db，tc_ops 仅能读活动任务汇总、维护采样、领取操作及回写结果。首次安装与后续应用发布分开执行。未安装采集服务时外部组件不可操作，数据库仍可巡检。
+`deploy/ops` 复用 `deploy/stream` 的 Flink 清单，一次生成 RBAC 和带 ops 的 live Deployment。ops 是 live 的独立容器，无入站服务。只有该容器挂载 tc-ops 的短期 API 令牌，允许访问指定 Pod 的 exec 子资源和指定 LocalQueue。脚本仅执行固定命令，调用者不能指定 Pod、脚本或 SQL。exec 权限对目标容器本身仍有较高权限，严格限制修改该命名空间、镜像及 ConfigMap 的人员。数据库密码在 traincloud-stream/ops-db，tc_ops 仅能读活动任务汇总、维护采样、领取操作及回写结果。首次安装与后续应用发布分开执行。未安装采集服务时外部组件不可操作，数据库仍可巡检。
 
 ## 核查与恢复
 

@@ -28,15 +28,30 @@ kubectl -n traincloud get pods
 
 ## 部署范围
 
-前端作业通过 `python3 -m deploy.ci.package_release` 构建 ZIP，文本使用 LZMA，已压缩字体、REVISION 和 RUNTIME 使用存储模式。发布前用接收端的解包函数验证 8 MiB 传输上限、16 MiB 展开上限、路径与代码体积。发布作业仍用 `unzip -p` 读取 REVISION。主节点 Python 需具备标准库 lzma 支持。
+前端作业运行 `npm --prefix web run build -- --mode cloud` 和 `python3 -m deploy.ci.package_release`，产出应用包 `release.zip` 和字体清单 `fonts.txt`。ZIP 不含字体，REVISION 和 RUNTIME 直接存储，其余文件采用 LZMA。打包时用接收端的解包函数验证 8 MiB 传输上限、16 MiB 展开上限、路径与代码体积。发布作业用 `unzip -p` 读取 REVISION。主节点 Python 需具备标准库 lzma 支持。
 
 云端服务器使用[固定 CPU 节点](../overlays/cpu-demo/README.md)。接收程序将应用 Python 包和 SQL 放入按 Git SHA 命名的不可变 ConfigMap，网页放入主节点 /opt/traincloud/releases 下的对应版本目录。它依次更新 API、控制器和网页的 Pod 模板。新任务挂载控制器对应版本，已启动任务保留原版本。单副本网页切换时可能短暂不可用。
 
-发布完成后检查 API 和数据库连通性、HTTPS 首页及 JS 文件内容。更新或检查报错会尝试恢复上个 Pod 模板。历史代码与静态文件留存供回滚使用，清理前须排除所有 Deployment、Job 及回滚版本仍引用的资源。数据库内容和迁移不会随应用回退，数据库变更应向后兼容并先备份。手动回退可将修复或 git revert 提交推送至 main，重新走完整流程。旧运行无法覆盖已更新的 main。
+发布完成后检查 API 和数据库连通性、HTTPS 首页及 JS 文件内容。更新或检查报错会尝试恢复上个 Pod 模板。历史代码与静态文件留存供回滚使用，清理前须排除所有 Deployment、Job 及回滚版本仍引用的资源。数据库内容不会随应用回退。开发阶段结构变化需另备空数据库，确认切换方案后再合入 main。回退应用时配套恢复原库和产物。手动回退可将修复或 git revert 提交推送至 main，重新走完整流程。旧运行无法覆盖已更新的 main。
+
+## 独立字体发布
+
+浏览器按 CSS 的 `unicode-range` 请求同源 `/fonts/<SHA-256>.woff2`。文件内容改变才会生成新地址。Nginx 缓存一年并标记 `immutable`，找不到文件时返回 404。普通 `npm --prefix web run build` 仍会输出完整的 `web/dist/fonts/`，供本机和独立容器离线使用。
+
+1. 云端构建会校验 CSS 中的摘要与 `web/src/fonts/` 文件。清单每行记录一个摘要与源文件名。更新分片时一并提交对应 CSS 和字体文件。
+2. 部署作业通过受限 SSH 发送 `FONT-LIST` 和摘要。服务器校验已有文件并仅返回缺失的摘要。全部命中时，作业直接发送应用包，不生成字体 ZIP。
+3. 有缺片时，作业只从本次提交读取缺失的源文件，校验后用 `FONT-PUSH` 发送独立的无压缩 ZIP。接收端核对路径、文件头、长度与 SHA-256，单片小于 100 KiB，每批最多 512 片、16 MiB。同名文件不会被覆盖，摘要异常会中止发布。
+4. 切换应用前再次检查 CSS 引用的全部分片。Web 只读挂载主节点 `/opt/traincloud/fonts` 到 `/usr/share/nginx/html/fonts`，发布后抽查一个字体响应。旧分片留给已经打开的页面和回滚版本，不随应用清理。
+
+新主节点须先创建 root 所有的 `/opt/traincloud/fonts`（0755），安装接收脚本，并启用 [Nginx 字体规则](../overlays/cpu-demo/default.conf)。恢复时应从备份还原整个字体目录，当前提交的清单只能补齐当前页面用到的分片。可在主节点执行以下只读检查，完整命中时没有输出。
+
+```sh
+{ printf 'FONT-LIST\n'; cut -d' ' -f1 fonts.txt; } | /usr/bin/python3 -I /usr/local/sbin/traincloud-receive
+```
 
 ## 主节点维护
 
 - GitHub 的云端服务器部署环境仅允许 `main` 分支使用。[发布工作流](../../.github/workflows/traincloud.yml) 的 `deploy` 作业将部署密钥映射为 `DEPLOY_KEY`，仅供 `tc-release` 账号使用。`HOST` 和 `KNOWN_HOSTS` 分别对应公网地址和经 Workbench 核实的 SSH 主机公钥。更换主节点时重核主机身份并更新两项变量。
-- 主机由 root 持有 /usr/local/sbin/traincloud-receive（本目录 receive.py 的安装副本）、/opt/traincloud/releases 及发布账号的 authorized_keys。专用公钥限于 restrict 和固定命令，sudo 仅允许 /usr/bin/python3 -I /usr/local/sbin/traincloud-receive。SSH 只从标准输入传输 ZIP，接收端校验结构和运行时清单。不要给该账号通用 sudo 或交互密钥。
+- 主机由 root 持有 /usr/local/sbin/traincloud-receive（本目录 receive.py 的安装副本）、/opt/traincloud/releases、/opt/traincloud/fonts 及发布账号的 authorized_keys。专用公钥限于 restrict 和固定命令，sudo 仅允许 /usr/bin/python3 -I /usr/local/sbin/traincloud-receive。SSH 仅从标准输入接收应用 ZIP、字体摘要查询和字体增量包。不要给该账号通用 sudo 或交互密钥。
 - 依赖文件发生变化会阻止应用发布。管理员验证控制面和工作镜像后，用已验证源码的 sha256sum requirements*.txt 刷新 /opt/traincloud/releases/RUNTIME，再重跑最新 main 工作流。
-- K3s 清单、云网络、权限、基础镜像和接收程序本身由管理员单独更新。首次迁移到固定节点时同步安装本目录的 receive.py 并刷新 RUNTIME。重新应用 deploy/overlays/cpu-demo 后应重跑 main 工作流以恢复版本挂载。应用发布保留现有 Secret、数据库卷和产物卷。
+- K3s 清单、云网络、权限、基础镜像和接收程序本身由管理员单独更新。首次迁移到固定节点时同步安装本目录的 receive.py 并刷新 RUNTIME。重新应用 cpu-demo 或 cpu-cluster 清单后应重跑 main 工作流以恢复版本挂载。应用发布保留现有 Secret、数据库卷和产物卷。

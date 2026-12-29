@@ -28,7 +28,7 @@
 
 主节点的 443 和 7443 提供相同的 HTTPS 服务。7080 只返回 308 重定向，保留路径和查询参数，目标端口为 7443。登录、上传和 API 调用请直接使用 HTTPS。80 的监听配置保持不变。额外的安全组规则只需应用于主节点。使用域名时，需确认 DNS 解析、备案状态和证书的域名覆盖范围。
 
-旧集群迁移时，先核对在途任务、共享存储和节点归属，单独下线旧的节点管理服务并撤销专用权限。应用新清单不会自动清理旧资源。使用 GitHub 发布时也要更新[主机接收程序及运行时清单](../../ci/README.md)。
+安装了 Kueue、HDFS、事件流或 Redis 时，按 [cpu-cluster](../cpu-cluster/README.md) 渲染对应配置。使用 GitHub 发布时也要更新[主机接收程序及运行时清单](../../ci/README.md)。
 
 ```sh
 kubectl apply --dry-run=server -k deploy/overlays/cpu-demo

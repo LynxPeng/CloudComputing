@@ -27,17 +27,21 @@ r get pods -o wide
 r exec cache-0 -c sentinel -- sh -ec 'REDISCLI_AUTH="$INTERNAL" redis-cli -p 26379 sentinel ckquorum traincloud'
 ```
 
-API 使用可选 redis-py 7.4.1。云端控制面 Python 版本为 3.11.18，最低要求 3.11.3。以下命令将已校验的纯 Python wheel 挂到 API 的 PYTHONPATH，工作 Pod 不会继承该密码。若已有自定义 PYTHONPATH，合并路径后再应用补丁。
+API 使用可选 redis-py 7.4.1。云端控制面 Python 版本为 3.11.18，最低要求 3.11.3。以下命令将已校验的纯 Python wheel 挂到 API 的 PYTHONPATH，工作 Pod 不会继承该密码。若已有自定义 PYTHONPATH，在 [cache.yaml](../overlays/cpu-cluster/cache.yaml) 合并路径。
 
 ```sh
 python -m pip download --only-binary=:all: --no-deps --require-hashes -r deploy/redis/requirements.txt -d .smoke-results/redis
 kubectl -n traincloud create configmap redis-py-741 --from-file=redis.whl=.smoke-results/redis/redis-7.4.1-py3-none-any.whl --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n traincloud patch deployment traincloud-api --type=strategic --patch-file deploy/redis/client.yaml
+```
+
+按 [cpu-cluster](../overlays/cpu-cluster/README.md) 核对其他可选组件的开关，部署应用后核验客户端。
+
+```sh
 kubectl -n traincloud rollout status deployment/traincloud-api
 kubectl -n traincloud exec -i deploy/traincloud-api -- python - < deploy/redis/check.py
 ```
 
-新集群应用发布完成后再运行 check.py。正常结果包括跨客户端命中、越权键拒绝、无可用 Sentinel 时回源和过期验证。重新部署 CPU overlay 时检查 client.yaml 补丁。应用只需读取 tc:v1:* 以及 Sentinel 主节点地址。独立 Redis 命名空间的网络入口只允许自身实例和 traincloud 的 API Pod。
+新集群应用发布完成后再运行 check.py。正常结果包括跨客户端命中、越权键拒绝、无可用 Sentinel 时回源和过期验证。应用只需读取 tc:v1:* 以及 Sentinel 主节点地址。独立 Redis 命名空间的网络入口只允许自身实例和 traincloud 的 API Pod。
 
 ## 故障与恢复
 

@@ -23,6 +23,7 @@ patches:
         name: traincloud-execution
       data:
         ALLOW_PYTHON_REWARDS: "false"
+        ALLOW_PYTHON_METRICS: "false"
         AUTH_COOKIE_SECURE: "true"
         TRAIN_DEVICE: cpu
         CPU_NODE_SELECTOR: '{"traincloud.io/worker":"cpu"}'

@@ -43,6 +43,8 @@ jobs:
           python -m compileall -q traincloud deploy/ci
           python -m unittest discover -s tests -p 'test_*.py' -v
           kubectl kustomize deploy/overlays/cpu-demo >/dev/null
+          kubectl kustomize deploy/overlays/cpu-cluster >/dev/null
+          kubectl kustomize deploy/ops >/dev/null
           kubectl kustomize deploy/overlays/local >/dev/null
       - name: Verify seven training stages, resume and export on CPU
         env:
@@ -68,7 +70,7 @@ jobs:
       - run: npm --prefix web ci
       - run: npm --prefix web run lint
       - run: npm --prefix web test
-      - run: npm --prefix web run build
+      - run: npm --prefix web run build -- --mode cloud
       - name: Package this revision
         run: |
           python3 deploy/ci/pack_examples.py
@@ -78,7 +80,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ github.sha }}
-          path: release.zip
+          path: |
+            release.zip
+            fonts.txt
           retention-days: 5
           overwrite: true
 
@@ -181,7 +185,27 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$key"
           printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
-          unset DEPLOY_KEY GH_TOKEN
-          ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \
-            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
-            "tc-release@$HOST" < release.zip
+          unset DEPLOY_KEY
+          receive() {
+            ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
+              "tc-release@$HOST"
+          }
+          { printf 'FONT-LIST\n'; cut -d' ' -f1 fonts.txt; } | receive > missing.txt
+          if [[ -s missing.txt ]]; then
+            mkdir fonts
+            while read -r digest; do
+              [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+              file=$(awk -v hash="$digest" '$1 == hash {print $2}' fonts.txt)
+              [[ "$file" =~ ^[a-zA-Z0-9_-]+\.woff2$ ]]
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GITHUB_REPOSITORY/contents/web/src/fonts/$file?ref=$GITHUB_SHA" > "fonts/$digest.woff2"
+              printf '%s  fonts/%s.woff2\n' "$digest" "$digest" | sha256sum --check --quiet
+            done < missing.txt
+            zip -q -0 -j fonts.zip fonts/*.woff2
+            { printf 'FONT-PUSH\n'; cat fonts.zip; } | receive
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          fi
+          echo "Uploaded $(wc -l < missing.txt) new font subsets"
+          unset GH_TOKEN
+          receive < release.zip

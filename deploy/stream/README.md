@@ -25,7 +25,7 @@ s create cm hadoop-client \
   --from-literal=core-site.xml="$(kubectl -n traincloud-hdfs get cm hadoop-ha -o jsonpath='{.data.core-site\.xml}')" \
   --from-literal=hdfs-site.xml="$(kubectl -n traincloud-hdfs get cm hadoop-ha -o jsonpath='{.data.hdfs-site\.xml}')" \
   --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f deploy/stream/flink.yaml
+kubectl apply -k deploy/stream
 s rollout status deployment/live
 s exec deploy/live -c flink -- curl -fsS http://127.0.0.1:8081/jobs
 ```
@@ -34,14 +34,13 @@ s exec deploy/live -c flink -- curl -fsS http://127.0.0.1:8081/jobs
 
 ## S3 至 S5 应用启用及核验
 
+在 [cpu-cluster](../overlays/cpu-cluster/README.md) 的执行配置中启用 `STREAM_ENABLED`，完成应用部署后核验。已启用组件管控的集群使用 `kubectl apply -k deploy/ops` 更新 live，以保留管控容器。
+
 ```sh
-kubectl -n traincloud patch cm traincloud-execution --type merge -p '{"data":{"STREAM_ENABLED":"true"}}'
-# 若应用已发布，重启以读取环境变量
-kubectl -n traincloud rollout restart deploy/traincloud-api deploy/traincloud-controller
 s exec kafka-0 -- /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group traincloud-s2
 ```
 
-在 relay 运行且没有账号写入或应用迁移时，用应用库管理员执行 [check-locks.sql](check-locks.sql)。发送进程使用双整数会话锁，账号与迁移使用单整数事务锁，两个锁空间必须独立。启动后在 Flink 容器内再运行一次规则测试，覆盖训练器带微秒和时区偏移的时间戳。
+在 relay 运行且没有账号写入或应用初始化时，用应用库管理员执行 [check-locks.sql](check-locks.sql)。发送进程使用双整数会话锁，账号与建表使用单整数事务锁，两个锁空间必须独立。启动后在 Flink 容器内再运行一次规则测试，覆盖训练器带微秒和时区偏移的时间戳。
 
 ```sh
 s exec deploy/live -c flink -- sh -c 'cd /opt/traincloud/stream && java -ea -cp "flink-1.20.3/lib/*:*" io.traincloud.RulesTest'

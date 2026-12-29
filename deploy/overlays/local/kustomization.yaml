@@ -39,6 +39,9 @@ patches:
         path: /data/ALLOW_PYTHON_REWARDS
         value: "true"
       - op: add
+        path: /data/ALLOW_PYTHON_METRICS
+        value: "true"
+      - op: add
         path: /data/AUTH_COOKIE_SECURE
         value: "false"
       - op: add
