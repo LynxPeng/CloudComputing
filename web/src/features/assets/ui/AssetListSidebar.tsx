@@ -9,7 +9,7 @@ import {
 } from '@/shared/domain/types';
 import type { ExampleVersion } from '@/shared/domain/officialExamples';
 import { OfficialExamples } from '@/shared/ui/OfficialExamples';
-import { ModelViewSwitch } from './ModelTreeView';
+import { ModelViewSwitch } from './ModelViewSwitch';
 
 const { Title, Text } = Typography;
 

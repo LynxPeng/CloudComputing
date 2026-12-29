@@ -9,7 +9,7 @@ export type ModelNode = Omit<AssetVersion, 'metadata' | 'format' | 'name'> & {
   parent_id: string | null;
   relation: Relation;
   start_mode: StartMode | null;
-  training_method: 'full' | null;
+  training_method: 'full' | 'lora' | 'qlora' | null;
   owner_id: string | null;
   experiment_id: string | null;
   experiment_name: string | null;

@@ -1,14 +1,13 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, Layout, Spin, Typography } from 'antd';
-import { DownOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
+import { Spin } from 'antd';
 import { ApiError, subscribeUnauthorized } from '@/shared/api/client';
 import { pages, parseMailLink, resolvePage, type AppTab } from '@/shared/domain/portal';
 import type { Account, AssetKind, AssetVersion, LaunchPreset } from '@/shared/domain/types';
-import { useNavIndicator } from '@/shared/lib/motion';
 import { broadcastSessionEvent, subscribeSessionEvents } from '@/shared/lib/sessionChannel';
 import { fetchCurrentAccount, LoginPage, logoutAccount, ProfilePage } from '@/features/auth';
 
+const ConsoleLayout = lazy(() => import('./ConsoleLayout'));
 const WorkspaceHome = lazy(() => import('@/features/workspace').then((m) => ({ default: m.WorkspaceHome })));
 const InfrastructureConsole = lazy(() =>
   import('@/features/cluster').then((m) => ({ default: m.InfrastructureConsole })),
@@ -21,9 +20,6 @@ const GalleryAdmin = lazy(() => import('@/features/gallery/GalleryAdmin'));
 const TaskLauncher = lazy(() => import('@/features/launcher').then((m) => ({ default: m.TaskLauncher })));
 const TasksWorkbench = lazy(() => import('@/features/tasks').then((m) => ({ default: m.TasksWorkbench })));
 
-const { Header } = Layout;
-const { Text } = Typography;
-
 type AuthSession =
   | { status: 'checking' }
   | { status: 'signed-out'; notice: string }
@@ -33,7 +29,10 @@ type AuthSession =
 const initial = resolvePage(window.location.pathname);
 const { portal } = initial;
 const isAdmin = portal === 'admin';
-const navItems = pages[portal].filter((item) => item.tab !== 'profile');
+
+function PageLoading() {
+  return <div className="auth-checking" role="status" aria-label="正在加载页面"><Spin size="large" /></div>;
+}
 
 export function App() {
   const queryClient = useQueryClient();
@@ -45,7 +44,6 @@ export function App() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [launchPreset, setLaunchPreset] = useState<LaunchPreset | null>(null);
-  const nav = useNavIndicator(launchPreset || session.status !== 'signed-in' ? null : requestedTab);
 
   // Update the navigation immediately. Keep the previous page mounted until the
   // entire destination (including the lazy task launcher) is ready to render.
@@ -199,15 +197,19 @@ export function App() {
 
   if (session.status === 'checking') {
     return (
-      <div className="auth-checking">
+      <div className="auth-checking" role="status">
         <Spin size="large" />
-        <Text type="secondary">正在验证登录状态…</Text>
+        <span className="muted">正在验证登录状态…</span>
       </div>
     );
   }
 
   if (session.status === 'signed-out') {
-    return <LoginPage link={mailLink} portal={portal} notice={session.notice} onSignedIn={handleSignedIn} />;
+    return (
+      <Suspense fallback={<PageLoading />}>
+        <LoginPage link={mailLink} portal={portal} notice={session.notice} onSignedIn={handleSignedIn} />
+      </Suspense>
+    );
   }
 
   const { account } = session;
@@ -222,167 +224,104 @@ export function App() {
   const matchedAssetFocus = focusAsset?.kind === assetKind ? focusAsset : undefined;
 
   return (
-    <Layout className="app-shell">
-      <Header className="console-bar">
-        <button className="console-brand" onClick={() => navigate(navItems[0].tab)}>
-          <picture>
-            <source media="(max-width: 540px)" srcSet="/assets/traincloud-icon.svg" />
-            <img src="/assets/traincloud.svg" alt="TrainCloud" height="32" />
-          </picture>
-        </button>
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: navItems.map(({ tab: key, label }) => ({ key, label })),
-            selectedKeys: launchPreset ? [] : [requestedTab],
-            selectable: true,
-            onClick: ({ key }) => navigate(key as AppTab),
-          }}
-        >
-          <Button type="text" className="nav-trigger" aria-label="打开主导航" icon={<MenuOutlined />}>
-            {launchPreset ? '发起任务' : pages[portal].find((item) => item.tab === requestedTab)?.label}
-          </Button>
-        </Dropdown>
-        <nav ref={nav} className="console-nav" aria-label="主导航" aria-busy={destination !== current}>
-          {navItems.map(({ tab: key, label, path }) => (
-            <a
-              href={path}
-              key={key}
-              aria-current={!launchPreset && key === requestedTab ? 'page' : undefined}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault();
-                navigate(key);
-              }}
-            >
-              {label}
-              <span aria-hidden="true" className="nav-indicator" />
-            </a>
-          ))}
-        </nav>
-        <div className="console-actions">
-          {!launchPreset && tab !== 'home' && (
-            <Button
-              className="nav-launch"
-              type="primary"
-              aria-label="发起任务"
-              icon={<PlusOutlined />}
-              onClick={() => openLauncher()}
-            >
-              发起任务
-            </Button>
-          )}
-          <Dropdown
-            trigger={['click']}
-            placement="bottomRight"
-            menu={{
-              items: [
-                {
-                  key: 'account',
-                  disabled: true,
-                  label: account.username + (isAdmin ? '（管理员）' : '（普通用户）'),
-                },
-                { type: 'divider' },
-                { key: 'profile', label: '个人资料', icon: <UserOutlined />, onClick: () => navigate('profile') },
-                { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, onClick: () => void handleLogout() },
-              ],
-            }}
-          >
-            <Button
-              className="account-menu"
-              type="text"
-              icon={<UserOutlined />}
-              loading={loggingOut}
-              aria-label={account.username + '，账号菜单'}
-            >
-              <span className="account-name">{account.username}</span>
-              <DownOutlined />
-            </Button>
-          </Dropdown>
-        </div>
-      </Header>
-
-      <Suspense
-        fallback={
-          <div className="auth-checking" style={{ minHeight: 'calc(100dvh - var(--bar-height))' }}>
-            <Spin size="large" />
-          </div>
-        }
+    <Suspense fallback={<PageLoading />}>
+      <ConsoleLayout
+        account={account}
+        tab={tab}
+        requestedTab={requestedTab}
+        pending={destination !== current}
+        launching={!!launchPreset}
+        loggingOut={loggingOut}
+        navigate={navigate}
+        openLauncher={openLauncher}
+        handleLogout={handleLogout}
       >
-        {preset ? (
-          <main className="admin-shell">
-            <TaskLauncher
-              isAdmin={isAdmin}
-              preset={preset}
-              onClose={() => setLaunchPreset(null)}
-              onTaskCreated={(taskId, expId) => openTask(taskId, expId)}
-              onPipelineCreated={(created) => {
-                setLaunchPreset(null);
-                setFocusTask({ experimentId: created.id });
-                selectTab('tasks');
+        <Suspense
+          fallback={
+            <div className="auth-checking" style={{ minHeight: 'calc(100dvh - var(--bar-height))' }}>
+              <Spin size="large" />
+            </div>
+          }
+        >
+          {preset ? (
+            <main className="admin-shell">
+              <TaskLauncher
+                currentUserId={account.id}
+                isAdmin={isAdmin}
+                preset={preset}
+                onClose={() => {
+                  if (preset.experimentId) setFocusTask({ experimentId: preset.experimentId, taskId: preset.editTaskId });
+                  setLaunchPreset(null);
+                }}
+                onTaskCreated={(taskId, expId) => openTask(taskId, expId)}
+                onPipelineCreated={(created) => {
+                  setLaunchPreset(null);
+                  setFocusTask({ experimentId: created.id });
+                  selectTab('tasks');
+                }}
+              />
+            </main>
+          ) : tab === 'profile' ? (
+            <ProfilePage
+              account={account}
+              onUpdate={(updated) => {
+                setSession({ status: 'signed-in', account: updated });
+                broadcastSessionEvent(portal, 'updated');
+              }}
+              onSignedOut={(message) => {
+                broadcastSessionEvent(portal, 'signed-out');
+                resetSession(message);
               }}
             />
-          </main>
-        ) : tab === 'profile' ? (
-          <ProfilePage
-            account={account}
-            onUpdate={(updated) => {
-              setSession({ status: 'signed-in', account: updated });
-              broadcastSessionEvent(portal, 'updated');
-            }}
-            onSignedOut={(message) => {
-              broadcastSessionEvent(portal, 'signed-out');
-              resetSession(message);
-            }}
-          />
-        ) : isAdmin && tab === 'cluster' ? (
-          <InfrastructureConsole />
-        ) : isAdmin && tab === 'admin' ? (
-          <main className="admin-shell">
-            <AdminConsole currentUser={account} onOpenWorkbench={() => navigate('home')} />
-          </main>
-        ) : isAdmin && tab === 'galleryAdmin' ? (
-          <GalleryAdmin />
-        ) : tab === 'architectures' || tab === 'corpora' ? (
-          <Gallery key={tab} models={tab === 'architectures'} onLaunch={openLauncher} />
-        ) : tab === 'billing' ? (
-          <Billing account={account} onTask={(id) => openTask(id)} />
-        ) : tab === 'home' ? (
-          <WorkspaceHome
-            onLaunch={() => openLauncher({ mode: 'task' })}
-            onOpenTask={openTask}
-            onOpenAsset={openAsset}
-            onNavigate={(next) => {
-              if (next === 'queue') {
-                setFocusTask({ queue: true });
-                selectTab('tasks');
-              } else navigate(next);
-            }}
-          />
-        ) : tab === 'tasks' ? (
-          <TasksWorkbench
-            key={`${focusTask?.experimentId ?? ''}:${focusTask?.taskId ?? ''}:${focusTask?.queue ? 'q' : ''}`}
-            isAdmin={isAdmin}
-            currentUserId={account.id}
-            showQueue={focusTask?.queue}
-            initialTaskId={focusTask?.taskId}
-            initialExperimentId={focusTask?.experimentId}
-            onLaunch={openLauncher}
-            onOpenAsset={openAsset}
-          />
-        ) : (
-          <AssetsView
-            key={`${tab}:${matchedAssetFocus?.assetId ?? ''}:${matchedAssetFocus?.versionId ?? ''}`}
-            currentUserId={account.id}
-            kind={assetKind}
-            initialAssetId={matchedAssetFocus?.assetId}
-            initialVersionId={matchedAssetFocus?.versionId}
-            onSelectAssetCrossKind={openAsset}
-            onLaunch={openLauncher}
-            onOpenTask={(taskId) => openTask(taskId)}
-          />
-        )}
-      </Suspense>
-    </Layout>
+          ) : isAdmin && tab === 'cluster' ? (
+            <InfrastructureConsole />
+          ) : isAdmin && tab === 'admin' ? (
+            <main className="admin-shell">
+              <AdminConsole currentUser={account} onOpenWorkbench={() => navigate('home')} />
+            </main>
+          ) : isAdmin && tab === 'galleryAdmin' ? (
+            <GalleryAdmin />
+          ) : tab === 'architectures' || tab === 'corpora' ? (
+            <Gallery key={tab} models={tab === 'architectures'} onLaunch={openLauncher} />
+          ) : tab === 'billing' ? (
+            <Billing account={account} onTask={(id) => openTask(id)} />
+          ) : tab === 'home' ? (
+            <WorkspaceHome
+              onLaunch={() => openLauncher({ mode: 'task' })}
+              onOpenTask={openTask}
+              onOpenAsset={openAsset}
+              onNavigate={(next) => {
+                if (next === 'queue') {
+                  setFocusTask({ queue: true });
+                  selectTab('tasks');
+                } else navigate(next);
+              }}
+            />
+          ) : tab === 'tasks' ? (
+            <TasksWorkbench
+              key={`${focusTask?.experimentId ?? ''}:${focusTask?.taskId ?? ''}:${focusTask?.queue ? 'q' : ''}`}
+              isAdmin={isAdmin}
+              currentUserId={account.id}
+              showQueue={focusTask?.queue}
+              initialTaskId={focusTask?.taskId}
+              initialExperimentId={focusTask?.experimentId}
+              onLaunch={openLauncher}
+              onOpenAsset={openAsset}
+            />
+          ) : (
+            <AssetsView
+              key={`${tab}:${matchedAssetFocus?.assetId ?? ''}:${matchedAssetFocus?.versionId ?? ''}`}
+              currentUserId={account.id}
+              kind={assetKind}
+              initialAssetId={matchedAssetFocus?.assetId}
+              initialVersionId={matchedAssetFocus?.versionId}
+              onSelectAssetCrossKind={openAsset}
+              onLaunch={openLauncher}
+              onOpenTask={(taskId) => openTask(taskId)}
+            />
+          )}
+        </Suspense>
+      </ConsoleLayout>
+    </Suspense>
   );
 }

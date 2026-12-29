@@ -44,7 +44,7 @@ export function AdminConsole({
     return users.filter(
       (u) =>
         u.username.toLowerCase().includes(q) ||
-        u.email?.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
         u.id.toLowerCase().includes(q) ||
         u.role.includes(q),
     );
@@ -90,7 +90,6 @@ export function AdminConsole({
     {
       title: '登录邮箱',
       dataIndex: 'email',
-      render: (email: string | null) => email ?? '待绑定',
     },
     {
       title: '角色',

@@ -11,6 +11,7 @@ type ImportStage = 'import-model' | 'import-dataset';
 export type Stage = ImportStage | PipelineStage;
 
 export type JobState =
+  | 'draft'
   | 'waiting'
   | 'submitted'
   | 'pending'
@@ -38,8 +39,9 @@ export type Run = {
   status: JobState;
   attempt: number;
   message?: string | null;
+  virtual_output: { task_id: string; format: AssetFormat; version_id: string | null; objective?: string | null };
   job_uid?: string | null;
-  resources?: TaskResources | null;
+  resources: TaskResources;
   result?: Record<string, unknown> | null;
   config: Record<string, unknown>;
 };
@@ -49,7 +51,7 @@ export type Role = 'admin' | 'user';
 export type Account = {
   id: string;
   username: string;
-  email: string | null;
+  email: string;
   role: Role;
 };
 
@@ -63,7 +65,7 @@ type AssetSlot = 'source' | 'dataset' | 'model' | 'baseline' | 'resume';
 
 export type AssetSummary = {
   id: string;
-  owner_id: string | null;
+  owner_id: string;
   kind: AssetKind;
   name: string;
   created_at: string;
@@ -90,7 +92,7 @@ export type AssetVersion = {
 
 export type AssetDetail = {
   id: string;
-  owner_id: string | null;
+  owner_id: string;
   kind: AssetKind;
   name: string;
   created_at: string;
@@ -126,9 +128,9 @@ export type TaskListItem = {
 };
 
 export type TaskDetail = Run & {
-  owner_id?: string | null;
+  owner_id: string;
   experiment_id: string | null;
-  position?: number;
+  position: number;
   output_asset_id?: string | null;
   inputs: Record<string, AssetVersion>;
   outputs: AssetVersion[];
@@ -137,26 +139,27 @@ export type TaskDetail = Run & {
   updated_at?: string;
 };
 
-export type ExperimentDetail = {
-  id: string;
-  name: string;
-  created_at: string;
-  tasks: Run[];
-};
+export type QueueTask = Run & { position: number; layer: number; input_tasks: Record<string, string> };
+export type ExperimentDetail = Experiment & { tasks: QueueTask[] };
 
 export type Recipe = {
-  engine: 'gpt2' | 'bert' | 'llama' | 'qwen2';
+  engine: 'gpt2' | 'bert' | 'bert_mlm' | 'llama' | 'qwen2';
   n_layer: number; n_embd: number; n_head: number; n_positions: number; vocab_size: number;
 };
 export type Architecture = Recipe & { id: string; version: number; name: string; family: string; description: string };
 
 export type LaunchPreset = {
+  config?: Record<string, unknown>;
   architecture?: Architecture;
   sourceFields?: string[];
   mode?: 'task' | 'pipeline';
   stage?: Stage;
   forkMode?: 'weights' | 'resume';
   experimentId?: string;
+  inputTasks?: Record<string, string>;
+  editTaskId?: string;
+  queueRevision?: number;
+  resources?: ContainerResources;
   inputs?: Partial<Record<'source' | 'dataset' | 'model' | 'baseline', string>>;
   resumeCheckpoint?: AssetVersion;
   outputAssetId?: string;
@@ -189,6 +192,12 @@ export const SLOT_LABELS: Record<string, string> = {
 };
 
 export type Experiment = {
+  owner_id: string;
+  started_at: string | null;
+  max_parallelism: number;
+  revision: number;
+  task_count?: number;
+  succeeded_count?: number;
   id: string;
   name: string;
   created_at: string;
@@ -254,6 +263,7 @@ export const STATUS_META: Record<
   JobState,
   { label: string; tone: 'neutral' | 'active' | 'success' | 'warn' | 'waiting' | 'danger' }
 > = {
+  draft: { label: '草稿', tone: 'neutral' },
   waiting: { label: '排队中', tone: 'waiting' },
   submitted: { label: '已提交', tone: 'active' },
   pending: { label: '等待资源', tone: 'waiting' },

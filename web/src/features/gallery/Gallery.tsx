@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightOutlined, CheckCircleFilled, DatabaseOutlined, FileTextOutlined } from '@ant-design/icons';
 import { api } from '@/shared/api/client';
+import { useOfficialExamples } from '@/shared/api/examplesApi';
 import { useGallery, type Source } from '@/shared/api/gallery';
 import { fetchAllPages } from '@/shared/api/pagination';
 import { formatBytes, type LaunchPreset, type AssetVersion } from '@/shared/domain/types';
@@ -10,6 +11,7 @@ import './gallery.css';
 const traits = {
   gpt2: ['学习式位置嵌入', 'LayerNorm', 'GELU'],
   bert: ['位置与类型嵌入', 'LayerNorm', 'GELU'],
+  bert_mlm: ['位置与类型嵌入', 'LayerNorm', 'GELU'],
   llama: ['RoPE 旋转位置编码', 'RMSNorm', 'SwiGLU'],
   qwen2: ['RoPE 旋转位置编码', 'RMSNorm', 'SwiGLU'],
 };
@@ -17,6 +19,7 @@ const traits = {
 export default function Gallery({ models, onLaunch }: { models: boolean; onLaunch: (preset: LaunchPreset) => void }) {
   const client = useQueryClient();
   const gallery = useGallery();
+  const examples = useOfficialExamples(!models);
   const datasets = useQuery({
     queryKey: ['assets', 'gallery', 'prepared'], enabled: models,
     queryFn: ({signal}) => fetchAllPages<AssetVersion>('/asset-versions?format=prepared_dataset', signal),
@@ -118,5 +121,21 @@ export default function Gallery({ models, onLaunch }: { models: boolean; onLaunc
         <p>选用后会登记到你的原始数据中。处理任务会生成独立版本，保留原始记录。</p>
       </section>
     </div>}
+    {!models && examples.data?.some(item => item.metadata.import_config) && <section className="gallery-panel">
+      <h2>官方数据集导入</h2>
+      <p>选择预设后可调整分集、字段和行数。提交后由服务器联网下载。只想快速试跑时，可在数据集页选择离线官方示例。</p>
+      <div className="dataset-presets">{examples.data.map(item => {
+        const cfg = item.metadata.import_config;
+        const source = item.metadata.source;
+        return cfg && <article key={item.id}>
+          <h3>{item.name}</h3><small>{cfg.repo_id} · {cfg.subset}</small>
+          <small>{Object.values(cfg.splits).join(' / ')} · <a href={source?.license_url} target="_blank"
+            rel="noreferrer">{source?.license}</a></small>
+          <button className="btn-secondary" onClick={() => onLaunch({mode:'task',stage:'import-dataset',config:cfg})}>
+            导入 {item.name}
+          </button>
+        </article>;
+      })}</div>
+    </section>}
   </main>;
 }

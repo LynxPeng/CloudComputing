@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { parseLogLines } from '@/features/tasks/model/parseLogLines';
-import { resolveBlockingUpstream, translateTaskMessage } from '@/features/tasks/model/resolveUpstream';
+import { resolveBlockingUpstream } from '@/features/tasks/model/resolveUpstream';
 import type { ExperimentDetail, TaskDetail } from '@/shared/domain/types';
 
 describe('tasks pure domain models', () => {
@@ -25,7 +25,10 @@ describe('tasks pure domain models', () => {
   });
 
   test('resolves blocking upstream causes from queue input_tasks', () => {
+    const resources = {cpu_cores: 1, memory_mib: 2048, disk_mib: 4096, gpu_resource: null};
     const blockedTask: TaskDetail = {
+      owner_id: 'me', position: 1, resources,
+      virtual_output: {task_id: 't-2', format: 'model', version_id: null},
       id: 't-2',
       experiment_id: 'exp-1',
       stage: 'sft',
@@ -39,14 +42,14 @@ describe('tasks pure domain models', () => {
     const queueExp: ExperimentDetail = {
       id: 'exp-1',
       name: 'Queue',
+      owner_id: 'me', started_at: '2026-12-20T00:00:00Z', revision: 3, max_parallelism: 2,
       created_at: '2026-12-20T00:00:00Z',
       tasks: [
-        { id: 't-1', stage: 'pretrain', status: 'failed', attempt: 1, config: {} },
-        blockedTask,
+        { id: 't-1', stage: 'pretrain', resources, virtual_output: {task_id: 't-1', format: 'model', version_id: null},
+           status: 'failed', attempt: 1, config: {}, position: 0, layer: 0, input_tasks: {} },
+        { ...blockedTask, position: 1, layer: 1 },
       ],
     };
     expect(resolveBlockingUpstream(blockedTask, queueExp, [])).toEqual(['基础模型 / 检查点：预训练（运行失败）']);
-    expect(translateTaskMessage('Waiting for the selected task output')).toBe('正在等待上游任务输出');
-    expect(translateTaskMessage('Waiting for earlier tasks in the queue')).toBe('正在等待同一队列中的前序任务完成');
   });
 });

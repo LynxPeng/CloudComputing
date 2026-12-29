@@ -6,6 +6,28 @@ const unknown: StageCapacity = { gpu_resource: null, capacities: null };
 const draft = { cpu: '2', memory: '2.5', disk: '4.1' };
 
 describe('resources', () => {
+  const rates = {cpu:100, memory:10, disk:1, gpu:1000};
+  test('prices rounded MiB, GPU allocations, nodes and free rates independently of availability', () => {
+    const gpu = {...unknown, gpu_resource:'nvidia.com/gpu'};
+    const workload = {config:{}};
+    const single = resourcePlan('sft', gpu, workload, draft, rates);
+    expect(single.cost).toEqual({cpu:200, memory:25, disk:4199/1024, gpu:1000, total:1225+4199/1024});
+    const dual = resourcePlan('sft', unknown, {config:{workers:2}}, draft, rates);
+    expect(dual.cost?.total).toBe((225+4199/1024)*2);
+    expect(resourcePlan('sft', unknown, workload, draft, {cpu:0,memory:0,disk:0,gpu:0}).cost?.total).toBe(0);
+    expect(resourcePlan('sft', unknown, workload, draft).cost).toBeNull();
+    expect(resourcePlan('sft', unknown, workload, {...draft,cpu:''}, rates).cost).toBeNull();
+    expect(resourcePlan('sft', gpu, {config:{workers:2}}, draft, rates).cost).toBeNull();
+  });
+  test('recommended resources change the preview and pinned resources hold it steady', () => {
+    const workload = {config:{batch_size:4,sequence_length:256}};
+    const base = resourcePlan('sft', unknown, {config:{}}, undefined, rates);
+    const larger = resourcePlan('sft', unknown, workload, undefined, rates);
+    expect(larger.cost!.total).toBeGreaterThan(base.cost!.total);
+    const pinned = resourcePlan('sft', unknown, workload, base.fields, rates);
+    expect(pinned.cost).toEqual(base.cost);
+    expect(pinned.suggestedHourly).toBe(larger.cost?.total);
+  });
   test('schedules a distributed request only if both nodes can fit a full worker', () => {
     const small = { cpu_cores: 1, memory_mib: 4096, disk_mib: 4096 };
     const large = { ...small, cpu_cores: 3 };
@@ -41,7 +63,7 @@ describe('resources', () => {
     const grpo = (n: number) => resourcePlan('grpo', unknown, { config: { num_generations: n } });
     expect(grpo(8).recommended.memory).toBeGreaterThan(grpo(2).recommended.memory);
     const prepare = (n: number) =>
-      resourcePlan('prepare-model', unknown, { config: { gpt2: { n_layer: n, n_embd: 768 } } });
+      resourcePlan('prepare-model', unknown, { config: { shape: { n_layer: n, n_embd: 768 } } });
     expect(prepare(24).recommended.memory).toBeGreaterThan(prepare(1).recommended.memory);
   });
 

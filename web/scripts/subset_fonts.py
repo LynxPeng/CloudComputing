@@ -29,6 +29,7 @@ def groups(available):
     login.update(chars(SRC / "features" / "auth" / "ui" / "LoginPage.tsx"))
     home = chars(
         SRC / "app" / "App.tsx",
+        SRC / "app" / "ConsoleLayout.tsx",
         SRC / "shared" / "domain" / "types.ts",
         SRC / "features" / "workspace" / "ui" / "WorkspaceHome.tsx",
     )
@@ -43,8 +44,24 @@ def groups(available):
     # Additional Simplified Chinese, punctuation, Latin and symbols for user data.
     extra = sorted(c for c in available if 0xA0 <= c <= 0x24F or 0x2000 <= c <= 0x30FF
                    or 0x4E00 <= c <= 0x9FFF or 0xFF00 <= c <= 0xFFEF)
-    for i in range(0, len(extra), 160):
-        yield f"ext{i // 160:03}", extra[i:i + 160]
+    # Latin, symbols and kana are smaller than ideographs. Group those ranges
+    # without changing the 160-glyph offsets used by the main CJK subsets.
+    i = 0
+    for count in (800, 480):
+        yield f"ext{i // 160:03}", extra[i:i + count]
+        i += count
+    while i < len(extra):
+        if len(extra) - i <= 320:
+            # Keep the last CJK characters with the full-width forms.
+            yield f"ext{i // 160:03}", extra[i:]
+            break
+        if 0x7FE0 <= extra[i] and i + 480 <= len(extra) and extra[i + 479] < 0x9310:
+            yield f"ext{i // 160:03}", extra[i:i + 240]
+            yield f"ext{i // 160 + 1:03}", extra[i + 240:i + 480]
+            i += 480
+        else:
+            yield f"ext{i // 160:03}", extra[i:i + 160]
+            i += 160
 
 
 def ranges(points):

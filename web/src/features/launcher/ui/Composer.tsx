@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { draftConfig, resourcePlan, type ResourceDrafts } from '@/shared/domain/resources';
+import { queueTaskLabel } from '@/shared/domain/queue';
+import { draftConfig, resourcePlan, type Rates, type ResourceDrafts } from '@/shared/domain/resources';
 import {
   cleanEmptyStrings,
   defaultStageConfig,
@@ -23,8 +24,8 @@ import {
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
 import { DatasetUpload } from '@/shared/ui/DatasetUpload';
-import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog, useTrainingConfigSchema } from '../api/launcherApi';
-import { grpoBudgetError, missingMappedFields, validatePromptTemplate } from '../validation';
+import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog, useQueueTasks, useTrainingConfigSchema } from '../api/launcherApi';
+import { grpoBudgetError, invalidSplit, missingMappedFields, objectiveError, validatePromptTemplate } from '../validation';
 import { TaskStageParams } from './TaskStageParams';
 import { PipelineReview } from './PipelineReview';
 import { modelSettings } from '@/shared/api/gallery';
@@ -99,11 +100,12 @@ function selectStages(previous: DraftStage[], keys: Stage[]): DraftStage[] {
 
 function gallerySteps(preset?: LaunchPreset): DraftStage[] {
   if (!preset?.architecture) {
-    return preset?.mode === 'pipeline' ? STAGES.map(({key}) => makeDraft(key)) : [makeDraft('prepare-data')];
+    return STAGES.map(({key}) => makeDraft(key));
   }
   const settings = modelSettings(preset.architecture);
   const prepare = makeDraft('prepare-model', settings);
-  const train = makeDraft('pretrain', {sequence_length:settings.sequence_length});
+  const train = makeDraft('pretrain', {sequence_length:settings.sequence_length,
+    ...(settings.architecture === 'bert_mlm' ? {objective:'masked_lm'} : {})});
   if (preset.inputs?.source) {
     const fields = preset.sourceFields;
     const raw = makeDraft('prepare-data', {fields:{text:fields?.includes('text') ? 'text' : fields?.[0] ?? 'text'}});
@@ -119,17 +121,19 @@ function gallerySteps(preset?: LaunchPreset): DraftStage[] {
 export function Composer({
   preset,
   capacities,
+  rates,
   isAdmin,
   onClose,
   onCreated,
 }: {
   preset?: LaunchPreset;
   capacities: CapacityCatalog | null;
+  rates?: Rates;
   isAdmin: boolean;
   onClose: () => void;
-  onCreated: (item: Experiment) => void;
+  onCreated: (item: Experiment, first: string) => void;
 }) {
-  const [name, setName] = useState(preset?.architecture ? preset.architecture.name + ' 预训练' : '');
+  const [newName, setName] = useState(preset?.architecture ? preset.architecture.name + ' 预训练' : '');
   const [steps, setSteps] = useState<DraftStage[]>(() => gallerySteps(preset));
   const [drafts, setDrafts] = useState<ResourceDrafts>({});
   const [uploading, setUploading] = useState(false);
@@ -140,12 +144,16 @@ export function Composer({
   const [modelAsset, setModelAsset] = useState<UploadedModel | null>(null);
 
   const { data: catalog } = useLauncherCatalog(true);
+  const queue = catalog?.experiments.find(e => e.id === preset?.experimentId && !e.started_at);
+  const { data: cart = [] } = useQueueTasks(preset?.experimentId, !!queue);
+  const name = preset?.experimentId ? queue?.name ?? '' : newName;
   const versions = useMemo(() => catalog?.versions ?? [], [catalog]);
   const versionNames = new Map(versions.map((v) => ['ver:' + v.id, `${v.name ?? '资产'} · v${v.version}`]));
   for (const item of [dataset, modelAsset]) {
     if (item && !versionNames.has('ver:' + item.id)) versionNames.set('ver:' + item.id, item.name);
   }
-  const createExperiment = useCreateExperimentBatch();
+  for (const task of cart) versionNames.set('task:' + task.id, '队列 ' + queueTaskLabel(task));
+  const createExperiment = useCreateExperimentBatch(queue);
   const busy = uploading || createExperiment.isPending;
 
   const configs = steps.map((step) => draftConfig(step.config, step.rawJson, step.jsonMode));
@@ -153,21 +161,26 @@ export function Composer({
     spec.slot,
     step.inputs[spec.slot] ?? defaultSlotValue(spec.slot, spec.formats, steps.slice(0, index), dataset?.id, modelAsset?.id),
   ])));
-  const modelInputs = steps.map((_, index) => {
-    let source = inputs[index].model;
+  function modelInfo(source?: string) {
     while (source?.startsWith('step:')) {
       const owner = Number(source.slice(5));
       if (steps[owner].stage === 'prepare-model') {
         const config = configs[owner];
-        const shape = isRecord(config.shape) ? config.shape : config.gpt2;
-        return { upstreamModel: config, context: isRecord(shape) ? asNumber(shape.n_positions) ?? 256 : 256 };
+        const shape = config.shape;
+        return { upstreamModel: config, objective: config.architecture === 'bert_mlm' ? 'masked_lm' : 'causal_lm',
+          context: isRecord(shape) ? asNumber(shape.n_positions) ?? 256 : 256 };
       }
       source = inputs[owner].model;
     }
+    if (source?.startsWith('task:')) {
+      const task = cart.find(t => t.id === source.slice(5));
+      return {objective: task?.virtual_output.objective};
+    }
     const model = versions.find((version) => source === 'ver:' + version.id)?.metadata ??
       (modelAsset && source === 'ver:' + modelAsset.id ? { bytes: modelAsset.bytes } : undefined);
-    return { model, context: asNumber(model?.context_length) };
-  });
+    return { model, objective: model?.objective, context: asNumber(model?.context_length) };
+  }
+  const modelInputs = inputs.map(input => modelInfo(input.model));
   const grpoIndex = steps.findIndex((step) => step.stage === 'grpo');
   const { data: contract } = useTrainingConfigSchema('grpo', grpoIndex >= 0);
   const budgetError = grpoIndex < 0 ? '' :
@@ -183,6 +196,7 @@ export function Composer({
         ...modelInputs[index],
       },
       drafts[stage],
+      rates,
     ),
   );
   const profilesReady = plans.every((plan) => plan.resources);
@@ -254,12 +268,12 @@ export function Composer({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!profilesReady || budgetError) return;
+    if (!profilesReady || budgetError || (preset?.experimentId && !queue)) return;
     setError('');
     try {
       const tasks = steps.map((step, index) => {
         const resources = plans[index].resources;
-        const resolvedInputs: Record<string, string | { task_index: number }> = {};
+        const resolvedInputs: Record<string, string | { task_index: number } | { task_id: string }> = {};
         for (const spec of requiredSlotsFor(step.stage)) {
           const rawVal = inputs[index][spec.slot];
           if (!rawVal) {
@@ -270,6 +284,8 @@ export function Composer({
           }
           if (rawVal.startsWith('step:')) {
             resolvedInputs[spec.slot] = { task_index: Number(rawVal.slice(5)) };
+          } else if (rawVal.startsWith('task:')) {
+            resolvedInputs[spec.slot] = {task_id:rawVal.slice(5)};
           } else {
             resolvedInputs[spec.slot] = rawVal.startsWith('ver:') ? rawVal.slice(4) : rawVal;
           }
@@ -284,9 +300,13 @@ export function Composer({
         } else {
           cfg = cleanEmptyStrings(step.config);
         }
+        if (invalidSplit(step.stage, cfg)) throw new Error('请检查数据划分比例，确保训练集不为空。');
         validatePromptTemplate(step.stage, cfg);
+        const incompatible = objectiveError(step.stage, cfg, modelInputs[index].objective) ||
+          objectiveError(step.stage, cfg, modelInfo(inputs[index].baseline).objective, true);
+        if (incompatible) throw new Error(incompatible);
         const data = resolvedInputs.dataset;
-        if (typeof data === 'object') {
+        if (typeof data === 'object' && 'task_index' in data) {
           const missing = missingMappedFields(step.stage, cfg, configs[data.task_index].fields);
           if (missing.length) throw new Error(
             `「${stageMeta(step.stage).label}」需要字段 ${missing.join('、')}，请在数据准备中保留这些字段或另选数据集。`,
@@ -295,7 +315,7 @@ export function Composer({
         return { stage: step.stage, inputs: resolvedInputs, config: cfg, resources };
       });
       const created = await createExperiment.mutateAsync({ name: name.trim(), tasks });
-      onCreated({ id: created.id, name: created.name, created_at: created.created_at });
+      onCreated(created,created.tasks[0].id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -303,13 +323,15 @@ export function Composer({
 
   return (
     <form className="composer-page" onSubmit={submit}>
+      <p className="muted">模板用于批量添加任务。保存后还可以添加、复制或修改任务，确认后再执行队列。</p>
       <section className="panel">
         <h2 className="panel-title">1. 基本信息与文件资产</h2>
         <div className="form-row">
           <label className="form-field">
-            <span>实验名称</span>
+            <span>{preset?.experimentId ? '当前队列' : '实验名称'}</span>
             <input
               required
+              readOnly={!!preset?.experimentId}
               maxLength={128}
               placeholder="例如：GPT2 微型英文预训练与 GRPO 对齐实验"
               value={name}
@@ -384,7 +406,7 @@ export function Composer({
       <section className="panel">
         <div className="panel-head-row">
           <div>
-            <h2 className="panel-title">2. 选择运行阶段</h2>
+            <h2 className="panel-title">2. 选择模板任务</h2>
           </div>
           <div className="preset-bar">
             <span className="muted text-xs">快捷组合：</span>
@@ -479,6 +501,8 @@ export function Composer({
                     const compatiblePrior = prior
                       .map((p, idx) => ({ idx, stage: p.stage }))
                       .filter((p) => spec.formats.includes(STAGE_OUTPUT_FORMAT[p.stage]));
+                    const compatibleTasks = cart.filter(t => spec.formats.includes(t.virtual_output.format) &&
+                      !objectiveError(step.stage, configs[index], t.virtual_output.objective, spec.slot === 'baseline'));
                     const compatibleVersions = versions.filter((v) => spec.formats.includes(v.format));
 
                     return (
@@ -495,11 +519,18 @@ export function Composer({
                             {spec.required ? `请选择${SLOT_LABELS[spec.slot] ?? spec.slot}…` : '不选择'}
                           </option>
                           {compatiblePrior.length > 0 && (
-                            <optgroup label="本实验前置阶段产出（自动串联）">
+                            <optgroup label="虚拟结果 · 自动建立依赖">
                               {compatiblePrior.map((p) => (
                                 <option key={p.idx} value={`step:${p.idx}`}>
                                   阶段 #{p.idx + 1} · {stageMeta(p.stage).label}
                                 </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {!!compatibleTasks.length && (
+                            <optgroup label="当前队列的虚拟结果">
+                              {compatibleTasks.map(t => (
+                                <option key={t.id} value={'task:' + t.id}>{versionNames.get('task:' + t.id)}</option>
                               ))}
                             </optgroup>
                           )}
@@ -581,6 +612,7 @@ export function Composer({
             stage, inputs: inputs[index], config: configs[index],
             budgetError: index === grpoIndex ? budgetError : '',
             resources: plans[index].resources, gpu: capacities?.[stage]?.gpu_resource,
+            hourly: plans[index].cost?.total,
           }))}
         />
       )}
@@ -595,7 +627,7 @@ export function Composer({
           取消
         </button>
         <button type="submit" className="btn-primary" disabled={busy || !profilesReady || !!budgetError || !steps.length || !name.trim()}>
-          {busy ? '正在提交…' : `提交训练实验（共 ${steps.length} 个阶段）`}
+          {busy ? '正在保存…' : queue ? `加入当前队列（${steps.length} 个任务）` : `保存草稿队列（共 ${steps.length} 个任务）`}
         </button>
       </div>
     </form>

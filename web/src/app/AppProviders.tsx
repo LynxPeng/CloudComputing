@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { App as AntdApp, ConfigProvider } from 'antd';
-import zhCN from 'antd/locale/zh_CN';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/es/locale/zh_CN';
 import { queryClient as defaultQueryClient } from './queryClient';
 
 const themeConfig = {
@@ -68,7 +68,7 @@ export function AppProviders({
   return (
     <QueryClientProvider client={client}>
       <ConfigProvider locale={zhCN} theme={themeConfig}>
-        <AntdApp>{children}</AntdApp>
+        {children}
       </ConfigProvider>
     </QueryClientProvider>
   );

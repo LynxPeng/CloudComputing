@@ -30,6 +30,7 @@ function Editor({draft,catalog,close,done}: {
   const initial = item?.kind === 'architecture' ? item.payload :
     {engine:'gpt2',n_layer:2,n_embd:128,n_head:4,n_positions:256,vocab_size:2048};
   const source = item?.kind === 'dataset' ? item.payload : null;
+  const [engine,setEngine] = useState<string>(initial.engine);
   const [session,remember] = useState(draft.session);
   const [progress,report] = useState<Progress>();
   const [paused,pause] = useState(false);
@@ -78,13 +79,14 @@ function Editor({draft,catalog,close,done}: {
       {model ? <>
         <div className="gallery-inputs">
           <label className="form-field"><span>架构实现</span>
-            <select name="engine" defaultValue={initial.engine}>
+            <select name="engine" value={engine} onChange={event => setEngine(event.target.value)}>
               {Object.entries(catalog.engines).map(([key,value]) =>
-                <option key={key} value={key}>{value}{key === 'bert' && ' · 因果解码'}</option>)}
+                <option key={key} value={key}>{value}{key === 'bert' && ' · 因果解码'}{key === 'bert_mlm' && ' · 双向掩码'}</option>)}
             </select>
           </label>
           {sizes.map(([key,label,min,max]) => <label key={key} className="form-field"><span>{label}</span>
-            <input type="number" name={key} min={min} max={max} required defaultValue={initial[key]} />
+            <input type="number" name={key} min={key === 'vocab_size' && engine === 'bert_mlm' ? 263 : min}
+              max={max} required defaultValue={initial[key]} />
           </label>)}
         </div>
         <p>隐藏维度须能被注意力头数整除。Llama 和 Qwen2 的每头维度还须为偶数。用户可在训练前调整这些默认值。</p>

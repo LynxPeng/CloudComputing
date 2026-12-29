@@ -1,4 +1,11 @@
 export const FIELD_LABELS: Record<string, string> = {
+  training_method: '训练方式',
+  objective: '预训练目标',
+  mlm_probability: '掩码比例',
+  lora_rank: 'LoRA 秩',
+  lora_alpha: 'LoRA 缩放系数 α',
+  lora_dropout: 'LoRA 丢弃率',
+  lora_targets: '目标层',
   repo_id: 'Hub 仓库',
   revision: '版本',
   subset: '子集',
@@ -56,5 +63,22 @@ export const FIELD_LABELS: Record<string, string> = {
   loss_type: '策略损失类型',
   split: '评估分集',
   metric: '评估指标',
+  max_samples: '最多评估样本数',
+  weights: '评分权重',
+  f1_average: 'F1 平均方式',
+  bleu_order: '最高 n-gram 阶数',
+  few_shot: '示例题数',
+  prompt_style: '提示格式',
+  answer_extraction: '最终答案提取',
+  tokenization: '评测分词',
+  lowercase: '忽略大小写',
+  higher_is_better: '越高越好',
+  plugin_id: '评测插件 ID',
+  plugin_sha256: '文件摘要 SHA-256',
+  function: '函数入口',
+  parameters: '插件参数',
   max_new_tokens: '最大生成 Token 数',
 };
+
+export const methodLabels: Record<string, string> = {full: '全量训练', lora: 'LoRA', qlora: 'QLoRA'};
+export const objectiveLabels: Record<string, string> = {auto:'根据模型选择',causal_lm:'因果语言建模',masked_lm:'掩码语言建模（MLM）'};

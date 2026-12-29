@@ -1,3 +1,5 @@
+import { methodLabels } from '@/shared/domain/fieldLabels';
+import { metricLabels } from '@/shared/domain/evaluation';
 import {
   asNumber,
   asString,
@@ -36,6 +38,8 @@ export function VersionMetadataChips({ version }: { version: AssetVersion }) {
     }
   }
   const arch = asString(meta.architecture);
+  const method = asString(meta.training_method);
+  if (method) chips.push({label:'训练方式',value:methodLabels[method] ?? method});
   if (arch) chips.push({ label: '架构', value: arch.toUpperCase() });
   const params = asNumber(meta.parameters);
   if (params !== undefined) chips.push({ label: '参数量', value: formatParameters(params) });
@@ -55,10 +59,11 @@ export function VersionMetadataChips({ version }: { version: AssetVersion }) {
     });
   }
   if (isRecord(meta.metrics)) {
-    const ppl = asNumber(meta.metrics.perplexity);
-    const em = asNumber(meta.metrics.exact_match);
-    if (ppl !== undefined) chips.push({ label: '困惑度', value: formatNumber(ppl, 3) });
-    if (em !== undefined) chips.push({ label: '精确匹配率', value: `${(em * 100).toFixed(2)}%` });
+    const key = asString(meta.primary_metric) ?? ('perplexity' in meta.metrics ? 'perplexity' : 'exact_match');
+    const metric = asString(meta.metric) ?? key;
+    const value = asNumber(meta.metrics[key]);
+    if (value !== undefined) chips.push({ label: key === 'rougeL' ? 'ROUGE-L' : metricLabels[metric] ?? metric,
+      value: ['python','perplexity'].includes(metric) ? formatNumber(value, 4) : `${(value*100).toFixed(2)}%` });
   }
 
   if (!chips.length) return null;

@@ -1,9 +1,26 @@
 import { estimateGptParameters } from './stages';
+import { usesGeneration } from './evaluation';
 import type { ContainerResources, Stage, StageCapacity } from './types';
 
 type Config = Record<string, unknown>;
 export type ResourceFields = { cpu: string; memory: string; disk: string };
 export type ResourceDrafts = Partial<Record<Stage, ResourceFields>>;
+export type Rates = Record<'cpu' | 'memory' | 'disk' | 'gpu', number>;
+
+// Same units as tenancy.allocations and settlement. Use the rounded request, never the draft.
+export function hourlyCost(resources: ContainerResources, rates: Rates, gpu: boolean, nodes: number) {
+  const cpu = resources.cpu_cores * rates.cpu * nodes;
+  const memory = resources.memory_mib * rates.memory * nodes / 1024;
+  const disk = resources.disk_mib * rates.disk * nodes / 1024;
+  const accelerator = gpu ? rates.gpu * nodes : 0;
+  return { cpu, memory, disk, gpu: accelerator, total: cpu + memory + disk + accelerator };
+}
+
+export const credits = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 6 });
+export const perMinute = (hourly: number) => (hourly / 60).toLocaleString('zh-CN', {
+  maximumFractionDigits: hourly < 1 ? 6 : 2,
+});
+
 type Workload = {
   config: Config;
   model?: Config;
@@ -61,7 +78,7 @@ function estimate(stage: Stage, { config, model, dataset, baseline, upstreamMode
   const batch = positive(config.batch_size, grpo ? 2 : 1);
   const sequence = grpo
     ? positive(config.max_prompt_length, 224) + positive(config.max_completion_length, 32)
-    : config.metric === 'exact_match'
+    : usesGeneration(config.metric)
       ? positive(config.max_new_tokens, 16)
       : positive(config.sequence_length, 128);
   const generations = grpo ? positive(config.num_generations, 2) : 1;
@@ -87,7 +104,7 @@ function estimate(stage: Stage, { config, model, dataset, baseline, upstreamMode
     modelHint,
     dataHint,
     !prepare && !evaluate && `批量 ${batch}`,
-    `${config.metric === 'exact_match' ? '生成' : '序列'}长度 ${sequence}`,
+    `${usesGeneration(config.metric) ? '生成' : '序列'}长度 ${sequence}`,
     grpo && `每组 ${generations} 条生成`,
     baseline && '含基线评估',
     workers && `${workers} 个加载进程`,
@@ -118,6 +135,7 @@ export function resourcePlan(
   capacity: StageCapacity | undefined,
   workload: Workload,
   draft?: ResourceFields,
+  rates?: Rates,
 ) {
   const recommended = estimate(stage, workload);
   const limits = capacity?.capacities;
@@ -131,19 +149,26 @@ export function resourcePlan(
     if (cores.length >= nodes) recommended.cpu = Math.min(recommended.cpu, cores[nodes - 1]);
     else estimateTooLarge = true;
   }
-  const fields = draft ?? {
+  const suggested = {
     cpu: String(recommended.cpu),
     memory: String(recommended.memory),
     disk: String(recommended.disk),
   };
+  const fields = draft ?? suggested;
   const values = parseResources(fields);
   let error = '';
   if (!capacity || limits?.length === 0) error = '当前阶段没有可用的计算节点。';
+  else if (nodes === 2 && capacity.gpu_resource) error = '双机 DDP 仅适用于 CPU 训练，请选择单机。';
   else if (!values) error = 'CPU 必须为正整数，内存和临时磁盘必须大于 0 且在有效范围内。';
   else if (nodes === 2 && limits && limits.filter((c) => fits(values, c)).length < nodes)
     error = '双机训练需要两个节点各自满足所选的 CPU、内存和临时磁盘要求。';
   else if (limits && !limits.some((c) => fits(values, c))) error = '所选资源超过单个节点容量，请调低配置。';
-  return { fields, recommended, estimateTooLarge, edited: !!draft, capacity, error, resources: error ? null : values };
+  const resources = error ? null : values;
+  const cost = resources && rates ? hourlyCost(resources, rates, !!capacity?.gpu_resource, nodes) : null;
+  const alternative = draft && !estimateTooLarge && cost ? parseResources(suggested) : null;
+  const suggestedHourly = alternative && rates
+    ? hourlyCost(alternative, rates, !!capacity?.gpu_resource, nodes).total : null;
+  return { fields, recommended, estimateTooLarge, edited: !!draft, capacity, error, resources, nodes, cost, suggestedHourly };
 }
 
 export type ResourcePlan = ReturnType<typeof resourcePlan>;

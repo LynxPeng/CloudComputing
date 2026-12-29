@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { formatBytes, formatDateTime, formatNumber } from '@/shared/domain/types';
 import { useNavIndicator } from '@/shared/lib/motion';
 import { useClusterSnapshot, type ClusterIdentity } from '../api/clusterApi';
-import { ComponentConsole } from './ComponentConsole';
 import { useQueryClient } from '@tanstack/react-query';
+
+const ComponentConsole = lazy(() => import('./ComponentConsole').then(m => ({ default: m.ComponentConsole })));
 
 const sections = [
   { key: 'overview', label: '集群概览' },
@@ -160,7 +161,11 @@ export function InfrastructureConsole() {
           </button>
         ))}
       </nav>
-      {section === 'components' && <ComponentConsole />}
+      {section === 'components' && (
+        <Suspense fallback={<div role="status">正在加载组件管控…</div>}>
+          <ComponentConsole />
+        </Suspense>
+      )}
       {data && visible && (
         <>
           {(section === 'overview' || section === 'nodes') && (

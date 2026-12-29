@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Empty, Input, Segmented, Select, Spin, Tooltip } from 'antd';
+import { methodLabels } from '@/shared/domain/fieldLabels';
+import { Alert, Button, Empty, Input, Select, Spin, Tooltip } from 'antd';
 import {
   ApartmentOutlined,
   ArrowLeftOutlined,
@@ -13,7 +14,6 @@ import {
   RetweetOutlined,
   SearchOutlined,
   StarOutlined,
-  UnorderedListOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
 import { downloadUrl } from '@/shared/domain/portal';
@@ -29,6 +29,7 @@ import {
 import { useModelLineage } from '../api/assetsApi';
 import type { ModelFamily, ModelNode } from '../model/modelTree';
 import { ModelTreeCanvas, MODE_LABELS, nodeLabel } from './ModelTreeCanvas';
+import { ModelViewSwitch } from './ModelViewSwitch';
 import '@/modelTree.css';
 
 type TreeActions = {
@@ -44,20 +45,6 @@ type Props = TreeActions & {
   initialVersionId?: string;
   onUpload: () => void;
 };
-
-export function ModelViewSwitch({ tree, onChange }: { tree: boolean; onChange: () => void }) {
-  return (
-    <Segmented
-      block
-      value={tree ? 'tree' : 'assets'}
-      onChange={onChange}
-      options={[
-        { value: 'tree', label: '分支图', icon: <BranchesOutlined /> },
-        { value: 'assets', label: '资产列表', icon: <UnorderedListOutlined /> },
-      ]}
-    />
-  );
-}
 
 function familyTitle(family: ModelFamily) {
   return family.name + (family.version > 1 ? ` · v${family.version}` : '');
@@ -125,7 +112,7 @@ function Selection({
           {stage && !promotion && (
             <span>
               {stage}
-              {node.training_method === 'full' && ' · 全量训练'}
+              {node.training_method && ' · ' + methodLabels[node.training_method]}
             </span>
           )}
           {node.source_attempt != null && node.source_attempt > 1 && <span>第 {node.source_attempt} 次执行</span>}

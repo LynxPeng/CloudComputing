@@ -1,0 +1,90 @@
+.launcher-page :is(.form-grid-3, .form-grid-4):has(.range-field, .choice-field, .toggle-field) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr));
+  align-items: start;
+  gap: 16px 24px;
+}
+
+.launcher-page .queue-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.launcher-page .training-fields > p { margin-bottom: 12px; }
+.choice-field, .toggle-field {
+  display: flex;
+  min-width: 0;
+  gap: .35rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.choice-field { flex-direction: column; }
+.choice-field .ant-segmented { font-weight: 400; }
+.choice-field .ant-segmented-item-selected {
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.choice-field .ant-segmented-item-label {
+  padding-inline: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.toggle-field {
+  align-self: end;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  cursor: pointer;
+}
+.range-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+}
+.range-row .ant-slider {
+  flex: 1 1 auto;
+  margin: 10px 9px;
+  touch-action: pan-y;
+}
+.range-row .ant-slider-rail { background: var(--border-strong); }
+.range-row .ant-slider-track { background: var(--accent); }
+.range-row .ant-slider-handle::after { box-shadow: 0 0 0 2px var(--accent); }
+.range-field .range-row input {
+  width: 6rem;
+  flex-shrink: 0;
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.range-field .range-row input:only-child { width: 100%; }
+.split-ratio { display: flex; width: 100%; height: 8px; }
+.split-ratio i:first-child { background: var(--accent); }
+.split-ratio i:nth-child(2) { background: var(--green); }
+.split-ratio i:last-child { background: var(--yellow); }
+.rate-preview, .submit-cost, .review-cost { font-variant-numeric: tabular-nums; }
+.rate-preview {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  padding-block: 12px 4px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+.rate-total, .rate-parts, .submit-cost {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.rate-total strong, .submit-cost strong { font-size: 18px; color: var(--accent); }
+.submit-cost { align-self: center; margin-right: auto; gap: 8px; }
+.pipeline-review .review-cost { text-align: right; white-space: nowrap; }
+@media (max-width: 600px) {
+  .submit-cost { flex-basis: 100%; }
+  .range-row .ant-slider-handle::before { inset: -10px; width: 32px; height: 32px; }
+  .launcher-page .queue-choices { flex-direction: column; gap: 12px; }
+}

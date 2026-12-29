@@ -1,4 +1,5 @@
-import { FIELD_LABELS } from '@/shared/domain/fieldLabels';
+import { FIELD_LABELS, methodLabels, objectiveLabels } from '@/shared/domain/fieldLabels';
+import { metricLabels } from '@/shared/domain/evaluation';
 import { asNumber, asString, formatNumber, isRecord, type Run } from '@/shared/domain/types';
 
 const REWARD_TYPE_LABELS: Record<string, string> = {
@@ -22,6 +23,10 @@ function formatConfigValue(key: string, value: unknown): string {
     return String(value);
   }
   if (typeof value === 'string') {
+    if (key === 'training_method') return methodLabels[value] ?? value;
+    if (key === 'objective') return objectiveLabels[value] ?? value;
+    if (key === 'prompt_style') return value === 'standard' ? '含任务说明' : '精简题面';
+    if (key === 'answer_extraction') return value === 'strict' ? '严格匹配数值' : '无 #### 时取最后一个数值';
     if (key === 'split') {
       const map: Record<string, string> = {
         train: '训练集 (train)',
@@ -31,11 +36,7 @@ function formatConfigValue(key: string, value: unknown): string {
       return map[value] ?? value;
     }
     if (key === 'metric') {
-      const map: Record<string, string> = {
-        perplexity: '困惑度 (perplexity)',
-        exact_match: '精确匹配率 (exact_match)',
-      };
-      return map[value] ?? value;
+      return metricLabels[value] ?? value;
     }
     return value;
   }
@@ -43,7 +44,7 @@ function formatConfigValue(key: string, value: unknown): string {
 }
 
 export function ConfigView({ run }: { run: Run }) {
-  const config = run.config ?? {};
+  const config = run.config;
   const entries = Object.entries(config);
 
   if (entries.length === 0) {
@@ -56,9 +57,9 @@ export function ConfigView({ run }: { run: Run }) {
   }
 
   const fieldsMap = isRecord(config.fields) ? config.fields : null;
-  const gpt2 = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : null;
+  const shape = isRecord(config.shape) ? config.shape : null;
   const rewards = Array.isArray(config.rewards) ? config.rewards.filter(isRecord) : null;
-  const scalarEntries = entries.filter(([key]) => !['fields', 'shape', 'gpt2', 'rewards'].includes(key));
+  const scalarEntries = entries.filter(([key]) => !['fields', 'shape', 'rewards'].includes(key));
 
   return (
     <div className="result-stack">
@@ -94,25 +95,25 @@ export function ConfigView({ run }: { run: Run }) {
         </div>
       )}
 
-      {gpt2 && (
+      {shape && (
         <div className="subpanel">
           <h4 className="subpanel-title">{String(config.architecture ?? 'gpt2').toUpperCase()} 模型结构配置</h4>
           <div className="stat-grid">
             <div className="stat-card">
               <span className="stat-label">Transformer 层数 (n_layer)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_layer), 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(shape.n_layer), 0)}</strong>
             </div>
             <div className="stat-card">
               <span className="stat-label">隐藏层维度 (n_embd)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_embd), 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(shape.n_embd), 0)}</strong>
             </div>
             <div className="stat-card">
               <span className="stat-label">注意力头数 (n_head)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_head), 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(shape.n_head), 0)}</strong>
             </div>
             <div className="stat-card">
               <span className="stat-label">最大位置长度 (n_positions)</span>
-              <strong className="stat-value">{formatNumber(asNumber(gpt2.n_positions), 0)}</strong>
+              <strong className="stat-value">{formatNumber(asNumber(shape.n_positions), 0)}</strong>
             </div>
           </div>
         </div>

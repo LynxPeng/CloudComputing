@@ -1,22 +1,7 @@
 import { stageMeta } from '@/shared/domain/stages';
-import type { Stage, TaskResources } from '@/shared/domain/types';
-import type { ResourceFields, ResourcePlan } from '@/shared/domain/resources';
-
-function formatMib(mib: number) {
-  if (mib % 256 === 0) return `${mib / 1024} GiB`;
-  return `${mib} MiB`;
-}
-
-export function ProfileSummary({ resources }: { resources: TaskResources }) {
-  return (
-    <div className="profile-summary">
-      <strong>容器配置（{resources.gpu_resource ? 'GPU 额度 × 1' : '仅 CPU'}）</strong>
-      <span>CPU {resources.cpu_cores} 核</span>
-      <span>内存 {formatMib(resources.memory_mib)}</span>
-      <span>临时磁盘 {formatMib(resources.disk_mib)}</span>
-    </div>
-  );
-}
+import type { Stage } from '@/shared/domain/types';
+import { RangeField } from './ParameterFields';
+import { credits, perMinute, type ResourceFields, type ResourcePlan } from '@/shared/domain/resources';
 
 const controls = [
   ['cpu', 'CPU', '核'],
@@ -33,36 +18,51 @@ export function ContainerProfiles({
   plan: ResourcePlan;
   onChange: (fields?: ResourceFields) => void;
 }) {
-  const { fields, recommended, estimateTooLarge, capacity, error, resources } = plan;
+  const { fields, recommended, estimateTooLarge, capacity, error, resources, nodes, cost } = plan;
   const caps = capacity?.capacities;
   const unit = (amount: number) => Math.floor((amount / 1024) * 100) / 100;
+  function sliderMax(key: keyof ResourceFields) {
+    const ceilings = caps?.map(c => key === 'cpu' ? c.cpu_cores : unit(key === 'memory' ? c.memory_mib : c.disk_mib))
+      .sort((a, b) => b - a);
+    return ceilings?.[nodes - 1] ?? ceilings?.[0] ?? {cpu: 8, memory: 16, disk: 32}[key];
+  }
   return (
     <fieldset className="container-profiles" aria-label={stageMeta(stage).label + '容器配置'}>
       <legend>
         容器配置 {capacity && <span className="muted">{capacity.gpu_resource ? 'GPU 额度 × 1' : '仅 CPU'}</span>}
+        {nodes === 2 && <span className="muted">每个节点</span>}
       </legend>
       <div className="form-grid-3">
         {controls.map(([key, label, unitName]) => (
-          <label className="form-field" key={key}>
-            <span>
-              {label}（{unitName}）
-            </span>
-            <input
-              type="number"
-              required
-              min={key === 'cpu' ? 1 : 0}
-              step={key === 'cpu' ? 1 : 'any'}
-              value={fields[key]}
-              onChange={(event) => onChange({ ...fields, [key]: event.target.value })}
-            />
-          </label>
+          <RangeField key={key} label={label + '（' + unitName + '）'} value={fields[key]} required
+            min={key === 'cpu' ? 1 : 0} max={key === 'cpu' ? 2147483647 : 2147483647 / 1024}
+            step={key === 'cpu' ? 1 : undefined} dragMin={key === 'cpu' ? 1 : 0.25}
+            dragStep={key === 'cpu' ? 1 : 0.25} dragMax={sliderMax(key)}
+            onChange={value => onChange({ ...fields, [key]: value })} />
         ))}
       </div>
+      {cost && <div className="rate-preview">
+        <div className="rate-total" aria-live="polite" aria-atomic="true">
+          <span>预计消耗</span>
+          <strong>{credits(cost.total)} 积分/小时</strong>
+          {nodes === 2 && <span>双机合计</span>}
+          <span>约 {perMinute(cost.total)} 积分/分钟</span>
+        </div>
+        <div className="rate-parts">
+          <span>每小时模拟积分</span>
+          <span>CPU {credits(cost.cpu)}</span>
+          <span>内存 {credits(cost.memory)}</span>
+          <span>临时磁盘 {credits(cost.disk)}</span>
+          {capacity?.gpu_resource && <span>GPU {credits(cost.gpu)}</span>}
+        </div>
+        <div className="muted text-xs">按当前账号单价估算。以任务获准执行时的单价和容器实际运行时长结算，排队不计费。</div>
+      </div>}
       <div className="resource-advice">
         <div>
           <strong>
-            {estimateTooLarge ? '预计需要' : '建议使用'} {recommended.cpu} 核 CPU、{recommended.memory} GiB 内存和{' '}
+            {nodes === 2 && '每台'}{estimateTooLarge ? '预计需要' : '建议使用'} {recommended.cpu} 核 CPU、{recommended.memory} GiB 内存和{' '}
             {recommended.disk} GiB 临时磁盘。
+            {plan.suggestedHourly != null && <> 推荐配置{nodes === 2 && '合计'} {credits(plan.suggestedHourly)} 积分/小时。</>}
           </strong>
           <div className="muted">
             {recommended.reason}。建议值为估算，{plan.edited ? '已保留手动配置。' : '随任务参数更新。'}
@@ -74,12 +74,12 @@ export function ContainerProfiles({
           </button>
         )}
       </div>
-      {estimateTooLarge && (
+      {estimateTooLarge && nodes === 1 && (
         <div className="alert alert-warn" role="alert">
           预计用量超过单节点容量，建议减小任务规模。手动调低资源可能导致任务中断。
         </div>
       )}
-      {error && (!estimateTooLarge || plan.edited) && (
+      {error && (nodes === 2 || !estimateTooLarge || plan.edited) && (
         <div className="alert alert-warn" role="alert">
           {error}
         </div>

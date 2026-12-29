@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchAllPages } from '@/shared/api/pagination';
 import { api, post } from '@/shared/api/client';
 import {
   isLiveJobState,
@@ -26,7 +27,7 @@ export const taskKeys = {
 export function useExperimentsList() {
   return useQuery({
     queryKey: taskKeys.experiments(),
-    queryFn: ({ signal }) => api<Experiment[]>('/experiments', { signal }),
+    queryFn: ({ signal }) => fetchAllPages<Experiment>('/experiments', signal),
     refetchInterval: 4_000,
   });
 }
@@ -47,18 +48,20 @@ export function useExperimentDetail(experimentId: string | undefined, enabled: b
     refetchInterval: (query) => {
       const tasks = query.state.data?.tasks;
       if (!tasks) return 2_500;
+      if (!query.state.data?.started_at) return 10_000;
       return tasks.some((t) => isLiveJobState(t.status)) ? 2_500 : false;
     },
   });
 }
 
-export function useTaskDetail(taskId: string | undefined) {
+export function useTaskDetail(taskId: string | undefined, draftRevision?: number) {
   return useQuery({
-    queryKey: taskKeys.detail(taskId ?? ''),
+    queryKey: [...taskKeys.detail(taskId ?? ''), draftRevision],
     enabled: Boolean(taskId),
     queryFn: ({ signal }) => api<TaskDetail>(`/tasks/${taskId}`, { signal }),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
+      if (status === 'draft') return 10_000;
       return !status || isLiveJobState(status) ? 2_500 : false;
     },
   });
@@ -115,7 +118,30 @@ export function useCreateExperimentQueue() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => api<Experiment>('/experiments', post({ name })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.experiments() }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: taskKeys.experiments() }),
+      queryClient.invalidateQueries({ queryKey: ['launcher', 'catalog'] }),
+    ]),
+  });
+}
+
+export function useQueueAction(queue: Experiment) {
+  const client = useQueryClient();
+  const path = '/experiments/' + queue.id;
+  return useMutation({
+    mutationFn: (action: { start: number } | { remove: string }) =>
+      'start' in action
+        ? api(path + '/start', post({ max_parallelism: action.start, revision: queue.revision }))
+        : api(`${path}/tasks/${action.remove}?revision=${queue.revision}`, { method:'DELETE' }),
+    onSettled: (_data, _error, action) => Promise.all([
+      // The selected task may have just been deleted. Let the new selection load its own details.
+      client.invalidateQueries({queryKey: taskKeys.experiment(queue.id)}),
+      client.invalidateQueries({queryKey: taskKeys.experiments()}),
+      client.invalidateQueries({queryKey: taskKeys.list()}),
+      client.invalidateQueries({queryKey: ['tasks','detail'], refetchType: 'remove' in action ? 'none' : 'active'}),
+      client.invalidateQueries({queryKey: ['workspace']}),
+      client.invalidateQueries({queryKey: ['launcher']}),
+    ]),
   });
 }
 
@@ -128,6 +154,7 @@ export function useTaskAction() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: taskKeys.detail(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: ['tasks','experiment'] }),
         queryClient.invalidateQueries({ queryKey: taskKeys.experiments() }),
       ]),
   });

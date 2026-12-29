@@ -1,14 +1,35 @@
 import { asNumber, isRecord, type PipelineStage, type Stage } from '@/shared/domain/types';
 import { stageMeta } from '@/shared/domain/stages';
+import { benchmarkFields, usesGeneration } from '@/shared/domain/evaluation';
 
 type Config = Record<string, unknown>;
 
+export function objectiveError(stage: Stage, config: Config, actual: unknown, baseline = false) {
+  if (actual !== 'causal_lm' && actual !== 'masked_lm') return '';
+  let required: unknown;
+  if (stage === 'pretrain' || stage === 'continue-pretrain') {
+    required = config.mlm_probability !== undefined ? 'masked_lm' : config.objective;
+  } else if (stage === 'evaluate') {
+    required = config.metric === 'masked_lm' ? 'masked_lm' : 'causal_lm';
+  } else if (stage === 'sft' || stage === 'grpo') required = 'causal_lm';
+  if (!required || required === 'auto' || actual === required) return '';
+  const name = required === 'masked_lm' ? '双向 BERT 掩码模型' : '因果语言模型';
+  return `「${stageMeta(stage).label}」的${baseline ? '基线' : '输入'}模型需要使用${name}，请重新选择模型或调整任务配置。`;
+}
+
 export function validatePromptTemplate(stage: Stage, config: Config) {
-  if (stage !== 'sft' && !(stage === 'evaluate' && config.metric === 'exact_match')) return;
+  if (stage !== 'sft' && !(stage === 'evaluate' && usesGeneration(config.metric))) return;
   const template = config.prompt_template;
   if (template !== undefined && (typeof template !== 'string' || template.split('{prompt}').length !== 2)) {
     throw new Error(`「${stageMeta(stage).label}」提示模板须包含且仅包含一个 {prompt}。`);
   }
+}
+
+export function invalidSplit(stage: Stage, config: Config) {
+  if (stage !== 'prepare-data') return false;
+  const validation = Number(config.validation_fraction ?? 0.1);
+  const test = Number(config.test_fraction ?? 0.1);
+  return !(validation >= 0 && test >= 0 && validation + test < 1);
 }
 
 // An omitted length is resolved by the worker against the actual model.
@@ -52,11 +73,15 @@ export function missingMappedFields(stage: PipelineStage, config: Config, mappin
         }
       }
       break;
-    case 'evaluate':
-      if (config.metric === 'exact_match') {
-        required.add('prompt');
+    case 'evaluate': {
+      const benchmark = benchmarkFields(config.metric);
+      if (benchmark) {
+        for (const name of benchmark) required.add(name);
+      } else if (usesGeneration(config.metric)) {
+        required.add(String(config.prompt_field ?? 'prompt'));
         required.add(String(config.target_field ?? 'completion'));
       } else required.add(String(config.text_field ?? 'text'));
+    }
   }
   return [...required].filter((name) => !Object.hasOwn(fields, name) || !fields[name]);
 }

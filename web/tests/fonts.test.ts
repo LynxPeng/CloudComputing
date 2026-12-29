@@ -1,5 +1,8 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
 import { describe, expect, test } from 'vitest';
 
 const base = new URL('../src/fonts/', import.meta.url);
@@ -11,6 +14,30 @@ const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/g)].map(([, body]) => {
 });
 
 describe('fonts', () => {
+  test('cloud and standalone CSS use identical content-addressed subsets', async () => {
+    const urls = faces.map(({ file }) => {
+      const digest = createHash('sha256').update(readFileSync(new URL(file, base))).digest('hex');
+      return 'fonts/' + digest + '.woff2';
+    }).sort();
+    for (const mode of ['cloud', 'production']) {
+      const result = await build({
+        mode, logLevel: 'error',
+        build: {
+          write: false, cssCodeSplit: true,
+          rollupOptions: { input: fileURLToPath(new URL('index.css', base)) },
+        },
+      });
+      if (!('output' in result)) throw new Error('Expected a single build');
+      const stylesheet = result.output.find(item => item.fileName.endsWith('.css'));
+      if (stylesheet?.type !== 'asset') throw new Error('Missing CSS');
+      const text = String(stylesheet.source);
+      expect(text.match(/fonts\/[a-f0-9]{64}\.woff2/g)?.sort()).toEqual(urls);
+      expect(text.match(/unicode-range:/g)).toHaveLength(urls.length);
+      const emitted = result.output.map(item => item.fileName).filter(name => name.endsWith('.woff2'));
+      expect(emitted.sort()).toEqual(mode === 'cloud' ? [] : urls);
+    }
+  }, 30_000);
+
   test('self-hosted subsets swap in on demand and stay below 100 KiB each', () => {
     expect(faces.length).toBeGreaterThan(1);
     for (const { file, body } of faces) {

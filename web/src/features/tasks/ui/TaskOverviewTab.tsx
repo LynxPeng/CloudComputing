@@ -9,12 +9,28 @@ import {
   type AssetKind,
   type LaunchPreset,
   type TaskDetail,
+  type TaskResources,
 } from '@/shared/domain/types';
-import { ProfileSummary } from '@/shared/ui/ContainerProfiles';
-import { MetricPanel } from './MetricPanel';
+import { TrainingMetrics } from './TrainingMetrics';
 import { ResultView } from './ResultView';
 
 const { Text } = Typography;
+
+function formatMib(mib: number) {
+  if (mib % 256 === 0) return `${mib / 1024} GiB`;
+  return `${mib} MiB`;
+}
+
+function ProfileSummary({ resources }: { resources: TaskResources }) {
+  return (
+    <div className="profile-summary">
+      <strong>容器配置（{resources.gpu_resource ? 'GPU 额度 × 1' : '仅 CPU'}）</strong>
+      <span>CPU {resources.cpu_cores} 核</span>
+      <span>内存 {formatMib(resources.memory_mib)}</span>
+      <span>临时磁盘 {formatMib(resources.disk_mib)}</span>
+    </div>
+  );
+}
 
 export function TaskOverviewTab({
   taskDetail,
@@ -27,21 +43,22 @@ export function TaskOverviewTab({
   onOpenAsset: (kind: AssetKind, assetId: string, versionId?: string) => void;
   onLaunch: (preset: LaunchPreset) => void;
 }) {
-  const training = isTrainingStage(taskDetail.stage);
+  const draft = taskDetail.status === 'draft';
+  const training = !draft && isTrainingStage(taskDetail.stage);
 
   return (
     <div className="overview-stack">
-      {taskDetail.resources && <ProfileSummary resources={taskDetail.resources} />}
-      {(Object.keys(taskDetail.inputs ?? {}).length > 0 ||
-        Object.keys(taskDetail.input_tasks ?? {}).length > 0 ||
+      <ProfileSummary resources={taskDetail.resources} />
+      {(draft || Object.keys(taskDetail.inputs).length > 0 ||
+        Object.keys(taskDetail.input_tasks).length > 0 ||
         (taskDetail.outputs ?? []).length > 0) && (
         <div className="subpanel">
           <h4 className="subpanel-title">任务输入与产出资产（实时血缘）</h4>
           <div className="task-io-grid">
             <div>
-              <span className="io-col-label">已锁定输入版本</span>
+              <span className="io-col-label">任务输入</span>
               <div className="io-chip-stack">
-                {Object.entries(taskDetail.inputs ?? {}).map(([slot, ver]) => (
+                {Object.entries(taskDetail.inputs).map(([slot, ver]) => (
                   <button
                     key={slot}
                     type="button"
@@ -56,8 +73,8 @@ export function TaskOverviewTab({
                     <span className="mono muted text-xs">{shortId(ver.id, 8)}</span>
                   </button>
                 ))}
-                {Object.entries(taskDetail.input_tasks ?? {})
-                  .filter(([slot]) => !(slot in (taskDetail.inputs ?? {})))
+                {Object.entries(taskDetail.input_tasks)
+                  .filter(([slot]) => !(slot in taskDetail.inputs))
                   .map(([slot, sourceTaskId]) => (
                     <button
                       key={slot}
@@ -65,12 +82,12 @@ export function TaskOverviewTab({
                       className="io-version-chip io-pending"
                       onClick={() => onSelectTask(sourceTaskId)}
                     >
-                      <span className="muted text-xs">{SLOT_LABELS[slot] ?? slot}（等待上游）</span>
+                      <span className="muted text-xs">{SLOT_LABELS[slot] ?? slot}（{draft ? '虚拟结果' : '等待上游'}）</span>
                       <strong>队列任务 {shortId(sourceTaskId, 8)}</strong>
                     </button>
                   ))}
-                {Object.keys(taskDetail.inputs ?? {}).length === 0 &&
-                  Object.keys(taskDetail.input_tasks ?? {}).length === 0 && (
+                {Object.keys(taskDetail.inputs).length === 0 &&
+                  Object.keys(taskDetail.input_tasks).length === 0 && (
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       无登记输入版本
                     </Text>
@@ -79,7 +96,7 @@ export function TaskOverviewTab({
             </div>
 
             <div>
-              <span className="io-col-label">已登记产出与检查点（{(taskDetail.outputs ?? []).length}）</span>
+              <span className="io-col-label">{draft ? '虚拟结果' : `已登记产出与检查点（${(taskDetail.outputs ?? []).length}）`}</span>
               <div className="io-chip-stack">
                 {(taskDetail.outputs ?? []).map((ver) => (
                   <div key={ver.id} className="io-output-row">
@@ -133,7 +150,9 @@ export function TaskOverviewTab({
                 ))}
                 {(taskDetail.outputs ?? []).length === 0 && (
                   <Text type="secondary" style={{ fontSize: 12 }}>
-                    {CAN_CANCEL.has(taskDetail.status)
+                    {draft
+                      ? ASSET_FORMAT_META[taskDetail.virtual_output.format].label + ' · 执行成功后登记版本'
+                      : CAN_CANCEL.has(taskDetail.status)
                       ? '保存完整检查点后，可在这里选择检查点创建分支。'
                       : '暂无登记产出版本'}
                   </Text>
@@ -145,7 +164,7 @@ export function TaskOverviewTab({
       )}
 
       {training && (
-        <MetricPanel
+        <TrainingMetrics
           key={`${taskDetail.id}:${taskDetail.attempt}`}
           taskId={taskDetail.id}
           attempt={taskDetail.attempt}
@@ -153,7 +172,7 @@ export function TaskOverviewTab({
           compact
         />
       )}
-      {!isImportStage(taskDetail.stage) && <ResultView run={taskDetail} />}
+      {!draft && !isImportStage(taskDetail.stage) && <ResultView run={taskDetail} />}
     </div>
   );
 }

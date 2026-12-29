@@ -41,7 +41,7 @@ describe('stages domain rules', () => {
       b: 1,
       nested: { y: 'ok' },
     });
-    expect(estimateGptParameters({ vocab_size: 8192, gpt2: { n_layer: 6, n_embd: 384, n_positions: 256 } })).toBeGreaterThan(
+    expect(estimateGptParameters({ vocab_size: 8192, shape: { n_layer: 6, n_embd: 384, n_positions: 256 } })).toBeGreaterThan(
       10_000_000,
     );
     expect(formatKindFromFormat('prepared_dataset')).toBe('dataset');

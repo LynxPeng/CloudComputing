@@ -7,6 +7,8 @@ import { jsonResponse, renderWithProviders } from './testUtils';
 
 const run: Run = {
   id: 'run', stage: 'pretrain', status: 'succeeded', attempt: 1,
+  virtual_output: {task_id: 'run', format: 'model', version_id: 'v1'},
+  resources: {cpu_cores: 2, memory_mib: 4096, disk_mib: 8192, gpu_resource: null},
   config: { workers: 2, dataset_storage: 'hdfs' },
 };
 const rank0 = { rank: 0, node: 'worker-a', step: 120, sha256: 'a'.repeat(64) };
@@ -53,6 +55,31 @@ test('presents the absolute difference in exact match rates in percentage points
   render(<ResultView run={{...run,stage:'evaluate',result}} />);
   expect(screen.getByText('匹配率变化')).toBeVisible();
   expect(screen.getByText('+20.0 个百分点')).toBeVisible();
+});
+
+test('discloses partial benchmarks, subject counts and invalid answers', () => {
+  const result = {metric:'gsm8k', primary_metric:'accuracy',sample_only:true,available_samples:7,
+    metrics:{accuracy:0.25,correct:1,samples:4,unparsed:2,subjects:{gsm8k:{samples:4,correct:1,accuracy:.25}}}};
+  render(<ResultView run={{...run,stage:'evaluate',result}} />);
+  expect(screen.getByText(/小样本|部分样本/)).toBeVisible();
+  expect(screen.getByText(/未解析.*2/)).toBeVisible();
+  expect(screen.getByRole('table',{name:'分科评测结果'})).toHaveTextContent(/gsm8k.*1.*4.*25.00%/);
+});
+
+test('shows actual adapter size and preserves units for custom scores and ROUGE', () => {
+  const {rerender} = render(<ResultView run={{...run,stage:'sft',result:{training_method:'qlora',trainable_parameters:256}}} />);
+  expect(screen.getByText(/QLoRA/)).toBeVisible();
+  expect(screen.getByText(/可训练.*256/)).toBeVisible();
+  rerender(<ResultView run={{...run,stage:'evaluate',result:{metric:'python',primary_metric:'score',
+    metrics:{score:6.5},higher_is_better:false,baseline:{metrics:{score:7}}}}} />);
+  expect(screen.getByText(/Python.*越低越好/)).toBeVisible();
+  expect(screen.queryByText('650.00%')).toBeNull();
+  rerender(<ResultView run={{...run,stage:'evaluate',result:{metric:'rouge',primary_metric:'rougeL',
+    metrics:{rouge1:.5,rouge2:0,rougeL:.4,samples:20},available_samples:100}}} />);
+  expect(screen.getByText(/ROUGE-L/)).toBeVisible();
+  expect(screen.getByText('40.00%')).toBeVisible();
+  expect(screen.getByText(/ROUGE-2.*0.00%/)).toBeVisible();
+  expect(screen.getByText(/20 \/ 100/)).toBeVisible();
 });
 
 test('GRPO labels saved samples by completed updates and distinguishes matches from custom scores', async () => {

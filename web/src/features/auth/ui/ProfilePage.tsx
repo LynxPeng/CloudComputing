@@ -58,7 +58,7 @@ export function ProfilePage({
       <h1>个人资料</h1>
       <p>
         登录邮箱{'\u3000'}
-        {account.email ?? '待绑定'}
+        {account.email}
       </p>
       <Tabs
         activeKey={section}

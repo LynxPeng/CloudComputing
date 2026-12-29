@@ -120,7 +120,7 @@ export function WorkbenchSidebar({
                 <strong className="experiment-name">{item.name}</strong>
                 <div className="experiment-meta">
                   <span>{formatDateTime(item.created_at)}</span>
-                  <span>实验队列</span>
+                  <span>{item.started_at ? `完成 ${item.succeeded_count} / ${item.task_count}` : `草稿 · ${item.task_count ?? 0} 项`}</span>
                 </div>
               </button>
             ))

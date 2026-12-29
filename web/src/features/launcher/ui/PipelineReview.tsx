@@ -1,4 +1,7 @@
 import { stageMeta, type InputSlotKey } from '@/shared/domain/stages';
+import { methodLabels } from '@/shared/domain/fieldLabels';
+import { credits } from '@/shared/domain/resources';
+import { metricLabels } from '@/shared/domain/evaluation';
 import { asNumber, type ContainerResources, type PipelineStage } from '@/shared/domain/types';
 
 type ReviewStage = {
@@ -8,6 +11,7 @@ type ReviewStage = {
   resources: ContainerResources | null;
   budgetError?: string;
   gpu?: string | null;
+  hourly?: number;
 };
 
 function settings({stage, config}: ReviewStage) {
@@ -16,17 +20,17 @@ function settings({stage, config}: ReviewStage) {
       return config.shuffle === false ? '按原始顺序划分' : '打乱后划分';
     case 'prepare-model': {
       const architecture = String(config.architecture ?? 'gpt2');
-      const labels: Record<string, string> = { gpt2: 'GPT-2', bert: 'BERT', llama: 'Llama', qwen2: 'Qwen2' };
+      const labels: Record<string, string> = { gpt2: 'GPT-2', bert: 'BERT 因果解码', bert_mlm: 'BERT 双向编码', llama: 'Llama', qwen2: 'Qwen2' };
       return `${labels[architecture] ?? architecture} · 词表目标 ${config.vocab_size ?? 8192}`;
     }
     case 'evaluate': {
       const split = config.split === 'train' ? '训练集' : config.split === 'validation' ? '验证集' : '测试集';
-      return `${split} · ${config.metric === 'exact_match' ? '精确匹配率' : '困惑度'}`;
+      return `${split} · ${metricLabels[String(config.metric ?? 'perplexity')] ?? config.metric}`;
     }
     case 'grpo':
       return `${config.steps ?? 10} 步 · 每组 ${config.num_generations ?? 2} 条`;
     default:
-      return `${config.steps ?? 20} 步 · ${config.dataset_storage === 'hdfs' ? 'HDFS' : '共享卷'}`;
+      return `${methodLabels[String(config.training_method ?? 'full')]} · ${config.steps ?? 20} 步 · ${config.dataset_storage === 'hdfs' ? 'HDFS' : '共享卷'}`;
   }
 }
 
@@ -48,7 +52,7 @@ export function PipelineReview({ name, rows, versionNames }: {
       <div className="table-wrap">
         <table className="data-table" aria-label="流水线核对">
           <thead>
-            <tr><th>阶段</th><th>输入数据</th><th>输入模型</th><th>运行设置</th><th>计算资源</th></tr>
+            <tr><th>阶段</th><th>输入数据</th><th>输入模型</th><th>运行设置</th><th>计算资源</th><th className="review-cost">预计消耗</th></tr>
           </thead>
           <tbody>
             {rows.map((row, index) => {
@@ -75,13 +79,14 @@ export function PipelineReview({ name, rows, versionNames }: {
                       {resources.cpu_cores} 核 · {resources.memory_mib / 1024} GiB{gpu && ' · GPU'}
                     </> : '请检查配置'}
                   </td>
+                  <td className="review-cost">{row.hourly == null ? '—' : credits(row.hourly) + ' 积分/小时'}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="muted text-xs">点击阶段名称可返回修改。提交后按顺序执行，引用的上游产出就绪后自动锁定版本。</p>
+      <p className="muted text-xs">点击阶段名称可返回修改。各阶段依次执行，按各自的准入单价和实际运行时间结算模拟积分。</p>
     </section>
   );
 }

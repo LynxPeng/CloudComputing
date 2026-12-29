@@ -18,7 +18,7 @@ test('saves a template as a draft and confirms publication with the latest versi
       }
       return jsonResponse(rows[0]);
     }
-    return jsonResponse({items:rows,engines:{gpt2:'GPT-2',qwen2:'Qwen2ForCausalLM'},hdfs:false});
+    return jsonResponse({items:rows,engines:{gpt2:'GPT-2',bert_mlm:'BertForMaskedLM',qwen2:'Qwen2ForCausalLM'},hdfs:false});
   });
   vi.stubGlobal('fetch',fetcher);
   renderWithProviders(<GalleryAdmin />);
@@ -28,7 +28,10 @@ test('saves a template as a draft and confirms publication with the latest versi
   const editor = within(await screen.findByRole('dialog'));
   await user.type(editor.getByLabelText('名称'),'小型模型');
   await user.type(editor.getByLabelText('说明'),'试验配置');
+  await user.selectOptions(editor.getByLabelText('架构实现'),'bert_mlm');
+  expect(editor.getByLabelText('词表大小')).toHaveAttribute('min','263');
   await user.selectOptions(editor.getByLabelText('架构实现'),'qwen2');
+  expect(editor.getByLabelText('词表大小')).toHaveAttribute('min','260');
   await user.click(editor.getByText('保存草稿'));
   await screen.findByText('未上架',{selector:'span'});
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -60,8 +63,22 @@ test('recovers the draft and HDFS progress from a previous session', async () =>
 });
 
 test.each([true,false])('empty published gallery has a usable state for models=%s', async models => {
-  vi.stubGlobal('fetch', async (url:string) => jsonResponse(url.includes('asset-versions') ? [] :
+  vi.stubGlobal('fetch', async (url:string) => jsonResponse(url.includes('asset-versions') || url.endsWith('/examples') ? [] :
     {architectures:[],sources:[],storage:'hdfs'}));
   renderWithProviders(<Gallery models={models} onLaunch={vi.fn()} />);
   expect(await screen.findByText(/暂无上架的/)).toBeInTheDocument();
+});
+
+test('a dataset preset opens an editable import without starting a download', async () => {
+  const config = {repo_id:'openai/gsm8k', subset:'main', revision:'a'.repeat(40),
+    splits:{train:'train',test:'test'}, fields:{question:'question',answer:'answer'}, max_rows_per_split:10000};
+  const fetcher = vi.fn(async (url:string) => jsonResponse(url.endsWith('/examples') ?
+    [{id:'gsm8k',name:'GSM8K',kind:'dataset',metadata:{import_config:config}}] :
+    {architectures:[],sources:[],storage:'hdfs'}));
+  vi.stubGlobal('fetch',fetcher);
+  const launch = vi.fn();
+  renderWithProviders(<Gallery models={false} onLaunch={launch} />);
+  await userEvent.setup().click(await screen.findByRole('button',{name:'导入 GSM8K'}));
+  expect(launch).toHaveBeenCalledWith({mode:'task',stage:'import-dataset',config});
+  expect(fetcher.mock.calls.every(([url]) => url.endsWith('/gallery') || url.endsWith('/examples'))).toBe(true);
 });

@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import Billing from '@/features/billing';
 import { jsonResponse, renderWithProviders } from './testUtils';
 
-const account = { id: 'alice', username: 'Alice', role: 'user', email: null } as const;
+const account = { id: 'alice', username: 'Alice', role: 'user', email: 'alice@example.org' } as const;
 const admin = { ...account, role: 'admin', username: 'Admin', id: 'admin' } as const;
 const quota = { max_tasks: 4, cpu_cores: 8, memory_mib: 16384, disk_mib: 32768, gpu_slots: 4 };
 const policy = { ...quota, rates: { cpu: 100, memory: 10, disk: 1, gpu: 1000 } };

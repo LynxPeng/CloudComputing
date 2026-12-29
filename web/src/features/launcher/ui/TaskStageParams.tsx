@@ -1,8 +1,11 @@
+import { RangeField, ToggleField } from '@/shared/ui/ParameterFields';
 import { estimateGptParameters, isImportStage } from '@/shared/domain/stages';
 import { formatParameters, isRecord, type Stage } from '@/shared/domain/types';
 import { HubFields, Rewards } from './HubFields';
 import { TrainingFields } from './TrainingFields';
+import { EvaluationFields } from './EvaluationFields';
 import { modelSettings, useGallery } from '@/shared/api/gallery';
+import { invalidSplit } from '../validation';
 
 export function TaskStageParams({
   stage,
@@ -26,28 +29,10 @@ export function TaskStageParams({
     return (
       <div className="stage-form-body">
         <div className="form-grid-3">
-          <label className="form-field">
-            <span>验证集比例</span>
-            <input
-              type="number"
-              step="0.05"
-              min={0}
-              max={0.9}
-              value={valFrac}
-              onChange={(e) => onUpdate({ validation_fraction: Number(e.target.value) })}
-            />
-          </label>
-          <label className="form-field">
-            <span>测试集比例</span>
-            <input
-              type="number"
-              step="0.05"
-              min={0}
-              max={0.9}
-              value={testFrac}
-              onChange={(e) => onUpdate({ test_fraction: Number(e.target.value) })}
-            />
-          </label>
+          <RangeField label="验证集比例" min={0} max={1} dragMax={0.99} dragStep={0.01} percent value={valFrac}
+            onChange={v => onUpdate({ validation_fraction: Number(v) })} />
+          <RangeField label="测试集比例" min={0} max={1} dragMax={0.99} dragStep={0.01} percent value={testFrac}
+            onChange={v => onUpdate({ test_fraction: Number(v) })} />
           <label className="form-field">
             <span>随机种子</span>
             <input
@@ -57,10 +42,22 @@ export function TaskStageParams({
             />
           </label>
         </div>
-        <div className="preset-bar">
+        {invalidSplit(stage, config)
+          ? <div className="alert alert-warn" role="alert">验证集与测试集之和须小于 100%，请为训练集留出数据。</div>
+          : <div className="profile-summary">
+              <div aria-hidden="true" className="split-ratio">
+                <i style={{width: (100 * (1 - valFrac - testFrac)) + '%'}} />
+                <i style={{width: 100 * valFrac + '%'}} />
+                <i style={{width: 100 * testFrac + '%'}} />
+              </div>
+              <strong>训练集 {+(100 * (1 - valFrac - testFrac)).toFixed(3)}%</strong>
+              <span>验证集 {+(100 * valFrac).toFixed(3)}%</span>
+              <span>测试集 {+(100 * testFrac).toFixed(3)}%</span>
+            </div>}
+        <div className="form-grid-3">
           {([['trim', '去除首尾空白'], ['deduplicate', '删除重复记录'], ['shuffle', '划分前打乱']] as const).map(([key,label]) =>
-            <label key={key}><input type="checkbox" checked={config[key] !== false}
-              onChange={e => onUpdate({ [key]: e.target.checked })} /> {label}</label>)}
+            <ToggleField key={key} label={label} checked={config[key] !== false}
+              onChange={checked => onUpdate({ [key]: checked })} />)}
         </div>
         <div className="preset-bar">
           <span className="muted text-xs">字段映射预设：</span>
@@ -112,11 +109,13 @@ export function TaskStageParams({
     const models = gallery.data?.architectures ?? [];
     const current = models.find(m => m.id === config.gallery_id && m.version === config.gallery_version);
     const custom = !config.gallery_id && models.find(m => m.engine === (config.architecture ?? 'gpt2'));
-    const gpt2 = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : {};
-    const layers = Number(gpt2.n_layer ?? 6);
-    const hidden = Number(gpt2.n_embd ?? 384);
-    const heads = Number(gpt2.n_head ?? 6);
-    const context = Number(gpt2.n_positions ?? 256);
+    const shape = isRecord(config.shape) ? config.shape : {};
+    const layers = Number(shape.n_layer ?? 6);
+    const hidden = Number(shape.n_embd ?? 384);
+    const heads = Number(shape.n_head ?? 6);
+    const rotary = config.architecture === 'llama' || config.architecture === 'qwen2';
+    const multiple = (Number.isInteger(heads) && heads >= 1 && heads <= 16 ? heads : 1) * (rotary ? 2 : 1);
+    const context = Number(shape.n_positions ?? 256);
     const vocab = Number(config.vocab_size ?? 8192);
     const params = estimateGptParameters(config);
     return (
@@ -127,21 +126,17 @@ export function TaskStageParams({
             <select required value={current?.id ?? (custom ? 'custom' : '')}
               onChange={e => {
                 const model = gallery.data?.architectures.find(m => m.id === e.target.value);
-                if (model) onUpdate({ ...modelSettings(model), gpt2: undefined });
+                if (model) onUpdate(modelSettings(model));
               }}>
               <option value="" disabled>请选择已上架架构</option>
               {custom && <option value="custom">{custom.family} · 自定义</option>}
               {models.map(m => <option value={m.id} key={m.id}>{m.name} · {m.family}</option>)}
             </select>
           </label>
-          <label className="form-field"><span>注意力头数</span>
-            <input type="number" min={1} max={16} value={heads}
-              onChange={e => onUpdate({ shape: { ...gpt2, n_head: Number(e.target.value) }, gpt2: undefined })} />
-          </label>
-          <label className="form-field"><span>上下文长度</span>
-            <input type="number" min={16} max={4096} value={context}
-              onChange={e => onUpdate({ shape: { ...gpt2, n_positions: Number(e.target.value) }, gpt2: undefined })} />
-          </label>
+          <RangeField label="注意力头数" min={1} max={16} step={1} value={heads}
+            onChange={v => onUpdate({ shape: { ...shape, n_head: Number(v) } })} />
+          <RangeField label="上下文长度" min={16} max={4096} step={1} dragStep={16} value={context}
+            onChange={v => onUpdate({ shape: { ...shape, n_positions: Number(v) } })} />
           <label className="form-field"><span>训练文本字段</span>
             <input required value={String(config.text_field ?? 'text')} onChange={e => onUpdate({text_field:e.target.value})} />
           </label>
@@ -151,43 +146,20 @@ export function TaskStageParams({
             <span>词表大小</span>
             <input
               type="number"
-              min={260}
+              min={config.architecture === 'bert_mlm' ? 263 : 260}
               max={65536}
               value={vocab}
-              onChange={(e) => onUpdate({ vocab_size: Number(e.target.value) || 260 })}
+              onChange={(e) => onUpdate({ vocab_size: Number(e.target.value) || (config.architecture === 'bert_mlm' ? 263 : 260) })}
             />
           </label>
-          <label className="form-field">
-            <span>序列长度</span>
-            <input
-              type="number"
-              min={8}
-              max={context}
-              value={Number(config.sequence_length ?? 128)}
-              onChange={(e) => onUpdate({ sequence_length: Number(e.target.value) || 8 })}
-            />
-          </label>
-          <label className="form-field">
-            <span>层数 (n_layer)</span>
-            <input
-              type="number"
-              min={1}
-              max={24}
-              value={layers}
-              onChange={(e) => onUpdate({ gpt2: undefined, shape: { ...gpt2, n_layer: Number(e.target.value) || 1 } })}
-            />
-          </label>
-          <label className="form-field">
-            <span>隐藏维度 (n_embd)</span>
-            <input
-              type="number"
-              min={32}
-              max={1024}
-              step={32}
-              value={hidden}
-              onChange={(e) => onUpdate({ gpt2: undefined, shape: { ...gpt2, n_embd: Number(e.target.value) || 32 } })}
-            />
-          </label>
+          <RangeField label="序列长度" min={8} max={context} step={1} dragStep={8}
+            value={Number(config.sequence_length ?? 128)} onChange={v => onUpdate({ sequence_length: Number(v) })} />
+          <RangeField label="层数 (n_layer)" min={1} max={24} step={1} value={layers}
+            onChange={v => onUpdate({ shape: { ...shape, n_layer: Number(v) } })} />
+          <RangeField label="隐藏维度 (n_embd)" min={32} max={1024} step={1} value={hidden}
+            dragStep={multiple} dragMin={Math.ceil(32 / multiple) * multiple} dragMax={Math.floor(1024 / multiple) * multiple}
+            error={hidden % multiple ? '请调整为 ' + multiple + ' 的倍数，以匹配注意力头数。' : undefined}
+            onChange={v => onUpdate({ shape: { ...shape, n_embd: Number(v) } })} />
         </div>
         <div className="inline-hint-bar">
           <span>
@@ -199,64 +171,7 @@ export function TaskStageParams({
     );
   }
 
-  if (stage === 'evaluate') {
-    const metric = String(config.metric ?? 'perplexity');
-    return (
-      <div className="form-grid-3 evaluation-fields">
-        <label className="form-field">
-          <span>评估分集</span>
-          <select value={String(config.split ?? 'test')} onChange={(e) => onUpdate({ split: e.target.value })}>
-            <option value="test">测试集 (test)</option>
-            <option value="validation">验证集 (validation)</option>
-            <option value="train">训练集 (train)</option>
-          </select>
-        </label>
-        <label className="form-field">
-          <span>评估指标</span>
-          <select value={metric} onChange={(e) => onUpdate(e.target.value === 'exact_match'
-            ? { metric: 'exact_match', sequence_length: undefined, text_field: undefined }
-            : { metric: 'perplexity', max_new_tokens: undefined, prompt_template: undefined, target_field: undefined })}>
-            <option value="perplexity">困惑度 (Perplexity)</option>
-            <option value="exact_match">精确匹配率 (Exact Match)</option>
-          </select>
-        </label>
-        {metric === 'perplexity' ? (
-          <label className="form-field">
-            <span>评估序列长度</span>
-            <input
-              type="number"
-              min={2}
-              value={Number(config.sequence_length ?? 128)}
-              onChange={(e) => onUpdate({ sequence_length: Number(e.target.value) || 2 })}
-            />
-          </label>
-        ) : (
-          <>
-            <label className="form-field">
-              <span>最大生成 Token 数</span>
-              <input
-                type="number"
-                min={1}
-                value={Number(config.max_new_tokens ?? 16)}
-                onChange={(e) => onUpdate({ max_new_tokens: Number(e.target.value) || 1 })}
-              />
-            </label>
-            <label className="form-field">
-              <span>参考答案字段</span>
-              <input value={String(config.target_field ?? '')} placeholder="completion"
-                onChange={(e) => onUpdate({target_field: e.target.value || undefined})} />
-            </label>
-            <label className="form-field">
-              <span>评估提示模板</span>
-              <textarea rows={2} placeholder="默认在 {prompt} 后换行" value={String(config.prompt_template ?? '')}
-                onChange={(e) => onUpdate({prompt_template: e.target.value || undefined})} />
-            </label>
-            <p className="muted text-xs">模板须包含一个 <code>{'{prompt}'}</code>。请与训练时的提问格式保持一致，包括换行。</p>
-          </>
-        )}
-      </div>
-    );
-  }
+  if (stage === 'evaluate') return <EvaluationFields config={config} isAdmin={isAdmin} onUpdate={onUpdate} />;
 
   if (isImportStage(stage)) return <HubFields stage={stage} config={config} update={onUpdate} />;
   return (

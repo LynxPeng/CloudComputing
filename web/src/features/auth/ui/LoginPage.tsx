@@ -84,7 +84,7 @@ export function LoginPage({
       void activateAccount(token)
         .then((created) => {
           savePendingRegistration(null);
-          setEmail(created.email ?? '');
+          setEmail(created.email);
           switchTo('login', '账号已激活，请使用注册时设置的密码登录。');
         })
         .catch((cause) => {

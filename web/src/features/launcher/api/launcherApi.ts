@@ -34,13 +34,6 @@ type LauncherCatalog = {
   versions: AssetVersion[];
 };
 
-type QueueTaskRef = {
-  id: string;
-  stage: Stage;
-  position: number;
-  status: string;
-};
-
 export const launcherKeys = {
   capacities: ['launcher', 'capacities'] as const,
   catalog: ['launcher', 'catalog'] as const,
@@ -85,14 +78,9 @@ export function useQueueTasks(experimentId: string | undefined, enabled: boolean
   return useQuery({
     queryKey: launcherKeys.queueTasks(experimentId ?? ''),
     enabled: enabled && Boolean(experimentId),
-    queryFn: async ({ signal }): Promise<QueueTaskRef[]> => {
+    queryFn: async ({ signal }) => {
       const exp = await api<ExperimentDetail>(`/experiments/${experimentId}`, { signal });
-      return exp.tasks.map((t, idx) => ({
-        id: t.id,
-        stage: t.stage,
-        position: idx,
-        status: t.status,
-      }));
+      return exp.started_at ? [] : exp.tasks;
     },
   });
 }
@@ -105,54 +93,51 @@ export function useSourceTask(taskId: string | undefined) {
   });
 }
 
+function refreshQueues(client: ReturnType<typeof useQueryClient>) {
+  // A newly added task should be selected on first render when we return to the cart.
+  client.removeQueries({queryKey:['tasks','experiment'], type:'inactive'});
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['launcher', 'queue-tasks'] }),
+    client.invalidateQueries({ queryKey: ['workspace'] }),
+    client.invalidateQueries({ queryKey: launcherKeys.catalog }),
+    client.invalidateQueries({ queryKey: ['tasks'] }),
+  ]);
+}
+
 export function useSubmitTask() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       endpoint,
       payload,
+      method = 'POST',
     }: {
       endpoint: string;
       payload: Record<string, unknown>;
-    }) => api<{ id: string; experiment_id?: string | null }>(endpoint, post(payload)),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-        queryClient.invalidateQueries({ queryKey: ['workspace'] }),
-      ]),
+      method?: 'POST' | 'PUT';
+    }) => api<{ id: string; experiment_id?: string | null; tasks?: { id: string }[] }>(endpoint, { ...post(payload), method }),
+    onSuccess: () => refreshQueues(queryClient),
   });
 }
 
-export function useCreateLauncherQueue() {
+export function useCreateExperimentBatch(queue?: Experiment) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => api<Experiment>('/experiments', post({ name })),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: launcherKeys.catalog }),
-        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-      ]),
-  });
-}
-
-export function useCreateExperimentBatch() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: {
+    mutationFn: async (payload: {
       name: string;
       tasks: Array<{
         stage: Stage;
-        inputs: Record<string, string | { task_index: number }>;
+        inputs: Record<string, string | { task_index: number } | { task_id: string }>;
         config: Record<string, unknown>;
         resources: ContainerResources | null;
       }>;
-    }) => api<Experiment & { tasks: Array<{ id: string; stage: Stage; position: number; status: string }> }>('/experiments', post(payload)),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: launcherKeys.catalog }),
-        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-        queryClient.invalidateQueries({ queryKey: ['workspace'] }),
-      ]),
+    }) => {
+      type Batch = { tasks: { id:string }[] };
+      if (!queue) return api<Experiment & Batch>('/experiments', post(payload));
+      const result = await api<Batch>(`/experiments/${queue.id}/batch`, post({ tasks:payload.tasks }));
+      return { ...queue, ...result };
+    },
+    onSuccess: () => refreshQueues(queryClient),
   });
 }
 

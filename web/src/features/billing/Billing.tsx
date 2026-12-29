@@ -4,6 +4,7 @@ import { Alert, App, Button, Form, InputNumber, Modal, Select, Space, Spin, Swit
 import { ReloadOutlined } from '@ant-design/icons';
 import { api, post } from '@/shared/api/client';
 import { stageMeta } from '@/shared/domain/stages';
+import type { Rates } from '@/shared/domain/resources';
 import { STATUS_META, type Account, type JobState, type Stage } from '@/shared/domain/types';
 import { useAdminUsers } from '@/shared/api/adminApi';
 import './billing.css';
@@ -14,7 +15,6 @@ const quotas = {
 };
 const rateUnits = { cpu: 'CPU 核', memory: '内存 GiB', disk: '临时磁盘 GiB', gpu: 'GPU 额度' };
 type Quota = Record<keyof typeof quotas, number>;
-type Rates = Record<keyof typeof rateUnits, number>;
 type Settings = { enabled: boolean; policy: Quota & { rates: Rates } };
 type Item = Omit<Quota, 'max_tasks'> & {
   run_id: string; attempt: number; stage: Stage; status: JobState; reserved_at: string;

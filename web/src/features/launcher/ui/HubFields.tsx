@@ -1,3 +1,4 @@
+import { ChoiceField } from '@/shared/ui/ParameterFields';
 import { isRecord } from '@/shared/domain/types';
 
 type Props = { config: Record<string, unknown>; update: (patch: Record<string, unknown>) => void };
@@ -126,17 +127,9 @@ export function Rewards({ config, update, isAdmin }: Props & { isAdmin: boolean 
           update({ rewards: items.map((r, j) => (i === j ? next : r)) });
         return (
           <div key={i} className="form-grid-4">
-            <label className="form-field">
-              <span>奖励类型</span>
-              <select
-                value={String(item.type)}
-                onChange={(e) => replace({ type: e.target.value, weight: item.weight ?? 1 })}
-              >
-                <option value="unique_characters">字符多样性</option>
-                <option value="exact_match">精确匹配</option>
-                {isAdmin && <option value="python">Python 插件</option>}
-              </select>
-            </label>
+            <ChoiceField label="奖励类型" value={String(item.type)}
+              options={{unique_characters:'字符多样性', exact_match:'精确匹配', ...(isAdmin && {python:'Python 插件'})}}
+              onChange={type => replace({type, weight: item.weight ?? 1})} />
             <label className="form-field">
               <span>权重</span>
               <input

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { methodLabels, objectiveLabels } from '@/shared/domain/fieldLabels';
+import { metricLabels, scoreLabels } from '@/shared/domain/evaluation';
 import { downloadUrl } from '@/shared/domain/portal';
 import { isTrainingStage } from '@/shared/domain/stages';
 import {
@@ -342,6 +344,9 @@ function ReplicaSummary({ distributed, steps }: { distributed: unknown; steps?: 
 }
 
 function TrainingResult({ result }: { result: Record<string, unknown> }) {
+  const method = asString(result.training_method);
+  const objective = asString(result.objective);
+  const trainable = asNumber(result.trainable_parameters);
   const steps = asNumber(result.steps);
   const params = asNumber(result.parameters);
   const device = asString(result.device);
@@ -368,6 +373,12 @@ function TrainingResult({ result }: { result: Record<string, unknown> }) {
           <strong className="stat-value stat-value-sm">{device === 'cpu' ? 'CPU' : device ?? '—'}</strong>
           <span className="stat-sub">{!device ? '暂无设备信息' : device.toLowerCase() === 'cpu' ? 'CPU 模式' : 'GPU 加速'}</span>
         </div>
+        {method && <div className="stat-card">
+          <span className="stat-label">训练方式</span>
+          <strong className="stat-value stat-value-sm">{methodLabels[method] ?? method}</strong>
+          {objective && <span className="stat-sub">{objectiveLabels[objective] ?? objective}</span>}
+          {trainable !== undefined && <span className="stat-sub">可训练参数 {formatNumber(trainable, 0)}</span>}
+        </div>}
         {sampleSourceLabel && (
           <div className="stat-card">
             <span className="stat-label">样本加载方式</span>
@@ -400,59 +411,56 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
   const baseline = isRecord(result.baseline) ? result.baseline : null;
   const baselineMetrics = baseline && isRecord(baseline.metrics) ? baseline.metrics : null;
 
-  const isPpl = metricType === 'perplexity';
-  const ppl = asNumber(metrics.perplexity);
-  const meanNll = asNumber(metrics.mean_nll);
-  const scoredTokens = asNumber(metrics.scored_tokens);
-
-  const exactMatch = asNumber(metrics.exact_match);
-  const correct = asNumber(metrics.correct);
+  const primary = asString(result.primary_metric) ?? metricType;
+  const title = primary === 'rougeL' ? 'ROUGE-L' : metricLabels[metricType] ?? metricType;
+  const score = asNumber(metrics[primary]);
+  const baseScore = asNumber(baselineMetrics?.[primary]);
+  const higher = result.higher_is_better ?? metricType !== 'perplexity';
+  const ratio = !['perplexity','python'].includes(metricType);
   const samples = asNumber(metrics.samples);
-
-  const basePpl = baselineMetrics ? asNumber(baselineMetrics.perplexity) : undefined;
-  const baseEm = baselineMetrics ? asNumber(baselineMetrics.exact_match) : undefined;
+  const available = asNumber(result.available_samples);
+  const correct = asNumber(metrics.correct);
+  const subjects = isRecord(metrics.subjects) ? metrics.subjects : null;
+  const baseSubjects = isRecord(baselineMetrics?.subjects) ? baselineMetrics.subjects : null;
+  function display(value?: number) {
+    if (value === undefined) return '—';
+    return ratio ? `${(value * 100).toFixed(2)}%` : formatNumber(value, 4);
+  }
 
   let deltaText = '';
   let deltaTone = '';
-  if (isPpl && ppl !== undefined && basePpl !== undefined && basePpl > 0) {
-    const diff = ((ppl - basePpl) / basePpl) * 100;
-    if (diff) deltaTone = diff < 0 ? 'tone-success' : 'tone-warn';
-    deltaText = diff === 0 ? '持平' : `${diff > 0 ? '+' : ''}${diff.toFixed(2)}% ${diff < 0 ? '困惑度下降（更优）' : '困惑度上升'}`;
-  } else if (!isPpl && exactMatch !== undefined && baseEm !== undefined) {
-    const diff = (exactMatch - baseEm) * 100;
-    if (diff) deltaTone = diff > 0 ? 'tone-success' : 'tone-warn';
-    deltaText = diff === 0 ? '持平' : `${diff > 0 ? '+' : ''}${diff.toFixed(1)} 个百分点`;
+  if (score !== undefined && baseScore !== undefined) {
+    const diff = score - baseScore;
+    const sign = diff > 0 ? '+' : '';
+    if (diff) deltaTone = (diff > 0) === higher ? 'tone-success' : 'tone-warn';
+    if (!diff) deltaText = '持平';
+    else if (ratio) deltaText = `${sign}${(diff * 100).toFixed(1)} 个百分点`;
+    else if (metricType === 'perplexity' && baseScore > 0) deltaText = `${sign}${(diff / baseScore * 100).toFixed(2)}%`;
+    else deltaText = sign + formatNumber(diff, 4);
   }
-
   return (
     <div className="result-stack">
       <div className="eval-hero">
         <div className="eval-score-block">
-          <span className="stat-label">
-            {isPpl ? '困惑度 (Perplexity，越低越好)' : '精确匹配率 (Exact Match，越高越好)'}
-          </span>
-          <strong className="eval-score-main">
-            {isPpl
-              ? ppl !== undefined
-                ? formatNumber(ppl, 3)
-                : '—'
-              : exactMatch !== undefined
-                ? `${(exactMatch * 100).toFixed(2)}%`
-                : '—'}
-          </strong>
+          <span className="stat-label">{title}（{higher ? '越高越好' : '越低越好'}）</span>
+          <strong className="eval-score-main">{display(score)}</strong>
           <div className="eval-meta-row">
             <span className="pill pill-neutral">评估分集：{splitNames[split] ?? split}</span>
-            {isPpl && meanNll !== undefined && (
-              <span className="pill pill-neutral">平均 NLL：{meanNll.toFixed(4)}</span>
-            )}
-            {isPpl && scoredTokens !== undefined && (
-              <span className="pill pill-neutral">计分 Token：{formatNumber(scoredTokens, 0)}</span>
-            )}
-            {!isPpl && correct !== undefined && samples !== undefined && (
-              <span className="pill pill-neutral">
-                命中样本：{correct} / {samples}
-              </span>
-            )}
+            {result.sample_only === true && <span className="pill pill-warn">仅评估了部分样本</span>}
+            {samples !== undefined && <span className="pill pill-neutral">
+              评估样本：{samples}{available !== undefined && ' / ' + available}
+            </span>}
+            {correct !== undefined && <span className="pill pill-neutral">答对 {correct} 条</span>}
+            {typeof metrics.unparsed === 'number' && <span className="pill pill-neutral">未解析 {metrics.unparsed} 条</span>}
+            {Object.entries(metrics).map(([key, value]) => {
+              if (key === primary || typeof value !== 'number') return null;
+              const extra: Record<string, string> = {mean_nll:'平均 NLL', scored_tokens:'计分 Token',
+                masked_loss:'掩码损失', masked_tokens:'掩码词元', correct_tokens:'正确词元'};
+              const label = scoreLabels[key] ?? extra[key];
+              return label && <span key={key} className="pill pill-neutral">
+                {label}：{scoreLabels[key] ? display(value) : formatNumber(value, key.endsWith('_tokens') ? 0 : 4)}
+              </span>;
+            })}
           </div>
         </div>
 
@@ -469,6 +477,23 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
         )}
       </div>
 
+      {subjects && <div className="subpanel">
+        <h4 className="subpanel-title">分科评测结果</h4>
+        <div className="table-wrap">
+          <table className="data-table" aria-label="分科评测结果">
+            <thead><tr><th>科目</th><th>正确数</th><th>题数</th><th>准确率</th>{baseSubjects && <th>基线准确率</th>}</tr></thead>
+            <tbody>{Object.entries(subjects).map(([name, entry]) => {
+              if (!isRecord(entry)) return null;
+              const base = baseSubjects?.[name];
+              return <tr key={name}><th scope="row">{name}</th>
+                <td>{asNumber(entry.correct)}</td><td>{asNumber(entry.samples)}</td>
+                <td>{display(asNumber(entry.accuracy))}</td>
+                {baseSubjects && <td>{display(isRecord(base) ? asNumber(base.accuracy) : undefined)}</td>}
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      </div>}
       {baseline && baselineMetrics && (
         <div className="subpanel">
           <h4 className="subpanel-title">基线模型对比</h4>
@@ -476,32 +501,20 @@ function EvaluateResult({ run, result }: { run: Run; result: Record<string, unkn
             <div className="compare-card">
               <span className="stat-label">当前评估模型</span>
               <strong className="stat-value">
-                {isPpl
-                  ? ppl !== undefined
-                    ? formatNumber(ppl, 3)
-                    : '—'
-                  : exactMatch !== undefined
-                    ? `${(exactMatch * 100).toFixed(2)}%`
-                    : '—'}
+                {display(score)}
               </strong>
               <span className="mono muted">模型版本 {shortId(asString(result.model_version_id))}</span>
             </div>
             <div className="compare-card">
               <span className="stat-label">对比基线模型</span>
               <strong className="stat-value">
-                {isPpl
-                  ? basePpl !== undefined
-                    ? formatNumber(basePpl, 3)
-                    : '—'
-                  : baseEm !== undefined
-                    ? `${(baseEm * 100).toFixed(2)}%`
-                    : '—'}
+                {display(baseScore)}
               </strong>
               <span className="mono muted">基线版本 {shortId(asString(baseline.model_version_id))}</span>
             </div>
             {deltaText && (
               <div className="compare-card">
-                <span className="stat-label">{isPpl ? '相对变化' : '匹配率变化'}</span>
+                <span className="stat-label">{metricType === 'perplexity' ? '相对变化' : metricType === 'exact_match' ? '匹配率变化' : '分数变化'}</span>
                 <strong className={`stat-value stat-value-sm ${deltaTone}`}>
                   {deltaText}
                 </strong>
@@ -529,6 +542,7 @@ export function ResultView({ run }: { run: Run }) {
   const result = run.result;
   if (!result) {
     const message = {
+      draft: '任务已加入草稿。执行队列后开始调度。',
       waiting: '任务正在排队，输入版本和租户配额就绪后将自动提交。',
       pending: '等到计算资源可用后，任务会自动开始。',
       submitted: '任务已提交，等待调度。',

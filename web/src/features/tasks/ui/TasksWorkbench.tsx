@@ -26,11 +26,11 @@ import {
   useTaskDetail,
   useTasksList,
 } from '../api/tasksApi';
-import { resolveBlockingUpstream, translateTaskMessage } from '../model/resolveUpstream';
+import { resolveBlockingUpstream } from '../model/resolveUpstream';
 import { ConfigView } from './ConfigView';
 import { ExecutionDetails } from './ExecutionDetails';
 import { ExperimentHeader } from './ExperimentHeader';
-import { MetricPanel } from './MetricPanel';
+import { TrainingMetrics } from './TrainingMetrics';
 import { RunObservations } from './RunObservations';
 import { useTaskStream } from '../api/useTaskStream';
 import { StreamSummary } from './StreamSummary';
@@ -97,7 +97,6 @@ export function TasksWorkbench({
     if (sidebarMode === 'experiments') {
       const list = expDetail?.tasks ?? [];
       if (selectedTaskId && list.some((t) => t.id === selectedTaskId)) return selectedTaskId;
-      // Follow the FIFO queue between attempts and keep the delivery visible on completion.
       const current = list.find((t) => isLiveJobState(t.status) && t.status !== 'waiting')
         ?? list.find((t) => t.status === 'failed')
         ?? list.find((t) => t.status === 'waiting')
@@ -108,10 +107,12 @@ export function TasksWorkbench({
     return allTasks[0]?.id;
   }, [sidebarMode, expDetail, selectedTaskId, allTasks]);
 
-  const { data: taskDetail = null, error: taskError } = useTaskDetail(effectiveTaskId);
-  const stream = useTaskStream(taskDetail?.id, taskDetail?.attempt);
+  const { data: taskDetail = null, error: taskError } = useTaskDetail(effectiveTaskId,
+    sidebarMode === 'experiments' && expDetail?.started_at === null ? expDetail.revision : undefined);
+  const draft = taskDetail?.status === 'draft';
+  const stream = useTaskStream(draft ? undefined : taskDetail?.id, taskDetail?.attempt);
 
-  const trainingStage = taskDetail ? isTrainingStage(taskDetail.stage) : false;
+  const trainingStage = taskDetail && !draft ? isTrainingStage(taskDetail.stage) : false;
 
   const createQueueMutation = useCreateExperimentQueue();
   const taskActionMutation = useTaskAction();
@@ -199,7 +200,7 @@ export function TasksWorkbench({
                 key: 'metrics',
                 label: '训练指标与资源',
                 children: (
-                  <MetricPanel
+                  <TrainingMetrics
                     key={`${taskDetail.id}:${taskDetail.attempt}`}
                     taskId={taskDetail.id}
                     attempt={taskDetail.attempt}
@@ -225,7 +226,7 @@ export function TasksWorkbench({
           label: taskDetail.stage === 'grpo' ? '日志与生成样例' : '作业日志',
           children: <RunObservations key={`${taskDetail.id}/${taskDetail.attempt}`} run={taskDetail} stream={stream} />,
         },
-      ]
+      ].filter(item => !draft || item.key !== 'logs')
     : [];
 
   return (
@@ -265,7 +266,10 @@ export function TasksWorkbench({
           {!taskDetail && error && <Alert type="error" showIcon title={error} />}
           {sidebarMode === 'experiments' && expDetail && (
             <ExperimentHeader
+              key={expDetail.id}
               expDetail={expDetail}
+              task={taskDetail}
+              canEdit={expDetail.owner_id === currentUserId && !!currentUserId}
               selectedTaskId={effectiveTaskId}
               onSelectTask={(id) => {
                 setSelectedTaskId(id);
@@ -287,7 +291,13 @@ export function TasksWorkbench({
                     <Tag color={TONE_TO_TAG[STATUS_META[taskDetail.status].tone] ?? 'default'}>
                       {STATUS_META[taskDetail.status].label}
                     </Tag>
-                    <Tag>第 {taskDetail.attempt} 次尝试</Tag>
+                    {!draft && <Tag>第 {taskDetail.attempt} 次尝试</Tag>}
+                    {sidebarMode === 'tasks' && taskDetail.experiment_id && <Button size="small"
+                      onClick={() => {
+                        setSelectedExpId(taskDetail.experiment_id!);
+                        setSelectedTaskId(taskDetail.id);
+                        setSidebarMode('experiments');
+                      }}>打开实验队列</Button>}
                     {!taskDetail.experiment_id && <Tag>独立任务</Tag>}
                   </Space>
                   <div style={{ marginTop: 4 }}>
@@ -352,12 +362,12 @@ export function TasksWorkbench({
                       : taskDetail.status === 'running' || taskDetail.status === 'waiting' ? 'info' : 'warning'}
                     showIcon
                     title="任务状态说明"
-                    description={translateTaskMessage(taskDetail.message)}
+                    description={taskDetail.message}
                     style={{ marginBottom: 12 }}
                   />
                 )}
 
-              {isImportStage(taskDetail.stage) && <ExecutionDetails key={taskDetail.id} run={taskDetail} />}
+              {!draft && isImportStage(taskDetail.stage) && <ExecutionDetails key={taskDetail.id} run={taskDetail} />}
               {stream && <StreamSummary data={stream} />}
               <details className="provenance-details">
                 <summary>任务与调度标识</summary>
@@ -379,7 +389,7 @@ export function TasksWorkbench({
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       Kubernetes Job UID
                     </Text>
-                    <Text code>{taskDetail.job_uid ?? '等待控制器调度'}</Text>
+                    <Text code>{taskDetail.job_uid ?? (draft ? '草稿未启动' : '等待控制器调度')}</Text>
                   </Space>
                 </div>
               </details>

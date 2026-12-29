@@ -181,13 +181,14 @@ export function cleanEmptyStrings(obj: Record<string, unknown>): Record<string, 
 const positive = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback);
 
 export function estimateGptParameters(config: Record<string, unknown>): number {
-  const gpt = isRecord(config.shape) ? config.shape : isRecord(config.gpt2) ? config.gpt2 : {};
-  const width = positive(gpt.n_embd, 384);
-  const layers = positive(gpt.n_layer, 6);
+  const shape = isRecord(config.shape) ? config.shape : {};
+  const width = positive(shape.n_embd, 384);
+  const layers = positive(shape.n_layer, 6);
   const vocab = positive(config.vocab_size, 8192);
-  const context = positive(gpt.n_positions, 256);
+  const context = positive(shape.n_positions, 256);
   if (config.architecture === 'llama' || config.architecture === 'qwen2')
     return vocab * width + layers * (16 * width ** 2 + (config.architecture === 'llama' ? 2 : 5) * width) + width;
   const base = (vocab + context) * width + layers * (12 * width ** 2 + 13 * width);
-  return base + (config.architecture === 'bert' ? width ** 2 + 7 * width + vocab : 2 * width);
+  const bert = config.architecture === 'bert' || config.architecture === 'bert_mlm';
+  return base + (bert ? width ** 2 + 7 * width + vocab : 2 * width);
 }

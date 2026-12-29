@@ -1,13 +1,15 @@
+import { Radio } from 'antd';
 import { useMemo, useState, type FormEvent } from 'react';
 import { registerExample, useOfficialExamples } from '@/shared/api/examplesApi';
 import { registeredExample, supportsExample, type OfficialExample } from '@/shared/domain/officialExamples';
-import { draftConfig, resourcePlan, type ResourceDrafts } from '@/shared/domain/resources';
+import { queueTaskLabel } from '@/shared/domain/queue';
+import { credits, draftConfig, resourcePlan, type Rates, type ResourceDrafts } from '@/shared/domain/resources';
 import {
   defaultStageConfig,
   IMPORTS,
   isImportStage,
+  isTrainingStage,
   requiredSlotsFor,
-  STAGE_OUTPUT_FORMAT,
   STAGE_OUTPUT_KIND,
   STAGES,
   stageMeta,
@@ -26,14 +28,14 @@ import {
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
 import {
-  useCreateLauncherQueue,
   useLauncherCatalog,
   useQueueTasks,
   useSourceTask,
   useSubmitTask,
   useTrainingConfigSchema,
 } from '../api/launcherApi';
-import { grpoBudgetError, validatePromptTemplate } from '../validation';
+import { grpoBudgetError, invalidSplit, objectiveError, validatePromptTemplate } from '../validation';
+import { combinations, ParameterGrid, type Axis } from './ParameterGrid';
 import { TaskStageParams } from './TaskStageParams';
 
 function versionLabel(v: AssetVersion): string {
@@ -50,13 +52,17 @@ function stripQueueTaskInputs(
 
 export function SingleTaskForm({
   capacities,
+  rates,
   isAdmin,
+  currentUserId,
   preset,
   onClose,
   onTaskCreated,
 }: {
   capacities: CapacityCatalog | null;
+  rates?: Rates;
   isAdmin: boolean;
+  currentUserId?: string;
   preset?: LaunchPreset;
   onClose: () => void;
   onTaskCreated: (taskId: string, experimentId?: string | null) => void;
@@ -76,30 +82,56 @@ export function SingleTaskForm({
         if (v) initial[k as InputSlotKey] = `ver:${v}`;
       }
     }
+    for (const [k, v] of Object.entries(preset?.inputTasks ?? {})) initial[k as InputSlotKey] = 'task:' + v;
     return initial;
   });
   const [resumeCheckpointId, setResumeCheckpointId] = useState(preset?.resumeCheckpoint?.id ?? '');
   const [outputAssetId, setOutputAssetId] = useState(preset?.outputAssetId ?? '');
   const [config, setConfig] = useState<Record<string, unknown>>(() => ({
-    ...defaultStageConfig(preset?.stage ?? 'sft'),
+    ...(preset?.config ?? defaultStageConfig(preset?.stage ?? 'sft')),
     ...(preset?.stage === 'prepare-data' && preset.sourceFields
       ? { fields: Object.fromEntries(preset.sourceFields.map(f => [f, f])) } : {}),
   }));
   const [jsonMode, setJsonMode] = useState(false);
   const [rawJson, setRawJson] = useState(() => JSON.stringify(config, null, 2));
-  const [drafts, setDrafts] = useState<ResourceDrafts>({});
+  const [drafts, setDrafts] = useState<ResourceDrafts>(() => {
+    const r = preset?.resources;
+    return r && preset.stage ? { [preset.stage]: {
+      cpu: String(r.cpu_cores), memory: String(r.memory_mib / 1024), disk: String(r.disk_mib / 1024),
+    } } : {};
+  });
+  const editId = preset?.editTaskId;
+  const [axes, setAxes] = useState<Axis[]>([]);
+  const canSearch = targetQueueMode !== 'standalone' && forkMode === 'weights' && !editId && isTrainingStage(stage);
+  const searching = canSearch && axes.length > 0;
   const [submitError, setSubmitError] = useState('');
 
   const { data: catalog, isLoading: loadingCatalog, error: catalogError } = useLauncherCatalog(true);
   const { data: examples = [], isError: examplesFailed } = useOfficialExamples(true);
   const assets = useMemo(() => catalog?.assets ?? [], [catalog]);
-  const experiments = useMemo(() => catalog?.experiments ?? [], [catalog]);
+  const experiments = (catalog?.experiments ?? []).filter(exp =>
+    !exp.started_at && (!isAdmin || exp.owner_id === currentUserId));
   const versions = useMemo(() => catalog?.versions ?? [], [catalog]);
 
-  const { data: queueTasks = [] } = useQueueTasks(
+  const { data: queue = [], error: queueError } = useQueueTasks(
     selectedExperimentId || undefined,
     targetQueueMode === 'existing',
   );
+
+  const queueTasks = useMemo(() => {
+    if (!editId) return queue;
+    const children = new Map<string, string[]>();
+    for (const task of queue) {
+      for (const parent of Object.values(task.input_tasks)) {
+        const list = children.get(parent) ?? [];
+        list.push(task.id);
+        children.set(parent, list);
+      }
+    }
+    const excluded = new Set([editId]);
+    for (const id of excluded) for (const child of children.get(id) ?? []) excluded.add(child);
+    return queue.filter(task => !excluded.has(task.id));
+  }, [queue, editId]);
 
   const checkpointVersions = useMemo(() => versions.filter((v) => v.format === 'checkpoint'), [versions]);
   const presetCheckpoint = preset?.resumeCheckpoint;
@@ -119,38 +151,45 @@ export function SingleTaskForm({
   const sourceId = forkMode === 'resume' ? resumeSourceTask?.id : undefined;
 
   const { data: sourceTask = null } = useSourceTask(sourceId);
-  const createQueueMutation = useCreateLauncherQueue();
   const submitTaskMutation = useSubmitTask();
-  const submitting = createQueueMutation.isPending || submitTaskMutation.isPending;
+  const [submitting, setSubmitting] = useState(false);
 
   function exampleFor(value?: string) {
     const version = versions.find((v) => 'ver:' + v.id === value);
     return version ? registeredExample(version, examples) : examples.find((e) => 'example:' + e.id === value);
   }
 
-  function inputMetadata(slot: InputSlotKey) {
+  function inputMetadata(slot: InputSlotKey): Record<string, unknown> | undefined {
     if (forkMode === 'resume') return sourceTask?.inputs?.[slot]?.metadata;
     const selected = inputs[slot];
+    if (selected?.startsWith('task:')) return queueTasks.find(t => 'task:' + t.id === selected)?.virtual_output;
     return versions.find((v) => selected === 'ver:' + v.id)?.metadata ?? exampleFor(selected)?.metadata;
   }
 
   const currentConfig = forkMode === 'resume' ? (sourceTask?.config ?? {}) : draftConfig(config, rawJson, jsonMode);
   const checkGeneration = forkMode !== 'resume' && stage === 'grpo';
   const { data: contract } = useTrainingConfigSchema('grpo', checkGeneration);
-  const budgetError = checkGeneration
-    ? grpoBudgetError(currentConfig, contract?.limits, asNumber(inputMetadata('model')?.context_length))
-    : '';
-  const plan = resourcePlan(
-    activeStage,
-    capacities?.[activeStage],
-    {
-      config: currentConfig,
-      dataset: inputMetadata(activeStage === 'prepare-data' ? 'source' : 'dataset'),
-      model: inputMetadata('model'),
-      baseline: inputMetadata('baseline'),
-    },
-    drafts[activeStage],
-  );
+  const workload = {
+    dataset: inputMetadata(activeStage === 'prepare-data' ? 'source' : 'dataset'),
+    model: inputMetadata('model'),
+    baseline: inputMetadata('baseline'),
+  };
+  function planFor(config: Record<string, unknown>) {
+    return resourcePlan(activeStage, capacities?.[activeStage], {...workload, config}, drafts[activeStage],
+      forkMode === 'resume' && !sourceTask ? undefined : rates);
+  }
+  const plan = planFor(currentConfig);
+  const grid = combinations(searching ? axes : []);
+  const variants = grid.rows.map(overrides => {
+    const variant = {...currentConfig, ...overrides};
+    const profile = searching ? planFor(variant) : plan;
+    const error = checkGeneration
+      ? grpoBudgetError(variant, contract?.limits, asNumber(workload.model?.context_length)) : '';
+    return { overrides, plan: profile, error: error || (searching ? profile.error : '') };
+  });
+  const invalid = variants.findIndex(v => v.error);
+  const budgetError = grid.error || (invalid < 0 ? '' :
+    (searching ? `组合 ${invalid+1} · ` : '') + variants[invalid].error);
 
   const outputKind = STAGE_OUTPUT_KIND[activeStage];
   const matchingOutputAssets = useMemo(() => assets.filter((a) => a.kind === outputKind), [assets, outputKind]);
@@ -158,6 +197,7 @@ export function SingleTaskForm({
   function handleStageChange(nextStage: Stage) {
     if (nextStage === stage) return;
     setStage(nextStage);
+    setAxes([]);
     setSubmitError('');
     setInputs((current) =>
       Object.fromEntries(
@@ -168,7 +208,7 @@ export function SingleTaskForm({
           const format = selected?.startsWith('ver:')
             ? versions.find((v) => 'ver:' + v.id === selected)?.format
             : queueTasks
-                .map((t) => ({ value: 'task:' + t.id, format: STAGE_OUTPUT_FORMAT[t.stage] }))
+                .map((t) => ({ value: 'task:' + t.id, format: t.virtual_output.format }))
                 .find((t) => t.value === selected)?.format;
           return format && formats.includes(format) ? [[slot, selected]] : [];
         }),
@@ -199,7 +239,8 @@ export function SingleTaskForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!plan.resources || budgetError) return;
+    if ((!searching && !plan.resources) || budgetError || submitting) return;
+    setSubmitting(true);
     setSubmitError('');
     try {
       let targetExperimentId: string | null = null;
@@ -227,6 +268,7 @@ export function SingleTaskForm({
       } else {
         const parsedConfig = jsonMode ? JSON.parse(rawJson) : config;
         if (!isRecord(parsedConfig)) throw new Error('配置必须是 JSON 对象');
+        if (invalidSplit(stage, parsedConfig)) throw new Error('请检查数据划分比例，确保训练集不为空。');
         validatePromptTemplate(stage, parsedConfig);
         if ('resources' in parsedConfig) {
           throw new Error('请在容器配置中填写资源。');
@@ -240,6 +282,10 @@ export function SingleTaskForm({
             continue;
           }
           const item = exampleFor(val);
+          if (spec.slot === 'model' || spec.slot === 'baseline') {
+            const error = objectiveError(stage, parsedConfig, inputMetadata(spec.slot)?.objective, spec.slot === 'baseline');
+            if (error) throw new Error(error);
+          }
           if (item && !supportsExample(item, spec.slot, stage, parsedConfig.metric)) {
             throw new Error('请重新选择与任务匹配的官方示例');
           }
@@ -267,31 +313,41 @@ export function SingleTaskForm({
         };
       }
 
+      const tasks = variants.map(({overrides, plan: profile}) => ({
+        ...body,
+        ...(searching ? {config: {...(body.config as Record<string,unknown>), ...overrides}} : {}),
+        resources: profile.resources,
+      }));
       if (targetQueueMode === 'new') {
-        const created = await createQueueMutation.mutateAsync(newQueueName.trim());
-        targetExperimentId = created.id;
-        setSelectedExperimentId(created.id);
-        setTargetQueueMode('existing');
+        const created = await submitTaskMutation.mutateAsync({
+          endpoint: '/experiments', payload: {name: newQueueName.trim(), tasks},
+        });
+        onTaskCreated(created.tasks![0].id, created.id);
+      } else if (targetExperimentId) {
+        const path = '/experiments/' + targetExperimentId;
+        const result = await submitTaskMutation.mutateAsync({
+          endpoint: editId ? `${path}/tasks/${editId}?revision=${preset.queueRevision}`
+            : path + (searching ? '/batch' : '/tasks'),
+          method: editId ? 'PUT' : 'POST',
+          payload: searching ? {tasks} : tasks[0],
+        });
+        onTaskCreated(result.tasks?.[0].id ?? result.id, targetExperimentId);
+      } else {
+        const directImport = !outputAssetId && forkMode !== 'resume' && isImportStage(stage);
+        const result = await submitTaskMutation.mutateAsync({
+          endpoint: directImport ? '/imports/huggingface/' + stage.slice(7) : '/tasks',
+          payload: directImport ? {...(body.config as Record<string, unknown>), resources:plan.resources} : tasks[0],
+        });
+        onTaskCreated(result.id, result.experiment_id ?? null);
       }
-
-      const directImport = !targetExperimentId && !outputAssetId && forkMode !== 'resume' && isImportStage(stage);
-      const endpoint = directImport
-        ? '/imports/huggingface/' + stage.slice(7)
-        : targetExperimentId
-          ? `/experiments/${targetExperimentId}/tasks`
-          : '/tasks';
-      const payload = {
-        ...(directImport ? (body.config as Record<string, unknown>) : body),
-        resources: plan.resources,
-      };
-      const result = await submitTaskMutation.mutateAsync({ endpoint, payload });
-      onTaskCreated(result.id, result.experiment_id ?? targetExperimentId);
     } catch (cause) {
       setSubmitError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSubmitting(false);
     }
   }
 
-  const error = budgetError || submitError || (catalogError instanceof Error ? catalogError.message : '');
+  const error = budgetError || submitError || (targetQueueMode === 'existing' && queueError?.message) || (catalogError instanceof Error ? catalogError.message : '');
 
   const profilePicker = capacities && (
     <ContainerProfiles
@@ -310,6 +366,7 @@ export function SingleTaskForm({
             <input
               type="radio"
               name="forkMode"
+              disabled={!!editId}
               checked={forkMode === 'weights'}
               onChange={() => {
                 if (selectedCheckpoint && requiredSlotsFor(stage).some((s) => s.slot === 'model')) {
@@ -328,6 +385,7 @@ export function SingleTaskForm({
             <input
               type="radio"
               name="forkMode"
+              disabled={!!editId}
               checked={forkMode === 'resume'}
               onChange={() => {
                 const checkpoint = checkpointVersions.find((v) => 'ver:' + v.id === inputs.model);
@@ -345,23 +403,20 @@ export function SingleTaskForm({
 
       <section className="panel">
         <h2 className="panel-title">2. 任务归属</h2>
-        <div className="form-grid-3">
-          <label className="form-field">
-            <span>运行方式</span>
-            <select
-              value={targetQueueMode}
-              onChange={(e) => handleQueueModeChange(e.target.value as 'standalone' | 'existing' | 'new')}
-            >
-              <option value="standalone">独立任务</option>
-              <option value="existing">加入已有队列</option>
-              <option value="new">新建实验队列并加入</option>
-            </select>
-          </label>
-
+        {!preset?.experimentId && <Radio.Group aria-label="运行方式" className="queue-choices" value={targetQueueMode}
+          onChange={e => handleQueueModeChange(e.target.value)}>
+          <Radio value="standalone">独立任务</Radio>
+          <Radio value="existing">加入已有队列</Radio>
+          <Radio value="new">新建实验队列并加入</Radio>
+        </Radio.Group>}
+        {targetQueueMode !== 'standalone' && <p className="muted text-xs">
+          加入后保存为草稿。可引用同队列的虚拟结果，点击「执行队列」后才开始调度。
+        </p>}
+        <div className="form-grid-2">
           {targetQueueMode === 'existing' && (
             <label className="form-field">
               <span>选择实验队列</span>
-              <select value={selectedExperimentId} onChange={(e) => handleExperimentChange(e.target.value)}>
+              <select disabled={!!preset?.experimentId} value={selectedExperimentId} onChange={(e) => handleExperimentChange(e.target.value)}>
                 <option value="">请选择实验队列…</option>
                 {experiments.map((exp) => (
                   <option key={exp.id} value={exp.id}>
@@ -452,6 +507,7 @@ export function SingleTaskForm({
                   key={s.key}
                   type="button"
                   className={`stage-pill-btn ${stage === s.key ? 'active' : ''}`}
+                  disabled={!!editId && stage !== s.key}
                   aria-pressed={stage === s.key}
                   onClick={() => handleStageChange(s.key)}
                 >
@@ -463,10 +519,13 @@ export function SingleTaskForm({
             {examplesFailed && <p role="status">官方示例加载失败，仍可选择已登记资产。</p>}
             <div className="form-grid-2" style={{ marginTop: '1rem' }}>
               {requiredSlotsFor(stage).map((spec) => {
-                const options = examples.filter((item) => supportsExample(item, spec.slot, stage, config.metric));
+                const options = examples.filter((item) => supportsExample(item, spec.slot, stage, currentConfig.metric)
+                  && !objectiveError(stage, currentConfig, item.metadata.objective));
                 const selected = exampleFor(inputs[spec.slot]);
                 const compatibleVersions = versions.filter((v) => {
                   if (!spec.formats.includes(v.format)) return false;
+                  if ((spec.slot === 'model' || spec.slot === 'baseline') &&
+                      objectiveError(stage, currentConfig, v.metadata?.objective)) return false;
                   const item = registeredExample(v, examples);
                   return (
                     !item ||
@@ -474,7 +533,8 @@ export function SingleTaskForm({
                   );
                 });
                 const compatibleQueueTasks = queueTasks.filter((t) =>
-                  spec.formats.includes(STAGE_OUTPUT_FORMAT[t.stage]),
+                  spec.formats.includes(t.virtual_output.format)
+                  && !objectiveError(stage, currentConfig, t.virtual_output.objective, spec.slot === 'baseline'),
                 );
                 return (
                   <label className="form-field" key={spec.slot + ':' + spec.formats.join(',')}>
@@ -493,9 +553,12 @@ export function SingleTaskForm({
                             ? `请选择${SLOT_LABELS[spec.slot] ?? spec.slot}…`
                             : '不选择'}
                       </option>
-                      {selected && !options.includes(selected) && (
+                      {((inputs[spec.slot]?.startsWith('task:') &&
+                        !compatibleQueueTasks.some(t => 'task:' + t.id === inputs[spec.slot])) ||
+                        (selected && !options.includes(selected)) || (inputs[spec.slot]?.startsWith('ver:') &&
+                        !compatibleVersions.some(v => 'ver:' + v.id === inputs[spec.slot]))) && (
                         <option disabled value={inputs[spec.slot]}>
-                          请重新选择与任务匹配的示例
+                          请重新选择与任务匹配的输入
                         </option>
                       )}
                       {options.length > 0 && (
@@ -508,10 +571,10 @@ export function SingleTaskForm({
                         </optgroup>
                       )}
                       {compatibleQueueTasks.length > 0 && (
-                        <optgroup label="同队列上游任务产出（自动锁定）">
+                        <optgroup label="队列虚拟结果 · 自动建立依赖">
                           {compatibleQueueTasks.map((t) => (
                             <option key={t.id} value={`task:${t.id}`}>
-                              队列 #{t.position + 1} · {stageMeta(t.stage).label} ({shortId(t.id, 6)})
+                              {queueTaskLabel(t)} · {ASSET_FORMAT_META[t.virtual_output.format].label}
                             </option>
                           ))}
                         </optgroup>
@@ -597,6 +660,8 @@ export function SingleTaskForm({
         </>
       )}
 
+      {canSearch && <ParameterGrid axes={axes} onChange={setAxes} variants={variants} />}
+
       {error && (
         <div className="alert alert-danger" role="alert">
           {error}
@@ -604,6 +669,8 @@ export function SingleTaskForm({
       )}
 
       <div className="composer-footer">
+        {searching && !!variants.length && <span className="submit-cost">{variants.length} 个组合 · 逐项费率见预览</span>}
+        {!searching && plan.cost && <span className="submit-cost">预计消耗 <strong>{credits(plan.cost.total)} 积分/小时</strong></span>}
         <button type="button" className="btn-secondary" onClick={onClose}>
           取消
         </button>
@@ -611,16 +678,13 @@ export function SingleTaskForm({
           type="submit"
           className="btn-primary"
           disabled={
-            !plan.resources || !!budgetError || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)
+            (!searching && !plan.resources) || !!budgetError || submitting || loadingCatalog || (forkMode === 'resume' && !selectedCheckpoint?.can_full_resume)
           }
         >
-          {submitting
-            ? '正在提交任务…'
-            : forkMode === 'resume'
-              ? '提交断点续训任务'
-              : targetQueueMode === 'standalone'
-                ? `提交${stageMeta(stage).label}任务`
-                : `加入队列并提交${stageMeta(stage).label}`}
+          {submitting ? '正在保存…' : editId ? '保存修改'
+            : searching ? `加入队列（${variants.length} 个任务）`
+            : targetQueueMode !== 'standalone' ? '加入队列'
+            : forkMode === 'resume' ? '提交断点续训任务' : `提交${stageMeta(stage).label}任务`}
         </button>
       </div>
     </form>

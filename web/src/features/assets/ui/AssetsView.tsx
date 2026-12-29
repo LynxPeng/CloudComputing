@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App as AntdApp, Button, Card, Empty, Input, Space, Tag, Typography } from 'antd';
 import { CopyOutlined, EditOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons';
@@ -21,7 +21,8 @@ import {
 import { AssetListSidebar } from './AssetListSidebar';
 import { PromoteCheckpointModal, UploadAssetModal } from './AssetModals';
 import { AssetVersionCard } from './AssetVersionCard';
-import { ModelTreeView } from './ModelTreeView';
+
+const ModelTreeView = lazy(() => import('./ModelTreeView').then(m => ({ default: m.ModelTreeView })));
 
 const { Title, Text } = Typography;
 
@@ -172,28 +173,30 @@ export function AssetsView({
   return (
     <div className="workspace">
       {showTree ? (
-        <ModelTreeView
-          key={`${initialAssetId ?? ''}:${treeFocus ?? ''}`}
-          currentUserId={currentUserId}
-          initialAssetId={initialAssetId}
-          initialVersionId={treeFocus}
-          onOpenTask={onOpenTask}
-          onLaunch={onLaunch}
-          onUpload={() => setDialog({ type: 'upload', appendToCurrent: false })}
-          onList={(node) => {
-            setSearch('');
-            setSelectedId(node?.asset_id);
-            setExpandedVersionId(node?.id);
-            setTreeView(false);
-          }}
-          onPromote={(version) =>
-            setDialog({
-              type: 'promote',
-              version,
-              initialName: `${version.name}-step${version.step ?? version.version}`,
-            })
-          }
-        />
+        <Suspense fallback={<div role="status" className="detail-loading muted">正在加载模型分支图…</div>}>
+          <ModelTreeView
+            key={`${initialAssetId ?? ''}:${treeFocus ?? ''}`}
+            currentUserId={currentUserId}
+            initialAssetId={initialAssetId}
+            initialVersionId={treeFocus}
+            onOpenTask={onOpenTask}
+            onLaunch={onLaunch}
+            onUpload={() => setDialog({ type: 'upload', appendToCurrent: false })}
+            onList={(node) => {
+              setSearch('');
+              setSelectedId(node?.asset_id);
+              setExpandedVersionId(node?.id);
+              setTreeView(false);
+            }}
+            onPromote={(version) =>
+              setDialog({
+                type: 'promote',
+                version,
+                initialName: `${version.name}-step${version.step ?? version.version}`,
+              })
+            }
+          />
+        </Suspense>
       ) : (
         <>
           <AssetListSidebar

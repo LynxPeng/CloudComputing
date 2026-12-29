@@ -54,6 +54,10 @@ export function OfficialExamples({
               <section key={item.id}>
                 <Typography.Text strong>{item.name}</Typography.Text>
                 <Typography.Paragraph>{item.description}</Typography.Paragraph>
+                {item.metadata.source?.license && <Typography.Paragraph>
+                  <a href={item.metadata.source.url} target="_blank" rel="noreferrer">数据来源</a> ·{' '}
+                  <a href={item.metadata.source.license_url} target="_blank" rel="noreferrer">{item.metadata.source.license}</a>
+                </Typography.Paragraph>}
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
                   <Typography.Text className="muted">
                     {counts ? (
