@@ -58,8 +58,9 @@ def isolated_database():
 
 @contextmanager
 def serve(root, dsn, successful, port=0):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", port))
+    # All team scenarios bind the same loopback port. Reuse it across
+    # successive servers on POSIX while earlier connections are in TIME_WAIT.
+    with socket.create_server(("127.0.0.1", port)) as sock:
         origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
 
         def receive_mail(message):
