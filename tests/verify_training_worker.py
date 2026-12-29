@@ -30,7 +30,7 @@ def verify(root):
     def perform(stage, options, inputs, resume_checkpoint=None):
         identity = uuid4()
         args = {"stage": stage, "config": options, "inputs": inputs,
-                "publish_checkpoints": True, "resume_checkpoint": resume_checkpoint}
+                "resume_checkpoint": resume_checkpoint}
         directory = run_directory(root, identity, 1)
         write_json(directory / "request.json", args)
         result = execute(root, identity, 1, stage)
@@ -48,7 +48,7 @@ def verify(root):
     data = perform("prepare-data", {"fields": {"text": "text"}, "validation_fraction": 0.2, "test_fraction": 0.2},
                    {"source": upload_source(rows)})
     small = {"steps": 2, "sequence_length": 32, "save_steps": 1}
-    model = perform("prepare-model", {"gpt2": {"n_layer": 2, "n_embd": 64, "n_head": 4,
+    model = perform("prepare-model", {"shape": {"n_layer": 2, "n_embd": 64, "n_head": 4,
                                                "n_positions": 64}, "vocab_size": 512,
                                       "sequence_length": 32}, {"dataset": prepared_asset(data)})
     before = perform("pretrain", small, {"dataset": prepared_asset(data), "model": model_asset(model)})
@@ -60,6 +60,7 @@ def verify(root):
                                 {"dataset": prepared_asset(data), "model": model_asset(model)})
     assert different_context["result"]["sample_source"] == "tokenized_on_worker", different_context
     # Reload an earlier checkpoint using the same settings for the same step schedule.
+    assert Path(before["result"]["checkpoint"]).parent.name == "published-checkpoints"
     checkpoint_one = Path(before["result"]["checkpoint"]).parent / "checkpoint-1"
     resumed = perform("pretrain", small, {"dataset": prepared_asset(data), "model": model_asset(model)},
                       checkpoint_one.as_posix())

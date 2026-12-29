@@ -1,6 +1,7 @@
 -- Install only on deployments running the stream processor.
 CREATE OR REPLACE FUNCTION capture_run_status() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF NEW.status = 'draft' THEN RETURN NEW; END IF;
     IF TG_OP = 'UPDATE' AND OLD.status = NEW.status AND OLD.attempt = NEW.attempt THEN
         RETURN NEW;
     END IF;

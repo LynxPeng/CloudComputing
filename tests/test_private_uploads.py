@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import test_auth_api
 from traincloud import hdfs
 from traincloud.api import app
-from traincloud.jobs import JobSettings, scope_artifacts, training_job
+from traincloud.jobs import JobSettings, scope_artifacts, TaskResources, training_job
 from traincloud.prepare_data import prepare_data
 
 
@@ -108,7 +108,7 @@ class PrivateUploads(unittest.TestCase):
         self.assertEqual(self.client.delete(self.path).status_code,409)
         self.login("bob")
         self.start(raw,a["asset_id"],status=404)
-        self.assertEqual(self.client.post("/api/datasets?collection_id="+a["asset_id"], content=raw).status_code,404)
+        self.assertEqual(self.client.post("/api/datasets?collection_id="+a["asset_id"], content=raw).status_code,409)
         self.assertEqual(self.client.get("/api/asset-versions/"+a["version_id"]).status_code,404)
         task = dict(stage="prepare-data",inputs={"source":a["version_id"]})
         self.assertEqual(self.client.post("/api/tasks",json=task).status_code,404)
@@ -122,8 +122,8 @@ class PrivateUploads(unittest.TestCase):
         c = self.finish()
         self.assertEqual(c["asset_id"],b["asset_id"])
         self.assertEqual(self.client.get("/api/asset-versions/"+c["version_id"]).json()["version"],2)
-        direct = self.client.post("/api/datasets",content=raw).json()
-        self.assertEqual(direct["storage"],"hdfs")
+        self.assertEqual(c["storage"], "hdfs")
+        self.assertEqual(self.client.post("/api/datasets", content=raw).status_code, 409)
         self.assertFalse((Path(os.environ["ARTIFACT_ROOT"])/"uploads").exists())
         self.assertIsNone(hdfs._tenant.get())
 
@@ -142,7 +142,8 @@ class PrivateUploads(unittest.TestCase):
         with app.state.database.connect() as conn:
             path = conn.execute("SELECT storage_path FROM asset_version WHERE id=%s",(version,)).fetchone()["storage_path"]
         source = {"path":path,"id":version,"format":"raw_dataset"}
-        job = training_job(uuid4(),1,"prepare-data",JobSettings("test","app","pvc","gpu"))
+        job = training_job(uuid4(),1,"prepare-data",JobSettings("test","app","pvc","gpu"),
+                           TaskResources(cpu_cores=1, memory_mib=2048, disk_mib=4096))
         with self.assertRaises(ValueError):
             scope_artifacts(job,{"owner_id":self.bob,"stage":"prepare-data"},{"source":source},None)
         scope_artifacts(job,{"owner_id":self.alice,"stage":"prepare-data"},{"source":source},None)
@@ -159,7 +160,7 @@ class PrivateUploads(unittest.TestCase):
     def test_storage_failure_no_fallback(self):
         with patch("traincloud.hdfs.operation",side_effect=OSError):
             self.start(b"abc",status=503)
-            self.assertEqual(self.client.post("/api/datasets",content=b'{"text":1}').status_code,503)
+            self.assertEqual(self.client.post("/api/datasets",content=b'{"text":1}').status_code,409)
         self.assertFalse((Path(os.environ["ARTIFACT_ROOT"])/"uploads").exists())
         self.start(b"not parquet",filename="x.parquet")
         self.send(0)

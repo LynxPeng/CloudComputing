@@ -104,7 +104,7 @@ def capture(database, root):
         conn.autocommit = True
         rows = conn.execute("""
             SELECT c.*,r.status,r.attempt AS current_attempt FROM stream_cursor c JOIN run r ON r.id=c.run_id
-            WHERE NOT done ORDER BY sampled_at NULLS FIRST LIMIT 64""").fetchall()
+            WHERE NOT done AND r.status <> 'draft' ORDER BY sampled_at NULLS FIRST LIMIT 64""").fetchall()
         for row in rows:
             try:
                 with conn.transaction():

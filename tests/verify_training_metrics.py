@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 from urllib.request import Request
-from verify_session import session_opener
+from verify_session import session_opener, upload_dataset
 
 
 def verify(base, resume=False):
@@ -16,9 +16,8 @@ def verify(base, resume=False):
     task_ids = json.loads(state_file.read_text()) if resume and state_file.exists() else []
     task_index = 0
     def call(path, payload=None):
-        binary = isinstance(payload, bytes)
-        body = payload if binary or payload is None else json.dumps(payload).encode()
-        with session.open(Request(base + '/api' + path, body, {'Content-Type': 'application/octet-stream' if binary else 'application/json'}), timeout=45) as response:
+        body = None if payload is None else json.dumps(payload).encode()
+        with session.open(Request(base + '/api' + path, body, {'Content-Type': 'application/json'}), timeout=45) as response:
             return json.load(response)
 
     live_seen = {}
@@ -53,10 +52,10 @@ def verify(base, resume=False):
         return next(v['id'] for v in run['outputs'] if v['format']==fmt)
 
     rows = [{'text':f'Example {i} teaches a small language model.', 'prompt':f'Choose color {i}:', 'completion':['red','blue','green'][i%3]} for i in range(24)]
-    raw = call('/tasks/' + task_ids[0])['inputs']['source']['id'] if task_ids else call('/datasets', ('\n'.join(map(json.dumps, rows))).encode())['version_id']
+    raw = call('/tasks/' + task_ids[0])['inputs']['source']['id'] if task_ids else upload_dataset(session, base, rows)['version_id']
     data = task('prepare-data', {'source':raw}, {'fields':{'text':'text','prompt':'prompt','completion':'completion'}, 'validation_fraction':.125, 'test_fraction':.125})
     dataset = version(data, 'prepared_dataset')
-    prepared = task('prepare-model', {'dataset':dataset}, {'gpt2':{'n_layer':1,'n_embd':32,'n_head':2,'n_positions':64},'vocab_size':300,'sequence_length':32})
+    prepared = task('prepare-model', {'dataset':dataset}, {'shape':{'n_layer':1,'n_embd':32,'n_head':2,'n_positions':64},'vocab_size':300,'sequence_length':32})
     base_inputs = {'dataset':dataset, 'model':version(prepared,'model_config')}
     trained = task('pretrain', base_inputs, {'steps':6,'save_steps':3,'sequence_length':32, 'gradient_accumulation':2})
     checkpoint = next(v['id'] for v in trained['outputs'] if v['format']=='checkpoint' and v['step']==3)

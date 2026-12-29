@@ -6,42 +6,37 @@ from traincloud import catalog
 
 
 # Read one consistent snapshot. Only select the configuration fields used here.
-# Both result and resume_checkpoint belong to a specific execution attempt.
+# The status belongs to the producing attempt. Parent versions are immutable output metadata.
 _QUERY = """
     SELECT v.id, v.asset_id, v.version, v.format, v.source_run_id, v.source_attempt, v.step, v.created_at,
            a.name, a.owner_id, r.stage AS source_stage, p.name AS experiment_name, r.pipeline_id AS experiment_id,
            CASE WHEN r.attempt = v.source_attempt THEN r.status ELSE old.status END AS source_status,
            CASE WHEN r.config ? 'steps' THEN jsonb_build_object('steps', r.config->'steps') END AS source_config,
-           model.version_id IS NOT NULL AND data.version_id IS NOT NULL AS registered_inputs,
+           r.config->>'training_method' AS training_method,
+           (v.metadata->'input_versions') ?& ARRAY['model','dataset'] AS registered_inputs,
            v.metadata #>> '{source,repo_id}' AS repo_id, v.metadata->>'architecture' AS architecture,
            v.metadata #>> '{source,example_id}' AS example_id,
            v.metadata->'parameters' AS parameters,
            v.metadata->>'promoted_from_version_id' AS promoted,
-           v.metadata->'input_versions' AS inputs, v.storage_path,
-           model.version_id AS model_id, resume.version_id AS resume_id,
-           CASE WHEN r.attempt = v.source_attempt THEN r.resume_checkpoint ELSE old.resume_checkpoint END AS retry_path
+           v.metadata->'input_versions' AS inputs
     FROM asset_version v JOIN asset a ON v.asset_id = a.id
     LEFT JOIN run r ON r.id = v.source_run_id
     LEFT JOIN pipeline p ON p.id = r.pipeline_id
     LEFT JOIN run_attempt old ON old.run_id = v.source_run_id AND old.attempt = v.source_attempt
-    LEFT JOIN run_asset_input model ON model.run_id = r.id AND model.slot = 'model'
-    LEFT JOIN run_asset_input data ON data.run_id = r.id AND data.slot = 'dataset'
-    LEFT JOIN run_asset_input resume ON resume.run_id = r.id AND resume.slot = 'resume'
     WHERE a.kind = 'model' AND (%s::uuid IS NULL OR a.owner_id = %s)
     ORDER BY v.created_at, v.version, v.id
 """
 
 
-def _training_parent(row, versions, snapshots):
+def _training_parent(row, versions):
     """A full restore also references the original model. Its checkpoint takes precedence."""
     inputs = row["inputs"]
-    if row["retry_path"]:
-        checkpoint = snapshots.get((row["source_run_id"], row["retry_path"]))
-        return checkpoint, "resume"
-    resume = inputs.get("resume") if inputs is not None else row["resume_id"]
+    if not inputs:
+        return None, "unknown"
+    resume = inputs.get("resume")
     if resume:
         return versions.get(str(resume)), "resume"
-    model = inputs.get("model") if inputs is not None else row["model_id"]
+    model = inputs.get("model")
     parent = versions.get(str(model)) if model else None
     if not parent:
         return None, "unknown"
@@ -50,12 +45,9 @@ def _training_parent(row, versions, snapshots):
 
 def _connect(rows):
     versions = {str(row["id"]): row for row in rows}
-    snapshots = {}
     attempts = defaultdict(list)
     for row in rows:
         run_id = row["source_run_id"]
-        if row["format"] == "checkpoint":
-            snapshots[run_id, row["storage_path"]] = row
         if row["promoted"]:
             ref = versions.get(row["promoted"])
             row.update(parent_id=ref["id"] if ref else None, relation="promotion" if ref else "unknown")
@@ -67,7 +59,7 @@ def _connect(rows):
     for chain in attempts.values():
         # A promoted model shares its source run and step but never interrupts this sequence.
         chain.sort(key=lambda item: (item["format"] != "checkpoint", item["step"] or 0))
-        parent, mode = _training_parent(chain[0], versions, snapshots)
+        parent, mode = _training_parent(chain[0], versions)
         for index, row in enumerate(chain):
             relation = mode if parent else "unknown"
             if index:
@@ -102,7 +94,7 @@ def _public_node(row):
               "source_run_id", "source_stage", "source_attempt", "source_status", "experiment_id", "experiment_name",
               "parent_id", "relation", "start_mode", "source_config", "registered_inputs")
     node = {key: row.get(key) for key in fields}
-    node["training_method"] = "full" if row.get("start_mode") else None
+    node["training_method"] = (row.get("training_method") or "full") if row.get("start_mode") else None
     return catalog.describe_version(node)
 
 

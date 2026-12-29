@@ -7,7 +7,7 @@ import time
 from urllib.parse import quote, urlparse
 
 from traincloud.artifacts import write_json
-from traincloud.training import artifact_path
+from traincloud.artifacts import artifact_path
 
 
 def archive_run(root, output, run_id, attempt, request, result):

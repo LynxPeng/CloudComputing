@@ -1,5 +1,6 @@
 """Asset versions, independent tasks and unified experiment queues."""
 
+from graphlib import CycleError
 from typing import Literal
 from uuid import UUID, uuid4
 import json
@@ -14,11 +15,12 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from traincloud import catalog, infrastructure, model_lineage, tenancy
+from traincloud.database import task_graph, virtual_output
 from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
 from traincloud.model_import import MODEL_FILE
 from traincloud.jobs import ContainerResources, GPU_STAGES, TaskResources, default_resources
-from traincloud.workflow import STAGE_ORDER, StageRequest, uses_python_reward
+from traincloud.workflow import STAGES, StageRequest, uses_python_reward
 
 
 router = APIRouter(prefix="/api")
@@ -65,6 +67,21 @@ class CreateExperimentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=128)
     tasks: list[ExperimentTaskItem] = Field(default_factory=list, max_length=32)
+
+
+class QueueStart(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    max_parallelism: int = Field(default=1, ge=1, le=2147483647)
+    revision: int | None = Field(None, ge=0)
+
+
+class QueueItem(TaskRequest):
+    inputs: dict[Slot, UUID | TaskOutput | ExperimentTaskRef] = Field(default_factory=dict)
+
+
+class QueueBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tasks: list[QueueItem] = Field(min_length=1, max_length=32)
 
 
 def stage_gpu_resource(stage: str) -> tuple[bool, str | None]:
@@ -114,7 +131,7 @@ def stage_capacity(gpu: str | None) -> StageCapacity:
 @router.get("/container-capacity")
 def container_capacity(account: SignedIn) -> dict[str, StageCapacity]:
     result = {}
-    for stage in STAGE_ORDER:
+    for stage in STAGES:
         enabled, gpu = stage_gpu_resource(stage)
         if enabled:
             result[stage] = stage_capacity(gpu)
@@ -216,13 +233,9 @@ def version_detail(version_id: UUID, request: Request, account: SignedIn):
         row = catalog.version(connection, version_id, account.owner_scope)
         if row is None:
             raise HTTPException(404, "Asset version not found")
-        producer = row["source_run_id"]
-        snapshot = row["metadata"].get("input_versions")
-        if snapshot is not None:
-            row["producer_inputs"] = {slot: item for slot, ref in snapshot.items()
-                                      if (item := catalog.version(connection, UUID(ref), account.owner_scope)) is not None}
-        else:
-            row["producer_inputs"] = catalog.task_inputs(connection, producer) if producer else {}
+        snapshot = row["metadata"].get("input_versions", {})
+        row["producer_inputs"] = {slot: item for slot, ref in snapshot.items()
+                                  if (item := catalog.version(connection, UUID(ref), account.owner_scope)) is not None}
         row["consumers"] = connection.execute(
             """SELECT r.id, r.stage, r.status, r.pipeline_id AS experiment_id, p.name AS experiment_name, i.slot
                FROM run_asset_input AS i JOIN run AS r ON r.id = i.run_id
@@ -314,7 +327,7 @@ def create_experiment(payload: CreateExperimentRequest, request: Request, accoun
         created = []
         for item in payload.tasks:
             created.append(_insert_validated_task(connection, db, item, account, experiment["id"], prior_tasks=created))
-        return {**experiment, "tasks": created}
+        return {**experiment, "revision": len(created), "tasks": created}
 
 
 @router.get("/experiments")
@@ -353,6 +366,10 @@ def task_detail(task_id: UUID, request: Request, account: SignedIn):
         row["experiment_id"] = row.pop("pipeline_id")
         row["inputs"] = catalog.task_inputs(connection, task_id)
         row["outputs"] = catalog.task_outputs(connection, task_id)
+        row["virtual_output"] = virtual_output(row, next((
+            out["id"] for out in row["outputs"] if row["status"] == "succeeded"
+            and out["source_attempt"] == row["attempt"] and out["format"] == catalog.OUTPUTS[row["stage"]][1]
+            and "promoted_from_version_id" not in out["metadata"]), None))
         row["input_tasks"] = {item["slot"]: item["source_run_id"] for item in connection.execute(
             "SELECT slot, source_run_id FROM run_task_input WHERE run_id = %s", (task_id,),
         ).fetchall()}
@@ -364,6 +381,86 @@ def create_task(payload: TaskRequest, request: Request, account: SignedIn):
     return submit_task(payload, request.app.state.database, account)
 
 
+def lock_draft(connection, db, experiment_id, account, revision=None):
+    queue = db.lock_experiment(connection, experiment_id, account.id)
+    if not queue:
+        raise HTTPException(404, "未找到可编辑的实验队列")
+    if queue["started_at"]:
+        raise HTTPException(409, "队列已经启动，不能再次执行或修改任务")
+    if revision is not None and revision != queue["revision"]:
+        raise HTTPException(409, "队列已更改，请重新核对任务")
+    return queue
+
+
+def validate_graph(connection, experiment_id):
+    try:
+        return task_graph(connection, experiment_id, validate=True)
+    except CycleError as exc:
+        raise HTTPException(422, "任务之间存在循环依赖，请调整虚拟结果引用") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/experiments/{experiment_id}/start", status_code=202, summary="执行草稿队列")
+def start_queue(experiment_id: UUID, request: Request, account: SignedIn, payload: QueueStart = QueueStart()):
+    db = request.app.state.database
+    with db.connect() as conn:
+        lock_draft(conn, db, experiment_id, account, payload.revision)
+        tasks = validate_graph(conn, experiment_id)
+        if not tasks or any(t["status"] != "draft" for t in tasks):
+            raise HTTPException(409, "队列需要至少一个任务，且所有任务须处于草稿状态")
+        row = conn.execute("""UPDATE pipeline SET started_at=now(), max_parallelism=%s, revision=revision+1
+                              WHERE id=%s RETURNING *""", (payload.max_parallelism, experiment_id)).fetchone()
+        conn.execute("UPDATE run SET status='waiting', updated_at=now() WHERE pipeline_id=%s", (experiment_id,))
+        return {**row, "task_count": len(tasks)}
+
+
+@router.post("/experiments/{experiment_id}/batch", status_code=202, summary="原子追加一批草稿任务")
+def append_batch(experiment_id: UUID, payload: QueueBatch, request: Request, account: SignedIn):
+    db = request.app.state.database
+    with db.connect() as conn:
+        lock_draft(conn, db, experiment_id, account)
+        created = []
+        for item in payload.tasks:
+            created.append(_insert_validated_task(conn, db, item, account, experiment_id, prior_tasks=created))
+        return {"tasks": created}
+
+
+def draft_task(conn, db, experiment_id, task_id, account, revision):
+    lock_draft(conn, db, experiment_id, account, revision)
+    task = db._scoped_run(conn, task_id, account.id, lock=True)
+    if not task or task["pipeline_id"] != experiment_id or task["status"] != "draft":
+        raise HTTPException(404, "未找到队列中的草稿任务")
+    return task
+
+
+@router.put("/experiments/{experiment_id}/tasks/{task_id}", summary="修改草稿任务，保留虚拟结果引用")
+def edit_task(experiment_id: UUID, task_id: UUID, payload: TaskRequest, request: Request, account: SignedIn,
+              revision: int | None = Query(None, ge=0)):
+    db = request.app.state.database
+    with db.connect() as conn:
+        row = draft_task(conn, db, experiment_id, task_id, account, revision)
+        if payload.stage != row["stage"] or any(isinstance(v, TaskOutput) and v.task_id == task_id
+                                               for v in payload.inputs.values()):
+            raise HTTPException(422, "修改任务时不能改变阶段或引用自己的结果")
+        result = _insert_validated_task(conn, db, payload, account, experiment_id, replace=row)
+        validate_graph(conn, experiment_id)
+        return result
+
+
+@router.delete("/experiments/{experiment_id}/tasks/{task_id}", status_code=204, summary="移除未被引用的草稿任务")
+def remove_task(experiment_id: UUID, task_id: UUID, request: Request, account: SignedIn,
+                revision: int | None = Query(None, ge=0)):
+    db = request.app.state.database
+    with db.connect() as conn:
+        draft_task(conn, db, experiment_id, task_id, account, revision)
+        if conn.execute("SELECT FROM run_task_input WHERE source_run_id=%s LIMIT 1", (task_id,)).fetchone() is not None:
+            raise HTTPException(409, "仍有任务引用此结果，请先修改或移除下游任务")
+        db.detach_inputs(conn, task_id)
+        conn.execute("DELETE FROM run WHERE id=%s", (task_id,))
+        conn.execute("UPDATE pipeline SET revision=revision+1 WHERE id=%s", (experiment_id,))
+
+
 @router.post("/experiments/{experiment_id}/tasks", status_code=202)
 def enqueue_task(experiment_id: UUID, payload: TaskRequest, request: Request, account: SignedIn):
     return submit_task(payload, request.app.state.database, account, experiment_id)
@@ -371,12 +468,12 @@ def enqueue_task(experiment_id: UUID, payload: TaskRequest, request: Request, ac
 
 def submit_task(payload, db, account, experiment_id=None):
     with db.connect() as connection:
-        if experiment_id is not None and db.lock_experiment(connection, experiment_id, account.id) is None:
-            raise HTTPException(404, "Writable experiment queue not found")
+        if experiment_id is not None:
+            lock_draft(connection, db, experiment_id, account)
         return _insert_validated_task(connection, db, payload, account, experiment_id)
 
 
-def _insert_validated_task(connection, db, payload, account, experiment_id=None, *, prior_tasks=None):
+def _insert_validated_task(connection, db, payload, account, experiment_id=None, *, prior_tasks=None, replace=None):
     if payload.resume_checkpoint_id:
         config, inputs = resume_inputs(connection, db, payload, account)
         upstream = {}
@@ -413,9 +510,17 @@ def _insert_validated_task(connection, db, payload, account, experiment_id=None,
         inputs, upstream = resolve_inputs(connection, db, payload, account.owner_scope, experiment_id, prior_tasks)
     if account.role != "admin" and uses_python_reward(StageRequest(stage=payload.stage, config=config)):
         raise HTTPException(403, "Python reward execution requires administrator access")
+    if payload.stage == "evaluate" and config.get("metric") == "python":
+        if account.role != "admin" or os.getenv("ALLOW_PYTHON_METRICS") != "true":
+            raise HTTPException(403, "Python evaluation requires an enabled deployment and administrator access")
+        from traincloud.evaluation_config import metric_source
+        try:
+            metric_source(Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), config)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     return db.insert_task(connection, experiment_id=experiment_id, owner_id=account.id, stage=payload.stage,
                           config=config, inputs=inputs, upstream=upstream, output_asset_id=payload.output_asset_id,
-                          resources=resources)
+                          resources=resources, replace=replace)
 
 
 def resolve_inputs(connection, db, payload, owner_id, experiment_id, prior_tasks=None):
@@ -455,6 +560,14 @@ def resolve_inputs(connection, db, payload, owner_id, experiment_id, prior_tasks
             versions[slot] = reference
         if format not in valid_formats:
             raise HTTPException(422, f"Incompatible asset format for {slot}")
+        if slot in {"model", "baseline"}:
+            from traincloud.masked_lm import check_objective
+            goal = (catalog.upstream_objective(connection, upstream[slot]) if slot in upstream
+                    else row["metadata"].get("objective"))
+            try:
+                check_objective(goal, payload.stage, payload.config)
+            except ValueError as error:
+                raise HTTPException(422, f"{slot}: {error}") from error
     return versions, upstream
 
 
@@ -469,11 +582,10 @@ def resume_inputs(connection, db, payload, account):
     if not checkpoint["can_full_resume"]:
         raise HTTPException(422, "Checkpoint cannot resume: original training inputs or remaining steps are unavailable")
     source = db._scoped_run(connection, checkpoint["source_run_id"], account.owner_scope)
-    inputs = catalog.task_inputs(connection, source["id"])
-    if source["stage"] != payload.stage or not {"model", "dataset"} <= inputs.keys():
-        raise HTTPException(422, "Full resume requires the original training stage and registered inputs")
-    default_steps = 10 if source["stage"] == "grpo" else 20
-    if checkpoint["step"] >= int(source["config"].get("steps", default_steps)):
-        raise HTTPException(422, "The checkpoint is at the end of its training schedule. Use its model weights to start a new task.")
-    references = {slot: version["id"] for slot, version in inputs.items() if slot != "resume"}
+    if source["stage"] != payload.stage:
+        raise HTTPException(422, "Full resume requires the original training stage")
+    snapshot = checkpoint["metadata"]["input_versions"]
+    inputs = {slot: UUID(snapshot[slot]) for slot in ("model", "dataset")}
+    restored = payload.model_copy(update={"inputs": inputs, "config": source["config"]})
+    references, _ = resolve_inputs(connection, db, restored, account.owner_scope, None)
     return source["config"], {**references, "resume": checkpoint["id"]}

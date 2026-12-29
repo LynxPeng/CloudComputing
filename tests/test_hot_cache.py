@@ -105,7 +105,7 @@ class CacheApiTests(unittest.TestCase):
 
     def test_eviction_cannot_restore_a_session_or_reset_the_limit(self):
         from traincloud.accounts import LOGIN_WINDOW_LIMIT
-        cookie = self.client.cookies.get("traincloud_session")
+        cookie = self.client.cookies.get("traincloud_admin_session")
         self.client.post("/api/auth/logout").raise_for_status()
         self.assertTrue(any(":revoked:" in k for k in self.values))
         self.values.clear()

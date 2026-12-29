@@ -10,7 +10,7 @@ from pathlib import PurePosixPath
 MAX_MODEL_BYTES = 512 * 1024 * 1024
 MODEL_FILE = re.compile(
     r"(?:config\.json|generation_config\.json|tokenizer\.json|tokenizer_config\.json|"
-    r"special_tokens_map\.json|vocab\.json|merges\.txt|tokenizer\.model|chat_template\.jinja|"
+    r"special_tokens_map\.json|added_tokens\.json|vocab\.json|vocab\.txt|merges\.txt|tokenizer\.model|chat_template\.jinja|"
     r"model(?:-[0-9]{5}-of-[0-9]{5})?\.safetensors(?:\.index\.json)?)"
 )
 
@@ -43,7 +43,7 @@ def unpack_model(archive_path, destination):
             written.add(name.name)
     if "config.json" not in written or not any(name.endswith(".safetensors") for name in written):
         raise ValueError("Model archive must contain config.json and safetensors weights")
-    if not {"tokenizer.json", "tokenizer.model", "vocab.json"} & written:
+    if not {"tokenizer.json", "tokenizer.model", "vocab.json", "vocab.txt"} & written:
         raise ValueError("Model archive must contain tokenizer files")
     if "model.safetensors.index.json" in written:
         try:

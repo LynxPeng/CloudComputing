@@ -1,13 +1,14 @@
 CREATE TABLE IF NOT EXISTS app_account (
     id UUID PRIMARY KEY,
     username TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    tenant_policy JSONB NOT NULL DEFAULT '{}',
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('admin', 'user')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Existing accounts keep their IDs and passwords until an operator binds an email.
-ALTER TABLE app_account ADD COLUMN IF NOT EXISTS email TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS app_account_email ON app_account (lower(email));
 
 -- A pending registration has no privileges and cannot own assets.
@@ -15,13 +16,15 @@ CREATE TABLE IF NOT EXISTS auth_email_link (
     token_hash TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
     username TEXT UNIQUE,
+    password_hash TEXT,
+    resend_hash TEXT,
     account_id UUID UNIQUE REFERENCES app_account(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL DEFAULT (clock_timestamp() + interval '30 minutes'),
-    CHECK ((account_id IS NULL) <> (username IS NULL))
+    CHECK (
+        (account_id IS NULL AND username IS NOT NULL AND password_hash IS NOT NULL AND resend_hash IS NOT NULL)
+        OR (account_id IS NOT NULL AND username IS NULL AND password_hash IS NULL AND resend_hash IS NULL)
+    )
 );
--- Only new registrations carry a password hash. Email changes keep this NULL.
-ALTER TABLE auth_email_link ADD COLUMN IF NOT EXISTS password_hash TEXT;
-ALTER TABLE auth_email_link ADD COLUMN IF NOT EXISTS resend_hash TEXT;
 CREATE INDEX IF NOT EXISTS auth_email_link_expiry ON auth_email_link (expires_at);
 
 CREATE TABLE IF NOT EXISTS auth_used_captcha (
@@ -47,7 +50,7 @@ CREATE TABLE IF NOT EXISTS auth_session (
 CREATE INDEX IF NOT EXISTS auth_session_by_expiry ON auth_session (expires_at);
 
 CREATE TABLE IF NOT EXISTS auth_login_window (
-    username TEXT PRIMARY KEY,
+    email TEXT PRIMARY KEY,
     attempts INTEGER NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL
 );
@@ -70,6 +73,7 @@ CREATE TABLE IF NOT EXISTS gallery_entry (
 CREATE TABLE IF NOT EXISTS gallery_upload (
     id UUID PRIMARY KEY,
     owner_id UUID NOT NULL REFERENCES app_account(id),
+    scope TEXT NOT NULL CHECK (scope IN ('gallery','private')),
     draft JSONB NOT NULL,
     filename TEXT NOT NULL,
     size BIGINT NOT NULL,
@@ -84,8 +88,7 @@ CREATE TABLE IF NOT EXISTS gallery_upload (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS gallery_upload_owner ON gallery_upload(owner_id) WHERE result IS NULL;
-ALTER TABLE gallery_upload ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'gallery'
-    CHECK (scope IN ('gallery','private'));
+
 CREATE TABLE IF NOT EXISTS gallery_part (
     upload_id UUID NOT NULL REFERENCES gallery_upload(id) ON DELETE CASCADE,
     part INTEGER NOT NULL,
@@ -95,16 +98,32 @@ CREATE TABLE IF NOT EXISTS gallery_part (
 
 CREATE TABLE IF NOT EXISTS pipeline (
     id UUID PRIMARY KEY,
+    owner_id UUID NOT NULL REFERENCES app_account(id),
+    started_at TIMESTAMPTZ,
+    max_parallelism INTEGER NOT NULL DEFAULT 1 CHECK (max_parallelism > 0),
+    revision BIGINT NOT NULL DEFAULT 0 CHECK (revision >= 0),
     name TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-ALTER TABLE pipeline ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES app_account(id);
 CREATE INDEX IF NOT EXISTS pipeline_by_owner ON pipeline (owner_id, created_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS asset (
+    id UUID PRIMARY KEY,
+    owner_id UUID NOT NULL REFERENCES app_account(id),
+    kind TEXT NOT NULL CHECK (kind IN ('dataset', 'model', 'report')),
+    name TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS asset_by_owner ON asset (owner_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS run (
     id UUID PRIMARY KEY,
     pipeline_id UUID REFERENCES pipeline(id),
+    owner_id UUID NOT NULL REFERENCES app_account(id),
+    output_asset_id UUID REFERENCES asset(id),
+    resources JSONB NOT NULL CHECK (jsonb_typeof(resources) = 'object'),
     position INTEGER NOT NULL CHECK (position >= 0),
     stage TEXT NOT NULL CHECK (stage IN (
         'prepare-data', 'prepare-model', 'pretrain', 'continue-pretrain', 'sft', 'grpo', 'evaluate',
@@ -112,9 +131,11 @@ CREATE TABLE IF NOT EXISTS run (
     )),
     config JSONB NOT NULL CHECK (jsonb_typeof(config) = 'object'),
     status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN (
-        'waiting', 'submitted', 'pending', 'running', 'succeeded', 'failed', 'canceling', 'canceled', 'blocked'
+        'draft', 'waiting', 'submitted', 'pending', 'running', 'succeeded', 'failed', 'canceling', 'canceled', 'blocked'
     )),
+    CHECK (status <> 'draft' OR pipeline_id IS NOT NULL),
     attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt > 0),
+    resume_checkpoint TEXT,
     job_uid TEXT,
     message TEXT,
     result JSONB,
@@ -124,45 +145,19 @@ CREATE TABLE IF NOT EXISTS run (
 );
 
 CREATE INDEX IF NOT EXISTS run_by_status ON run (status, created_at);
-
-ALTER TABLE run DROP CONSTRAINT IF EXISTS run_stage_check;
-ALTER TABLE run ADD CONSTRAINT run_stage_check CHECK (stage IN (
-    'prepare-data', 'prepare-model', 'pretrain', 'continue-pretrain', 'sft', 'grpo', 'evaluate',
-    'import-model', 'import-dataset'
-));
-
-ALTER TABLE run ADD COLUMN IF NOT EXISTS resume_checkpoint TEXT;
-ALTER TABLE run ADD COLUMN IF NOT EXISTS resources JSONB;
-ALTER TABLE run ALTER COLUMN pipeline_id DROP NOT NULL;
-ALTER TABLE run ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES app_account(id);
-UPDATE run SET owner_id = pipeline.owner_id FROM pipeline
-WHERE run.pipeline_id = pipeline.id AND run.owner_id IS NULL AND pipeline.owner_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS run_by_owner ON run (owner_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS run_attempt (
     run_id UUID NOT NULL REFERENCES run(id),
     attempt INTEGER NOT NULL,
     status TEXT NOT NULL,
+    resume_checkpoint TEXT,
     job_uid TEXT,
     message TEXT,
     result JSONB,
     finished_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (run_id, attempt)
 );
-
-ALTER TABLE run_attempt ADD COLUMN IF NOT EXISTS resume_checkpoint TEXT;
-
-CREATE TABLE IF NOT EXISTS asset (
-    id UUID PRIMARY KEY,
-    owner_id UUID REFERENCES app_account(id),
-    kind TEXT NOT NULL CHECK (kind IN ('dataset', 'model', 'report')),
-    name TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS asset_by_owner ON asset (owner_id, created_at DESC, id DESC);
-
-ALTER TABLE run ADD COLUMN IF NOT EXISTS output_asset_id UUID REFERENCES asset(id);
 
 CREATE TABLE IF NOT EXISTS asset_version (
     id UUID PRIMARY KEY,
@@ -176,7 +171,8 @@ CREATE TABLE IF NOT EXISTS asset_version (
     metadata JSONB NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (asset_id, version),
-    CHECK ((source_run_id IS NULL) = (source_attempt IS NULL))
+    CHECK ((source_run_id IS NULL) = (source_attempt IS NULL)),
+    CHECK (source_run_id IS NULL OR (metadata ? 'input_versions' AND jsonb_typeof(metadata->'input_versions') = 'object'))
 );
 
 CREATE INDEX IF NOT EXISTS asset_version_by_run ON asset_version (source_run_id, source_attempt, format);
@@ -198,9 +194,7 @@ CREATE TABLE IF NOT EXISTS run_task_input (
     PRIMARY KEY (run_id, slot)
 );
 
--- Personal tenants share the stable account ID used by assets and experiments.
-ALTER TABLE app_account ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT true;
-ALTER TABLE app_account ADD COLUMN IF NOT EXISTS tenant_policy JSONB NOT NULL DEFAULT '{}';
+CREATE INDEX IF NOT EXISTS run_task_consumers ON run_task_input(source_run_id, run_id);
 
 CREATE TABLE IF NOT EXISTS tenant_policy_change (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -220,6 +214,7 @@ CREATE TABLE IF NOT EXISTS training_usage (
     memory_mib INTEGER NOT NULL,
     disk_mib INTEGER NOT NULL,
     gpu_slots INTEGER NOT NULL,
+    workers INTEGER NOT NULL CHECK (workers > 0),
     rates JSONB NOT NULL,
     reserved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     started_at TIMESTAMPTZ,
@@ -232,7 +227,7 @@ CREATE TABLE IF NOT EXISTS training_usage (
 );
 CREATE INDEX IF NOT EXISTS usage_by_tenant ON training_usage(owner_id, reserved_at DESC);
 CREATE INDEX IF NOT EXISTS usage_open ON training_usage(owner_id) WHERE settled_at IS NULL;
-ALTER TABLE training_usage ADD COLUMN IF NOT EXISTS workers INTEGER NOT NULL DEFAULT 1;
+
 CREATE TABLE IF NOT EXISTS worker_interval (
     run_id UUID NOT NULL,
     attempt INTEGER NOT NULL,

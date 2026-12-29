@@ -37,7 +37,11 @@ class HandoffTests(unittest.TestCase):
                                   'tokenizer.json': '{}', 'optimizer.pt': 'private state'}.items():
                 (path / name).write_text(content)
         with app.state.database.connect() as connection:
-            catalog.add_version(connection, asset_id=asset_id or vid, version_id=vid,
+            metadata = {}
+            if run_id:
+                run = connection.execute("SELECT * FROM run WHERE id=%s", (run_id,)).fetchone()
+                metadata["input_versions"] = catalog.input_snapshot(connection, run)
+            catalog.add_version(connection, asset_id=asset_id or vid, version_id=vid, metadata=metadata,
                                 owner_id=self.owner, kind='report' if format == 'report' else
                                 'dataset' if 'dataset' in format else 'model', name='fixture',
                                 format=format, path=path.relative_to(root).as_posix(),
@@ -127,7 +131,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(response[0]['task_count'], 1)
         self.assertEqual(response[0]['succeeded_count'], 0)
         consumer = self.client.get('/api/asset-versions/' + source).json()['consumers'][0]
-        self.assertEqual(consumer['status'], 'waiting')
+        self.assertEqual(consumer['status'], 'draft')
         self.assertEqual(consumer['experiment_name'], 'queue name')
 
     def test_promote_keeps_storage_and_lineage_and_owner_boundary(self):

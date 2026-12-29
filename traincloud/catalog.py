@@ -1,11 +1,10 @@
 """Versioned assets and lineage backed by PostgreSQL and the artifact volume."""
 
-import json
-from uuid import UUID, uuid5
+from uuid import uuid5
 
 from psycopg.types.json import Jsonb
 
-from traincloud.artifacts import artifact_path, run_directory
+from traincloud.artifacts import checkpoint_manifest, run_directory
 
 
 TRAINING_STAGES = frozenset({"pretrain", "continue-pretrain", "sft", "grpo"})
@@ -27,8 +26,7 @@ VERSION_FIELDS = "v.id, v.asset_id, v.version, v.format, v.source_run_id, v.sour
 PUBLIC_FIELDS = VERSION_FIELDS + """, a.name, a.kind,
     r.stage AS source_stage,
     CASE WHEN r.config ? 'steps' THEN jsonb_build_object('steps', r.config->'steps') END AS source_config,
-    EXISTS (SELECT 1 FROM run_asset_input WHERE run_id = r.id AND slot = 'model')
-    AND EXISTS (SELECT 1 FROM run_asset_input WHERE run_id = r.id AND slot = 'dataset') AS registered_inputs"""
+    (v.metadata->'input_versions') ?& ARRAY['model','dataset'] AS registered_inputs"""
 PUBLIC_JOINS = "asset_version AS v JOIN asset AS a ON a.id = v.asset_id LEFT JOIN run AS r ON r.id = v.source_run_id"
 
 
@@ -132,8 +130,28 @@ def resolve_task_inputs(connection, run_id):
     return "ready"
 
 
+def upstream_objective(connection, run_id):
+    """Follow only the model slot, including unmaterialized predecessors in this transaction."""
+    result = connection.execute("""
+        WITH RECURSIVE lineage(id) AS (
+            SELECT %s::uuid UNION
+            SELECT i.source_run_id FROM lineage l JOIN run_task_input i ON i.run_id=l.id AND i.slot='model'
+        )
+        SELECT COALESCE(v.metadata->>'objective', NULLIF(r.config->>'objective','auto'),
+            CASE WHEN r.stage='prepare-model' THEN
+                CASE WHEN r.config->>'architecture'='bert_mlm' THEN 'masked_lm' ELSE 'causal_lm' END
+                WHEN r.stage IN ('grpo','sft') THEN 'causal_lm'
+                WHEN r.config ? 'mlm_probability' THEN 'masked_lm' END) AS goal
+        FROM lineage l JOIN run r ON r.id=l.id
+        LEFT JOIN run_asset_input a ON a.run_id=l.id AND a.slot='model'
+        LEFT JOIN asset_version v ON v.id=a.version_id
+        """, (run_id,)).fetchall()
+    return next((row["goal"] for row in result if row["goal"]), None)
+
+
 def worker_inputs(connection, run_id):
-    return {slot: {"id": str(item["id"]), "format": item["format"], "path": item["storage_path"]}
+    return {slot: {"id": str(item["id"]), "format": item["format"], "path": item["storage_path"],
+                   **({"objective": "masked_lm"} if item["metadata"].get("objective") == "masked_lm" else {})}
             for slot, item in task_inputs(connection, run_id, internal=True).items()}
 
 
@@ -143,13 +161,14 @@ def output_collection(run, kind):
 
 def input_snapshot(connection, run):
     inputs = {slot: str(item["id"]) for slot, item in task_inputs(connection, run["id"]).items()}
-    if run.get("resume_checkpoint"):
+    if run["resume_checkpoint"]:
         resumed = connection.execute(
             """SELECT id FROM asset_version WHERE source_run_id = %s AND format = 'checkpoint' AND storage_path = %s""",
             (run["id"], run["resume_checkpoint"]),
         ).fetchone()
-        if resumed:
-            inputs["resume"] = str(resumed["id"])
+        if not resumed:
+            raise ValueError("Resume checkpoint is not registered for this task")
+        inputs["resume"] = str(resumed["id"])
     return inputs
 
 
@@ -157,7 +176,10 @@ def register_result(connection, run, result):
     kind, format, key = OUTPUTS[run["stage"]]
     if key not in result:
         return
-    metadata = {field: result[field] for field in ("counts", "source_sha256", "source_storage", "parameters", "architecture", "metrics", "source")
+    metadata = {field: result[field] for field in ("counts", "source_sha256", "source_storage", "parameters", "architecture",
+                                                  "training_method", "trainable_parameters", "objective", "context_length",
+                                                  "fields", "metric", "primary_metric",
+                                                  "metrics", "source")
                 if field in result and (field != "metrics" or format == "report")}
     metadata["input_versions"] = input_snapshot(connection, run)
     add_version(connection, asset_id=output_collection(run, kind),
@@ -167,7 +189,7 @@ def register_result(connection, run, result):
 
 
 def register_checkpoints(connection, root, run):
-    if OUTPUTS[run["stage"]][1] != "model":
+    if run["stage"] not in TRAINING_STAGES:
         return
     directory = run_directory(root, run["id"], run["attempt"])
     checkpoints = directory / "published-checkpoints"
@@ -178,19 +200,20 @@ def register_checkpoints(connection, root, run):
         "SELECT step FROM asset_version WHERE source_run_id = %s AND source_attempt = %s AND format = 'checkpoint'",
         (run["id"], run["attempt"]),
     ).fetchall()}
-    metadata = {"input_versions": input_snapshot(connection, run)}
+    inputs = input_snapshot(connection, run)
     ordered = sorted((path for path in paths if path.name.removeprefix("checkpoint-").isdigit()),
                      key=lambda item: int(item.name.removeprefix("checkpoint-")))
     for path in ordered:
-        try:
-            step = int(path.name.removeprefix("checkpoint-"))
-            if step in seen or json.loads((path / "commit.json").read_text(encoding="utf-8"))["step"] != step:
-                continue
-        except (OSError, ValueError, KeyError):
+        step = int(path.name.removeprefix("checkpoint-"))
+        if step in seen:
+            continue
+        commit = checkpoint_manifest(path)
+        if commit is None:
             continue
         add_version(connection, asset_id=output_collection(run, "model"),
                     version_id=uuid5(run["id"], f"{run['attempt']}:checkpoint:{step}"), owner_id=run["owner_id"],
                     kind="model", name=f"{run['stage']} · {str(run['id'])[:8]}", format="checkpoint",
                     path=path.relative_to(root).as_posix(), run_id=run["id"], attempt=run["attempt"], step=step,
-                    metadata=metadata)
+                    metadata={"input_versions": inputs, "training_method": commit["training_method"],
+                              "objective": commit["objective"]})
         seen.add(step)

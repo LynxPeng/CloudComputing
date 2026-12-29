@@ -1,12 +1,12 @@
 """Finite scalar records and spike-preserving chart series (no torch dependency)."""
 import json
 import math
-from collections import deque
 
 # Unknown numeric trainer metrics remain discoverable with their original names.
 METADATA = {
     'loss': ('训练损失', 'loss', '训练日志区间平均损失'),
     'eval_loss': ('验证损失', 'loss', '验证集平均损失'),
+    'eval_masked_accuracy': ('验证掩码准确率', 'loss', '只计入掩码目标词元，取值范围 0 至 1'),
     'grad_norm': ('裁剪前梯度 L2 范数', 'gradient', 'Trainer 返回的裁剪前全局梯度范数'),
     'grad_norm_post_clip': ('裁剪后梯度 L2 范数', 'gradient', '优化器更新前、裁剪后梯度'),
     'grad_rms': ('梯度 RMS', 'gradient', '有梯度参数元素的均方根，裁剪后'),
@@ -53,18 +53,18 @@ def iter_records(path):
             yield index + 1, finite_record(row) if isinstance(row, dict) else None
 
 
-def read_records(path, after=None, limit=500):
-    rows = deque(maxlen=limit) if after is None else []
-    cursor = after or 0
+def read_records(path, after=0, limit=500):
+    rows = []
+    cursor = after
     for position, row in iter_records(path):
-        if after is not None and position <= after:
+        if position <= after:
             continue
         cursor = position
         if row is not None:
             rows.append(row)
-        if after is not None and len(rows) >= limit:
+        if len(rows) >= limit:
             break
-    return list(rows), cursor
+    return rows, cursor
 
 
 def downsample(points, maximum):

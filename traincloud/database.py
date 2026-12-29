@@ -1,5 +1,6 @@
 """Durable experiment and task records shared by the API and controller."""
 
+from graphlib import TopologicalSorter
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -8,6 +9,64 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from traincloud import catalog, tenancy
+
+
+def virtual_output(row, version_id=None):
+    return {"task_id": row["id"], "format": catalog.OUTPUTS[row["stage"]][1], "version_id": version_id}
+
+
+def task_graph(connection, experiment_id, *, validate=False):
+    """Group by dependency depth for display. No execution barrier between layers."""
+    from traincloud.masked_lm import check_objective
+
+    rows = connection.execute("""
+        SELECT r.*,
+          (SELECT v.metadata->>'objective' FROM run_asset_input i JOIN asset_version v ON v.id=i.version_id
+           WHERE i.run_id=r.id AND i.slot='model') AS model_objective,
+          COALESCE((SELECT jsonb_object_agg(slot, source_run_id) FROM run_task_input WHERE run_id=r.id), '{}') AS input_tasks,
+          (SELECT v.id FROM asset_version v WHERE v.source_run_id=r.id AND v.source_attempt=r.attempt
+             AND v.format <> 'checkpoint' AND r.status='succeeded' AND NOT (v.metadata ? 'promoted_from_version_id')
+             LIMIT 1) AS version_id
+        FROM run r WHERE pipeline_id=%s ORDER BY position""", (experiment_id,)).fetchall()
+    by_id = {str(row["id"]): row for row in rows}
+    graph = TopologicalSorter()
+    for key, row in by_id.items():
+        row["experiment_id"] = row.pop("pipeline_id")
+        row["virtual_output"] = virtual_output(row, row.pop("version_id"))
+        parents = set(row["input_tasks"].values())
+        if not parents <= by_id.keys():
+            raise ValueError("依赖必须来自同一队列")
+        graph.add(key, *parents)
+    graph.prepare()
+    goals = {}
+    layer = 0
+    while graph.is_active():
+        ready = graph.get_ready()
+        for key in ready:
+            row = by_id[key]
+            row["layer"] = layer
+            model = row.pop("model_objective") or goals.get(row["input_tasks"].get("model"))
+            if validate:
+                for slot in ("model", "baseline"):
+                    source = row["input_tasks"].get(slot)
+                    if source:
+                        check_objective(goals[source], row["stage"], row["config"])
+            config = row["config"]
+            if row["stage"] == "prepare-model":
+                model = "masked_lm" if config.get("architecture") == "bert_mlm" else "causal_lm"
+            elif row["stage"] in {"sft", "grpo"}:
+                model = "causal_lm"
+            elif row["stage"] in {"pretrain", "continue-pretrain"}:
+                if "mlm_probability" in config:
+                    model = "masked_lm"
+                elif config.get("objective", "auto") != "auto":
+                    model = config["objective"]
+            goals[key] = model
+            if row["virtual_output"]["format"] in {"model", "model_config"}:
+                row["virtual_output"]["objective"] = model
+        graph.done(*ready)
+        layer += 1
+    return rows
 
 
 class Database:
@@ -32,7 +91,7 @@ class Database:
 
     def create_experiment_row(self, connection, name: str, owner_id: UUID):
         return connection.execute(
-            "INSERT INTO pipeline (id, name, owner_id) VALUES (%s, %s, %s) RETURNING id, name, owner_id, created_at",
+            "INSERT INTO pipeline (id, name, owner_id) VALUES (%s, %s, %s) RETURNING *",
             (uuid4(), name, owner_id),
         ).fetchone()
 
@@ -41,37 +100,52 @@ class Database:
             return None
         lock = " FOR UPDATE SKIP LOCKED" if skip_locked else " FOR UPDATE"
         return connection.execute(
-            "SELECT id, name, owner_id, created_at FROM pipeline WHERE id = %s AND (%s::uuid IS NULL OR owner_id = %s)" + lock,
+            "SELECT * FROM pipeline WHERE id = %s AND (%s::uuid IS NULL OR owner_id = %s)" + lock,
             (experiment_id, owner_id, owner_id),
         ).fetchone()
 
     def insert_task(self, connection, *, experiment_id, owner_id, stage, config, inputs, upstream, output_asset_id,
-                    resources=None):
-        position = 0
-        if experiment_id is not None:
+                    resources, replace=None):
+        state = "draft" if experiment_id else "waiting"
+        if experiment_id:
+            connection.execute("UPDATE pipeline SET revision=revision+1 WHERE id=%s", (experiment_id,))
+        values = (Jsonb(config), output_asset_id, Jsonb(resources))
+        if replace:
+            run_id, position = replace["id"], replace["position"]
+            self.detach_inputs(connection, run_id)
+            connection.execute("""UPDATE run SET config=%s, output_asset_id=%s, resources=%s, updated_at=now()
+                                  WHERE id=%s""", (*values, run_id))
+        else:
+            run_id = uuid4()
             position = connection.execute(
                 "SELECT COALESCE(MAX(position), -1) + 1 AS next FROM run WHERE pipeline_id = %s",
                 (experiment_id,),
-            ).fetchone()["next"]
-        run_id = uuid4()
-        connection.execute(
-            """INSERT INTO run (id, pipeline_id, position, stage, config, owner_id, output_asset_id, resources)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-            (run_id, experiment_id, position, stage, Jsonb(config), owner_id, output_asset_id,
-             Jsonb(resources) if resources is not None else None),
-        )
+            ).fetchone()["next"] if experiment_id else 0
+            connection.execute(
+                """INSERT INTO run (id, pipeline_id, position, stage, owner_id, status, config, output_asset_id, resources)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (run_id, experiment_id, position, stage, owner_id, state, *values),
+            )
         catalog.attach_inputs(connection, run_id, inputs)
         with connection.cursor() as cursor:
             cursor.executemany(
                 "INSERT INTO run_task_input (run_id, slot, source_run_id) VALUES (%s, %s, %s)",
                 [(run_id, slot, source_id) for slot, source_id in upstream.items()],
             )
-        return {"id": run_id, "experiment_id": experiment_id, "position": position, "stage": stage, "status": "waiting"}
+        row = {"id": run_id, "experiment_id": experiment_id, "position": position, "stage": stage, "status": state}
+        row["virtual_output"] = virtual_output(row)
+        row["input_tasks"] = upstream
+        return row
+
+    @staticmethod
+    def detach_inputs(connection, run_id):
+        connection.execute("DELETE FROM run_task_input WHERE run_id=%s", (run_id,))
+        connection.execute("DELETE FROM run_asset_input WHERE run_id=%s", (run_id,))
 
     def list_experiments(self, owner_id: UUID | None, limit=100, offset=0):
         with self.connect() as connection:
             return connection.execute(
-                """SELECT p.id, p.name, p.created_at, count(r.id) AS task_count,
+                """SELECT p.*, count(r.id) AS task_count,
                           count(r.id) FILTER (WHERE r.status = 'succeeded') AS succeeded_count
                    FROM pipeline AS p LEFT JOIN run AS r ON r.pipeline_id = p.id
                    WHERE (%s::uuid IS NULL OR p.owner_id = %s)
@@ -81,19 +155,14 @@ class Database:
 
     def experiment(self, experiment_id: UUID, owner_id: UUID | None):
         with self.connect() as connection:
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             exp = connection.execute(
-                "SELECT id, name, owner_id, created_at FROM pipeline WHERE id = %s AND (%s::uuid IS NULL OR owner_id = %s)",
+                "SELECT * FROM pipeline WHERE id = %s AND (%s::uuid IS NULL OR owner_id = %s)",
                 (experiment_id, owner_id, owner_id),
             ).fetchone()
             if exp is None:
                 return None
-            rows = connection.execute(
-                "SELECT * FROM run WHERE pipeline_id = %s ORDER BY position",
-                (experiment_id,),
-            ).fetchall()
-            for row in rows:
-                row["experiment_id"] = row.pop("pipeline_id")
-            exp["tasks"] = rows
+            exp["tasks"] = task_graph(connection, experiment_id)
             return exp
 
     def run(self, run_id: UUID, owner_id: UUID | None):
@@ -120,10 +189,7 @@ class Database:
                 state = "canceling"
             return state
 
-    def retry(self, run_id: UUID, owner_id: UUID | None, root: Path, resume: bool):
-        from traincloud.artifacts import run_directory
-        from traincloud.training import complete_checkpoint
-
+    def retry(self, run_id: UUID, owner_id: UUID, resume: bool):
         with self.connect() as connection:
             candidate = self._scoped_run(connection, run_id, owner_id)
             if candidate is None:
@@ -137,28 +203,15 @@ class Database:
             if run["attempt"] >= 999999:
                 raise ValueError("This task has reached the supported attempt count")
             tenancy.settle(connection, run_id, run["status"])
-            if queue and connection.execute(
-                """SELECT 1 FROM run WHERE pipeline_id = %s AND position > %s
-                   AND (job_uid IS NOT NULL OR attempt > 1) LIMIT 1""",
-                (run["pipeline_id"], run["position"]),
-            ).fetchone():
-                raise ValueError("The queue has already advanced. Add a new task to continue.")
             checkpoint = None
             if resume:
                 published = connection.execute(
                     """SELECT storage_path FROM asset_version WHERE source_run_id = %s AND format = 'checkpoint'
                        ORDER BY source_attempt DESC, step DESC LIMIT 1""", (run_id,),
                 ).fetchone()
-                if published:
-                    checkpoint = published["storage_path"]
-            if resume and checkpoint is None:
-                for old_attempt in range(run["attempt"], 0, -1):
-                    checkpoint = complete_checkpoint(run_directory(root, run_id, old_attempt) / "checkpoints")
-                    if checkpoint is not None:
-                        break
-                if checkpoint is None:
-                    raise ValueError("No complete checkpoint is available. Choose a fresh retry.")
-                checkpoint = checkpoint.relative_to(root).as_posix()
+                if not published:
+                    raise ValueError("No registered checkpoint is available. Choose a fresh retry.")
+                checkpoint = published["storage_path"]
             connection.execute(
                 """INSERT INTO run_attempt (run_id, attempt, status, job_uid, message, result, resume_checkpoint)
                    SELECT id, attempt, status, job_uid, message, result, resume_checkpoint FROM run WHERE id = %s
@@ -169,9 +222,16 @@ class Database:
                    result = NULL, message = NULL, resume_checkpoint = %s, updated_at = now() WHERE id = %s""",
                 (checkpoint, run_id),
             )
-            connection.execute(
-                """UPDATE run SET status = 'waiting', message = NULL, updated_at = now()
-                   WHERE pipeline_id = %s AND position > %s AND status = 'blocked'""",
-                (run["pipeline_id"], run["position"]),
-            )
+            if queue:
+                connection.execute("""
+                    WITH RECURSIVE affected(id) AS (
+                        SELECT %s::uuid UNION
+                        SELECT i.run_id FROM affected a JOIN run_task_input i ON i.source_run_id=a.id
+                    ), unavailable(id) AS (
+                        SELECT id FROM run WHERE pipeline_id=%s AND status IN ('failed','canceled') UNION
+                        SELECT i.run_id FROM unavailable u JOIN run_task_input i ON i.source_run_id=u.id
+                    )
+                    UPDATE run SET status='waiting', message=NULL, updated_at=now()
+                    WHERE status='blocked' AND id IN (SELECT id FROM affected EXCEPT SELECT id FROM unavailable)
+                    """, (run_id, queue["id"]))
             return run["attempt"] + 1

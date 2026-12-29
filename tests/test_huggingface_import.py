@@ -6,7 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 from pydantic import ValidationError
 from traincloud.huggingface_import import ModelImport, DatasetImport, import_dataset
-from traincloud.jobs import JobSettings, training_job
+from traincloud.jobs import JobSettings, TaskResources, training_job
 
 
 class HubImportTests(unittest.TestCase):
@@ -20,7 +20,8 @@ class HubImportTests(unittest.TestCase):
             DatasetImport(repo_id='owner/data', splits={'test':'test'})
 
     def test_import_jobs_use_network_worker_but_no_gpu(self):
-        job = training_job(uuid4(),1,'import-model',JobSettings('ns','data','pvc','gpu',training_image='train'))
+        job = training_job(uuid4(),1,'import-model',JobSettings('ns','data','pvc','gpu',training_image='train'),
+                           TaskResources(cpu_cores=1, memory_mib=2048, disk_mib=4096))
         container = job['spec']['template']['spec']['containers'][0]
         self.assertEqual(container['image'], 'train')
         self.assertNotIn('gpu', container['resources']['limits'])
@@ -30,7 +31,9 @@ class HubImportTests(unittest.TestCase):
         settings = JobSettings('ns','data','pvc','gpu',training_image='train',
                                import_environment={'HTTPS_PROXY':'http://proxy:8080'})
         for stage in ('import-model','pretrain'):
-            job = training_job(uuid4(),1,stage,settings)
+            spec = TaskResources(cpu_cores=1, memory_mib=2048, disk_mib=4096,
+                                 gpu_resource="gpu" if stage == "pretrain" else None)
+            job = training_job(uuid4(), 1, stage, settings, spec)
             env = job['spec']['template']['spec']['containers'][0]['env']
             self.assertEqual(any(item['name']=='HTTPS_PROXY' for item in env), stage=='import-model')
 

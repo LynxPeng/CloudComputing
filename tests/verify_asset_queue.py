@@ -5,7 +5,7 @@ import sys
 import time
 from urllib.request import Request
 
-from verify_session import session_opener
+from verify_session import session_opener, upload_dataset
 
 
 def verify(base):
@@ -13,9 +13,7 @@ def verify(base):
 
     def call(path, data=None):
         headers = {"Content-Type": "application/json"}
-        if isinstance(data, bytes):
-            headers = {"Content-Type": "application/x-ndjson"}
-        elif data is not None:
+        if data is not None:
             data = json.dumps(data).encode()
         with session.open(Request(base + "/api" + path, data, headers), timeout=15) as result:
             return json.load(result)
@@ -48,18 +46,20 @@ def verify(base):
 
     data = [{"text": f"Example {i} studies small language models and their inputs.",
              "prompt": f"Give the example number {i}.", "completion": str(i)} for i in range(32)]
-    raw = call("/datasets?name=Checkpoint+fork+corpus", "\n".join(map(json.dumps, data)).encode())["version_id"]
+    raw = upload_dataset(session, base, data, "Checkpoint fork corpus")["version_id"]
     original_queue = queue("Assets: original queue")
     split_options = {"fields": {"text": "text", "prompt": "prompt", "completion": "completion"},
                      "validation_fraction": .125, "test_fraction": .125}
     prepared = submit("prepare-data", {"source": raw}, split_options, original_queue)
     vocab = submit("prepare-model", {"dataset": {"task_id": prepared}}, {
-        "gpt2": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64},
+        "shape": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64},
         "vocab_size": 300, "sequence_length": 64,
     }, original_queue)
     source = submit("pretrain", {"model": {"task_id": vocab}, "dataset": {"task_id": prepared}},
                     {"steps": 900, "save_steps": 100, "sequence_length": 64}, original_queue)
     queued = submit("prepare-data", {"source": raw}, split_options, original_queue)
+    assert all(t["status"] == "draft" for t in call(f"/experiments/{original_queue}")["tasks"])
+    call(f"/experiments/{original_queue}/start", {"max_parallelism": 2})
     print(json.dumps({"experiment": original_queue, "source": source, "queued": queued}), flush=True)
 
     def live_checkpoint(row):
@@ -68,11 +68,13 @@ def verify(base):
         return next((v for v in row["outputs"] if v["format"] == "checkpoint"), None) if row["status"] == "running" else None
 
     checkpoint = wait(source, live_checkpoint)
-    assert task(queued)["status"] == "waiting", task(queued)
+    assert task(queued)["status"] in {"submitted", "pending", "running", "succeeded"}, task(queued)
     dataset = output(prepared, "prepared_dataset")["id"]
     resume = submit("pretrain", experiment=queue("Assets: resume branch"), resume_checkpoint_id=checkpoint["id"])
     sft = submit("sft", {"model": checkpoint["id"], "dataset": dataset}, {"steps": 4, "save_steps": 2},
                  queue("Assets: weights branch"))
+    for branch in (resume, sft):
+        call(f"/experiments/{task(branch)['experiment_id']}/start", {})
     print(json.dumps({"shared_checkpoint": checkpoint["id"], "step": checkpoint["step"], "resume": resume,
                       "weights_branch": sft}), flush=True)
 

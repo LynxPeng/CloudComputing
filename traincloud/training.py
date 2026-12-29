@@ -1,13 +1,12 @@
-"""PyTorch execution for causal pretraining, continued training and SFT."""
+"""PyTorch execution for language model pretraining, continued training and SFT."""
 
 import json
 import math
 import os
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
-from traincloud.artifacts import artifact_path, snapshot_checkpoint, write_json
+from traincloud.artifacts import artifact_path, checkpoint_manifest, latest_checkpoint, snapshot_checkpoint, write_json
 from traincloud.prepare_model import dataset_for, dimension
 from traincloud.training_samples import causal_samples, instruction_samples, load_causal_tokenizer, load_rows
 
@@ -27,23 +26,7 @@ def select_model(root, asset, *, allow_initialize=False):
     return artifact_path(root, asset["path"]), initialize, asset["id"]
 
 
-def is_complete_checkpoint(path):
-    required = {"trainer_state.json", "optimizer.pt", "scheduler.pt", "commit.json"}
-    if (path / "rng_state_0.pth").exists() or (path / "rng_state_1.pth").exists():
-        required.update({"rng_state_0.pth", "rng_state_1.pth"})
-    else:
-        required.add("rng_state.pth")
-    return (path.is_dir() and path.name.removeprefix("checkpoint-").isdigit()
-            and all((path / name).is_file() for name in required)
-            and ((path / "model.safetensors").is_file() or (path / "model.safetensors.index.json").is_file()))
-
-
-def complete_checkpoint(directory):
-    available = [path for path in directory.glob("checkpoint-*") if is_complete_checkpoint(path)]
-    return max(available, key=lambda path: int(path.name.removeprefix("checkpoint-")), default=None)
-
-
-def training_recorder(output, checkpoints, publish=False):
+def training_recorder(output, checkpoints, *, method="full", objective="causal_lm"):
     import torch
     from transformers import TrainerCallback
 
@@ -151,8 +134,8 @@ def training_recorder(output, checkpoints, publish=False):
                 if torch.distributed.get_rank() != 0:
                     return
             path = checkpoints / f"checkpoint-{state.global_step}"
-            write_json(path / "commit.json", {"step": state.global_step})
-            if publish and is_complete_checkpoint(path):
+            write_json(path / "commit.json", {"step": state.global_step, "training_method": method, "objective": objective})
+            if checkpoint_manifest(path):
                 snapshot_checkpoint(path, output / "published-checkpoints")
 
     return Recorder()
@@ -160,8 +143,9 @@ def training_recorder(output, checkpoints, publish=False):
 
 def run_training(root, output, request):
     import torch
-    from transformers import (AutoConfig, AutoModelForCausalLM, Trainer,
+    from transformers import (AutoConfig, AutoModelForCausalLM, AutoModelForMaskedLM, Trainer,
                               TrainingArguments, set_seed)
+    from traincloud.masked_lm import MaskedSamples, check_objective, encoder_samples, objective
 
     config, stage = request["config"], request["stage"]
     from traincloud.training_config import validate_training, trainer_options
@@ -170,19 +154,34 @@ def run_training(root, output, request):
     if not use_cpu and not torch.cuda.is_available():
         raise RuntimeError("A CUDA device must be available for GPU training")
     set_seed(dimension(config, "seed", 42, 0, 2**31 - 1))
-    inputs = request.get("inputs", {})
+    inputs = request["inputs"]
     source, random_init, parent = select_model(root, inputs.get("model"), allow_initialize=stage == "pretrain")
+    model_config = AutoConfig.from_pretrained(source, local_files_only=True, trust_remote_code=False)
+    goal = objective(model_config.to_dict())
+    check_objective(goal, stage, config)
+    masked = goal == "masked_lm"
+    probability = config.get("mlm_probability", .15) if masked else None
     tokenizer = load_causal_tokenizer(source)
-    if tokenizer.eos_token_id is None:
+    if not masked and tokenizer.eos_token_id is None:
         raise ValueError("The tokenizer must define an EOS token")
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
+    factory = AutoModelForMaskedLM if masked else AutoModelForCausalLM
     if random_init:
-        model_config = AutoConfig.from_pretrained(source, local_files_only=True, trust_remote_code=False)
-        model = AutoModelForCausalLM.from_config(model_config, trust_remote_code=False)
+        model = factory.from_config(model_config, trust_remote_code=False)
     else:
-        model = AutoModelForCausalLM.from_pretrained(source, local_files_only=True, trust_remote_code=False)
-    budget("MAX_MODEL_PARAMETERS", model.num_parameters())
+        model, loading = factory.from_pretrained(source, local_files_only=True, trust_remote_code=False,
+                                                 output_loading_info=True)
+        if masked and loading["missing_keys"]:
+            raise ValueError("Missing masked_lm weights")
+    parameters = model.num_parameters()
+    budget("MAX_MODEL_PARAMETERS", parameters)
+    method = config.get("training_method", "full")
+    adapter = None
+    if method != "full":
+        from traincloud.adapters import AdapterTrainer, apply_adapters
+        adapter = apply_adapters(model, config)
+        Trainer = AdapterTrainer
     model.config.use_cache = False
     model_limit = min(4096, getattr(model.config, "max_position_embeddings", 4096))
     context = dimension(config, "sequence_length", min(128, model_limit), 8, model_limit)
@@ -198,7 +197,8 @@ def run_training(root, output, request):
         if (preflight["dataset"], preflight["sequence_length"], preflight["text_field"]) == (
             dataset.relative_to(root).as_posix(), context, text_field,
         ):
-            cache = source.parent / "causal-samples"
+            if preflight.get("objective", "causal_lm") == goal:
+                cache = source.parent / ("masked-samples" if masked else "causal-samples")
 
     def encode(text):
         return tokenizer.encode(text, add_special_tokens=False, verbose=False)
@@ -215,6 +215,10 @@ def run_training(root, output, request):
         tokenizer.chat_template = config["chat_template"]
 
     def samples(split):
+        if masked:
+            items = (list(load_rows(cache / f"{split}.jsonl")) if cache else
+                     encoder_samples(load_rows(dataset / f"{split}.jsonl"), encode, tokenizer, context, text_field))
+            return MaskedSamples(items, tokenizer, probability, config.get("seed", 42), training=split == "train")
         if cache is not None:
             return [{**row, "labels": row["input_ids"]} for row in load_rows(cache / f"{split}.jsonl")]
         rows = load_rows(dataset / f"{split}.jsonl")
@@ -259,11 +263,20 @@ def run_training(root, output, request):
         argument_type = CpuDDPArguments
     args = argument_type(output_dir=str(checkpoints), use_cpu=use_cpu,
                          **trainer_options(stage, config, has_validation=bool(validation)))
-    recorder = training_recorder(output, checkpoints, request.get("publish_checkpoints", False))
+    recorder = training_recorder(output, checkpoints, method=method, objective=goal)
+    def masked_metrics(prediction):
+        valid = prediction.label_ids != -100
+        return {"masked_accuracy": float((prediction.predictions[valid] == prediction.label_ids[valid]).mean())}
+
     trainer = Trainer(model=model, processing_class=tokenizer, args=args, data_collator=collate,
+                      compute_metrics=masked_metrics if masked else None,
+                      preprocess_logits_for_metrics=(lambda logits, labels: logits.argmax(-1)) if masked else None,
                       train_dataset=train, eval_dataset=validation or None,
                       callbacks=[recorder])
+    if adapter:
+        trainer.adapter_identity = {"method": method, "base": str(parent), "settings": json.dumps(adapter, sort_keys=True)}
     effective = record_effective_config(output, trainer, config, sequence_length=context,
+                                       training_method=method, adapter=adapter, objective=goal, mlm_probability=probability,
                                        train_samples=len(train), validation_samples=len(validation),
                                        text_field=text_field if stage != 'sft' else None,
                                        prompt_template=config.get('prompt_template', '{prompt}\n') if stage == 'sft' else None,
@@ -276,16 +289,17 @@ def run_training(root, output, request):
         if not trainer.is_world_process_zero():
             return
     bundle = output / "model"
-    model.config.use_cache = True
+    model.config.use_cache = not masked
     trainer.save_model(bundle)
     tokenizer.save_pretrained(bundle)
-    checkpoint = complete_checkpoint(checkpoints)
+    checkpoint = latest_checkpoint(output)
     if checkpoint is None:
         raise RuntimeError("Training finished without a complete checkpoint")
     return {**evidence, "model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
-            "architecture": model.config.model_type,
+            "architecture": "bert_mlm" if masked else model.config.model_type, "objective": goal, "context_length": model_limit,
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
-            "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
+            "first_step": recorder.first_step, "parameters": parameters, "effective_config": effective,
+            "training_method": method, "trainable_parameters": adapter["trainable_parameters"] if adapter else parameters,
             "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),
             "sample_source": "hdfs" if use_hdfs else "prepared_cache" if cache is not None else "tokenized_on_worker",
             "device": "cpu" if use_cpu else torch.cuda.get_device_name(0)}

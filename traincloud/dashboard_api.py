@@ -16,7 +16,7 @@ def overview(request: Request, account: SignedIn):
         tasks = {r['status']: r['count'] for r in conn.execute(
             'SELECT status, count(*) FROM run WHERE (%s::uuid IS NULL OR owner_id=%s) GROUP BY status', scope)}
         total = sum(tasks.values())
-        tasks = {status: tasks.get(status, 0) for status in ['waiting','submitted','pending','running','succeeded','failed','canceling','canceled','blocked']}
+        tasks = {status: tasks.get(status, 0) for status in ['draft','waiting','submitted','pending','running','succeeded','failed','canceling','canceled','blocked']}
         tasks['total'] = total
         experiment_count = conn.execute("SELECT count(*) FROM pipeline WHERE (%s::uuid IS NULL OR owner_id=%s)", scope).fetchone()['count']
         versions = conn.execute('SELECT count(*) FROM asset_version v JOIN asset a ON a.id=v.asset_id WHERE (%s::uuid IS NULL OR a.owner_id=%s)', scope).fetchone()['count']

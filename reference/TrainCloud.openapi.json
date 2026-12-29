@@ -3,7 +3,7 @@
   "info": {
     "title": "TrainCloud",
     "version": "0.1.0",
-    "description": "登录及写请求需携带 X-TrainCloud-Request: 1。登录、业务请求和退出应始终使用同一 X-TrainCloud-Portal 值。user 和 admin 分别选择独立的用户端和管理端 Cookie，省略该头的 API 客户端使用独立的 traincloud_session。下载链接可通过 portal 查询参数指定入口。服务端校验会话、角色及资源归属。",
+    "description": "写请求需携带 X-TrainCloud-Request: 1。登录、业务请求和退出必须使用同一 X-TrainCloud-Portal 值。user 和 admin 分别选择独立的用户端和管理端 Cookie。原生下载链接可通过 portal 查询参数指定入口。服务端校验会话、角色及资源归属。",
     "contact": {
       "name": "TrainCloud contributors（请通过 GitHub Issues 反馈）",
       "url": "https://github.com/LynxPeng/CloudComputing/issues",
@@ -30,9 +30,6 @@
   ],
   "security": [
     {
-      "TrainCloudSession": []
-    },
-    {
       "TrainCloudUserSession": []
     },
     {
@@ -48,15 +45,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -143,7 +141,7 @@
             }
           }
         },
-        "description": "使用邮箱和密码登录。指定入口时，角色不符返回 403，原有会话保持不变。",
+        "description": "使用邮箱和密码登录。角色与所选入口不符时返回 403，原有会话保持不变。",
         "tags": [
           "登录与会话"
         ],
@@ -176,7 +174,7 @@
             }
           }
         },
-        "description": "返回当前账号。旧账号绑定邮箱前 email 为空。",
+        "description": "返回当前入口的账号资料，包括已登记的邮箱。",
         "tags": [
           "登录与会话"
         ],
@@ -184,15 +182,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ]
       },
@@ -269,15 +268,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -323,15 +323,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -399,15 +400,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ]
       },
@@ -502,15 +504,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -782,16 +785,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "traincloud_resend",
-            "in": "cookie",
-            "required": true,
-            "description": "首次注册成功时自动保存，不能用于激活或登录。",
-            "schema": {
-              "type": "string",
-              "writeOnly": true
-            }
           }
         ],
         "security": []
@@ -961,15 +954,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1083,15 +1077,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1190,15 +1185,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -1239,15 +1235,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1317,7 +1314,7 @@
             "description": "文件超限"
           }
         },
-        "description": "限管理员。新建时不传 id，默认不上架。编辑传 id 与 version，保留上架状态。架构需 recipe。数据集传 ready 状态的 upload_id，重复保存同一会话返回首次结果。兼容小文件传入 16 MiB 内的 content，不能与 upload_id 同时提供。仅改说明时省略两者。",
+        "description": "限管理员。新建时省略 id，默认不上架。编辑传 id 与 version，保留上架状态。架构需 recipe。新增或替换数据集文件时传 ready 状态的 upload_id，重复保存同一会话返回首次结果。仅改说明时省略 upload_id。",
         "tags": [
           "账号与集群管理"
         ]
@@ -1341,15 +1338,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1419,15 +1417,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -1455,7 +1454,7 @@
             "description": "需登录"
           }
         },
-        "description": "返回上架的因果语言模型架构、未划分的 JSONL 原始数据及样本预览。prepare-model 提交 gallery_id、gallery_version、architecture（对应 engine，支持 gpt2、bert、llama、qwen2）和 shape（n_head、n_layer、n_embd、n_positions），BERT 采用因果解码模式。管理员上传的公共数据 metadata.storage 为 hdfs。",
+        "description": "返回上架的模型架构、未划分的 JSONL 原始数据及样本预览。prepare-model 提交 gallery_id、gallery_version、architecture（对应 engine，支持 gpt2、bert、bert_mlm、llama、qwen2）和 shape（n_head、n_layer、n_embd、n_positions）。bert 保留因果解码模式，bert_mlm 使用双向掩码语言模型。管理员上传的公共数据 metadata.storage 为 hdfs。",
         "tags": [
           "资产与版本"
         ]
@@ -1489,15 +1488,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -1559,15 +1559,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -1599,7 +1600,7 @@
         "tags": [
           "资产与版本"
         ],
-        "description": "登录后查看离线官方测试模型与数据集，返回内容版本及来源。浏览不会创建个人资产。"
+        "description": "登录后查看离线官方模型及数据集。TinyStories、WikiText-2、中文百科、GSM8K、MMLU 和 C-Eval 提供小样本，metadata.source 标明来源与许可，metadata.import_config 可作为独立 import-dataset 任务配置。浏览不会创建个人资产。"
       }
     },
     "/api/examples/{example_id}/use": {
@@ -1628,6 +1629,20 @@
             "description": "对应示例的 revision，固定所选文件内容。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -1640,19 +1655,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "responses": {
@@ -1744,15 +1746,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -1807,15 +1810,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -1841,7 +1845,7 @@
         "tags": [
           "模型血缘"
         ],
-        "description": "列出模型系列及选中系列的节点。按实际输入、检查点和提升记录建立关系，未指定版本时选取最近更新的系列。官方示例根节点通过 example_id 标识来源。"
+        "description": "按实际输入、检查点和提升记录返回模型系列和节点，未指定版本时选取最近更新的系列。官方示例根节点通过 example_id 标识来源。训练节点标明全参数、LoRA 或 QLoRA 等实际训练方法。"
       }
     },
     "/api/assets/{asset_id}": {
@@ -1888,15 +1892,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -1940,6 +1945,20 @@
             "description": "资产集合的 UUID，可从资产列表获取。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -1952,19 +1971,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "requestBody": {
@@ -2083,15 +2089,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2139,15 +2146,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2193,6 +2201,20 @@
             "description": "资产版本的 UUID，可从版本列表获取。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -2205,19 +2227,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "requestBody": {
@@ -2291,20 +2300,28 @@
               ],
               "title": "Portal"
             },
-            "description": "下载时选择 user 或 admin 入口。与 X-TrainCloud-Portal 同时提供时，两者必须一致。"
+            "description": "原生下载入口。与 X-TrainCloud-Portal 请求头至少提供一项，两者并存时必须一致。"
           },
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
             "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
             "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
+              "anyOf": [
+                {
+                  "enum": [
+                    "admin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "指定下载入口。与 portal 查询参数至少提供一项，两者并存时必须一致。"
           }
         ],
         "responses": {
@@ -2383,6 +2400,20 @@
         ],
         "parameters": [
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -2395,22 +2426,9 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
-        "description": "创建实验队列。仅传 `name` 时创建空队列；同时传入 `tasks` 时在同一数据库事务中原子创建多个任务，后序任务可通过 `{\"task_index\": i}` 引用本批次前置任务的输出，实现端到端多阶段编排。"
+        "description": "创建草稿队列，可传入 1 至 32 个任务整体保存。输入可用 {\"task_index\": i} 引用本批较早的任务。返回 revision、tasks 和每项的 virtual_output。添加任务不会触发调度。"
       },
       "get": {
         "summary": "Experiments",
@@ -2444,15 +2462,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2478,7 +2497,7 @@
         "tags": [
           "实验队列"
         ],
-        "description": "列出当前账号可见的实验队列（按创建时间倒序），返回各实验的任务总数与已完成数量。"
+        "description": "按创建时间倒序列出可见队列。started_at 为 null 表示草稿。另含 owner_id、max_parallelism、revision、task_count 和 succeeded_count。"
       }
     },
     "/api/experiments/{experiment_id}": {
@@ -2500,15 +2519,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2534,7 +2554,7 @@
         "tags": [
           "实验队列"
         ],
-        "description": "查询实验及其按位置排列的任务，查看每项任务的阶段、状态和依赖。"
+        "description": "按展示位置返回队列任务。input_tasks 按槽位给出依赖，layer 从零开始表示依赖深度，层间无同步屏障。virtual_output 给出 task_id、format 和成功后产生的 version_id，可推断模型目标时还包含 objective。"
       }
     },
     "/api/container-capacity": {
@@ -2545,15 +2565,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2621,15 +2642,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2695,6 +2717,20 @@
         ],
         "parameters": [
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -2707,22 +2743,9 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
-        "description": "提交独立任务并锁定输入版本。返回 202 表示已受理。resources 为每个容器的 cpu_cores、memory_mib 和 disk_mib。按训练 Schema 可指定 config.workers=2 启用双机 DDP，config.dataset_storage=hdfs 通过 HDFS 读取训练与验证集。完整恢复沿用原阶段、输入和配置。"
+        "description": "提交独立任务并锁定输入版本。返回 202 表示已受理。resources 为每个容器的 cpu_cores、memory_mib 和 disk_mib。按训练 Schema 可指定 config.workers=2 启用双机 DDP，config.dataset_storage=hdfs 通过 HDFS 读取训练与验证集。完整恢复沿用原阶段、输入和配置。继续预训练与 SFT 可选择 training_method 为 full、lora、qlora。双向 BERT 可预训练、继续预训练或按 masked_lm 评估。evaluate 的 config.metric 可选 perplexity、masked_lm、exact_match、f1、bleu、rouge、weighted、python、mmlu、ceval、gsm8k。max_samples 限制样本数。基准用 validation 或 test，C-Eval 默认 validation，few_shot 从 train 选同科目示例，prompt_style 取 compact 或 standard。python 限已开启插件的管理员，须提供 plugin_id 和 plugin_sha256。"
       }
     },
     "/api/tasks/{task_id}": {
@@ -2744,15 +2767,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2778,7 +2802,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。message 提示等待 Kueue 准入。成功任务按配置返回 result.distributed 各节点步数和参数摘要、result.hdfs 各数据分集路径、字节数及摘要。"
+        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。message 提示等待 Kueue 准入。成功任务按配置返回 result.distributed 各节点步数和参数摘要、result.hdfs 各分集路径、字节数及摘要。训练结果含实际训练方法与可训练参数量。评估结果含 primary_metric、higher_is_better、metrics、sample_only、available_samples 和可选 baseline。基准另含 metrics.subjects 分科结果，GSM8K 提供 unparsed 数量。"
       }
     },
     "/api/experiments/{experiment_id}/tasks": {
@@ -2798,6 +2822,20 @@
             "description": "实验的 UUID，由创建实验接口返回。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -2810,19 +2848,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "requestBody": {
@@ -2858,7 +2883,7 @@
         "tags": [
           "实验队列"
         ],
-        "description": "向 FIFO 队列末尾追加任务。输入可指定资产版本，也可引用同一队列中已有的上游任务。返回队列位置和任务 ID。 每个阶段可在 config 同级传 resources，指定 cpu_cores、memory_mib 和 disk_mib。与旧版 container_profile 互斥，均省略时沿用标准档。"
+        "description": "向本人未启动的队列加入草稿。输入可用版本 UUID 或 {\"task_id\": \"同队列任务 UUID\"} 引用虚拟结果。各任务独立填写 resources（cpu_cores、memory_mib、disk_mib）。返回任务 ID、状态、位置和 virtual_output。"
       }
     },
     "/api/overview": {
@@ -2882,15 +2907,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "description": "汇总可见资产、版本、队列和任务数量，返回近期任务、资产及最近七天的活动。"
@@ -2904,15 +2930,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -2955,15 +2982,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -3047,15 +3075,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ]
       }
@@ -3099,6 +3128,20 @@
         ],
         "parameters": [
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3111,19 +3154,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "description": "提交 Hugging Face 模型导入任务。返回任务 ID 后可查询下载进度，导入完成后使用登记的模型版本。 可在请求体顶层通过 resources 设置 CPU、内存和临时磁盘。"
@@ -3168,6 +3198,20 @@
         ],
         "parameters": [
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3180,19 +3224,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "description": "按指定仓库、数据划分和字段映射提交数据集导入任务，返回可查询进度的任务 ID。 可在请求体顶层通过 resources 设置 CPU、内存和临时磁盘。"
@@ -3217,15 +3248,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -3272,15 +3304,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -3306,7 +3339,7 @@
         "tags": [
           "训练配置"
         ],
-        "description": "查询指定阶段的训练参数 JSON Schema 和部署限制。已启用的 CPU 集群在预训练、继续预训练和 SFT 中提供 workers（1 或 2）和 dataset_storage（shared 或 hdfs）。"
+        "description": "查询指定阶段的训练参数 JSON Schema 和部署限制。预训练与继续预训练的 objective 为 auto、causal_lm 或 masked_lm，mlm_probability 只用于掩码建模。继续预训练与 SFT 的 training_method 默认为 full，选择 lora 或 qlora 后可设置 lora_rank、lora_alpha、lora_dropout、lora_targets。已启用的 CPU 集群在预训练、继续预训练和 SFT 中提供 workers（1 或 2）和 dataset_storage（shared 或 hdfs）。"
       }
     },
     "/api/tasks/{task_id}/training-config": {
@@ -3328,15 +3361,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -3404,6 +3438,20 @@
         ],
         "parameters": [
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3416,19 +3464,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "description": "管理员上传 Python 奖励源码。服务检查语法和模块级函数，返回插件 ID、源码摘要和函数名。部署需开启 Python 奖励。"
@@ -3477,6 +3512,20 @@
             "description": "追加版本的目标资产 UUID。目标须属于本人且类型匹配，省略时新建资产。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3489,19 +3538,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "responses": {
@@ -3522,6 +3558,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "已启用 HDFS，需使用分片上传。"
           }
         },
         "tags": [
@@ -3545,7 +3584,7 @@
             }
           }
         },
-        "description": "兼容小文件直传，单请求最大 16 MiB。启用 HDFS 时直接写入当前账号的私有目录，故障时拒绝上传。大文件使用 /api/datasets/uploads。未启用 HDFS 的独立部署沿用共享卷。"
+        "description": "仅用于未启用 HDFS 的共享卷部署，单请求最大 16 MiB。启用 HDFS 时请使用 /api/datasets/uploads 分片上传。"
       }
     },
     "/api/models": {
@@ -3591,6 +3630,20 @@
             "description": "追加版本的目标资产 UUID。目标须属于本人且类型匹配，省略时新建资产。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3603,19 +3656,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "user"
-              ]
-            }
           }
         ],
         "responses": {
@@ -3694,6 +3734,20 @@
             "description": "任务或流水线阶段的运行 UUID，重试时沿用同一 ID。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3706,27 +3760,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Traincloud-Portal"
-            },
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -3783,6 +3816,20 @@
             "description": "为 true 时尝试从完整检查点恢复，为 false 时从头执行。"
           },
           {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
             "name": "X-TrainCloud-Request",
             "in": "header",
             "required": true,
@@ -3795,27 +3842,6 @@
             },
             "example": "1",
             "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
-          },
-          {
-            "name": "X-TrainCloud-Portal",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Traincloud-Portal"
-            },
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
           }
         ],
         "responses": {
@@ -3841,7 +3867,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "仅任务所有者可以为失败或已取消的任务创建新一次执行。每次执行单独结算。队列已推进或任务状态不允许重试时返回 409。"
+        "description": "仅任务所有者可重试失败或已取消的任务。自动重新检查受阻的后继任务，独立分支保持原状态。每次执行单独结算。"
       }
     },
     "/api/tasks/{task_id}/metrics": {
@@ -3883,18 +3909,12 @@
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
               "title": "After"
             },
-            "description": "增量游标。传 0 从头读取，后续传上次的 next_cursor。省略时读取最新记录。"
+            "description": "读取该游标之后的记录。默认从 0 开始，下一页传上一页的 next_cursor。"
           },
           {
             "name": "limit",
@@ -3912,23 +3932,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "admin",
+                "user"
               ],
+              "type": "string",
               "title": "X-Traincloud-Portal"
             },
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -3954,7 +3967,7 @@
         "tags": [
           "训练监测"
         ],
-        "description": "读取一次执行的原始指标。不传 after 时返回最近的记录，增量读取时使用上次返回的 next_cursor。"
+        "description": "分页读取一次执行的原始指标。默认从首条记录开始，增量读取时使用上次返回的 next_cursor。"
       }
     },
     "/api/tasks/{task_id}/metrics/series": {
@@ -4061,23 +4074,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "admin",
+                "user"
               ],
+              "type": "string",
               "title": "X-Traincloud-Portal"
             },
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -4186,23 +4192,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "admin",
+                "user"
               ],
+              "type": "string",
               "title": "X-Traincloud-Portal"
             },
-            "description": "user 为用户端，admin 为管理端，省略使用独立 API 会话。"
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -4270,23 +4269,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "admin",
-                    "user"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "admin",
+                "user"
               ],
+              "type": "string",
               "title": "X-Traincloud-Portal"
             },
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -4350,7 +4342,7 @@
               ],
               "title": "Portal"
             },
-            "description": "下载时选择 user 或 admin 入口。与 X-TrainCloud-Portal 同时提供时，两者必须一致。"
+            "description": "原生下载入口。与 X-TrainCloud-Portal 请求头至少提供一项，两者并存时必须一致。"
           },
           {
             "name": "X-TrainCloud-Portal",
@@ -4371,7 +4363,7 @@
               ],
               "title": "X-Traincloud-Portal"
             },
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。"
+            "description": "指定下载入口。与 portal 查询参数至少提供一项，两者并存时必须一致。"
           }
         ],
         "responses": {
@@ -4457,15 +4449,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -4538,15 +4531,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -4626,15 +4620,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -4706,15 +4701,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -4760,15 +4756,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -4851,15 +4848,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -4932,15 +4930,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -4991,15 +4990,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -5034,15 +5034,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -5114,15 +5115,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           }
         ],
         "responses": {
@@ -5168,15 +5170,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -5259,15 +5262,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -5340,15 +5344,16 @@
           {
             "name": "X-TrainCloud-Portal",
             "in": "header",
-            "required": false,
-            "description": "user 选择用户端会话，admin 选择管理端会话，省略时选择独立 API 会话。",
+            "required": true,
             "schema": {
-              "type": "string",
               "enum": [
                 "admin",
                 "user"
-              ]
-            }
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
           },
           {
             "name": "X-TrainCloud-Request",
@@ -5388,6 +5393,443 @@
         "tags": [
           "数据与模型上传"
         ]
+      }
+    },
+    "/api/experiments/{experiment_id}/start": {
+      "post": {
+        "summary": "执行草稿队列",
+        "operationId": "start_queue_api_experiments__experiment_id__start_post",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            },
+            "description": "本人草稿队列的 UUID。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueStart",
+                "default": {
+                  "max_parallelism": 1
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "实验队列"
+        ],
+        "description": "一次启动整个非空草稿。max_parallelism 默认为 1，表示最多同时准入的任务数。建议携带已核对的 revision。版本过期、已启动或空队列返回 409。成功后锁定本批任务并返回 task_count。"
+      }
+    },
+    "/api/experiments/{experiment_id}/batch": {
+      "post": {
+        "summary": "原子追加一批草稿任务",
+        "operationId": "append_batch_api_experiments__experiment_id__batch_post",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            },
+            "description": "本人草稿队列的 UUID。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "实验队列"
+        ],
+        "description": "原子追加 1 至 32 个草稿任务，可以反复追加。通过 task_id 引用已加入的任务，或用从零开始的 task_index 引用本批次较早的任务。任意一项无效则整批回滚。返回 tasks。"
+      }
+    },
+    "/api/experiments/{experiment_id}/tasks/{task_id}": {
+      "put": {
+        "summary": "修改草稿任务，保留虚拟结果引用",
+        "operationId": "edit_task_api_experiments__experiment_id__tasks__task_id__put",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            },
+            "description": "本人草稿队列的 UUID。"
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            },
+            "description": "队列中已有的任务 UUID。"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            },
+            "description": "上次读取的队列版本，已变化则返回 409。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "实验队列"
+        ],
+        "description": "完整替换同一阶段的任务输入、参数和资源，保留任务 ID 和引用关系。可传 revision 防止覆盖新修改。循环依赖和下游模型目标冲突返回 422。"
+      },
+      "delete": {
+        "summary": "移除未被引用的草稿任务",
+        "operationId": "remove_task_api_experiments__experiment_id__tasks__task_id__delete",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            },
+            "description": "本人草稿队列的 UUID。"
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            },
+            "description": "队列中已有的任务 UUID。"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            },
+            "description": "上次读取的队列版本，已变化则返回 409。"
+          },
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "实验队列"
+        ],
+        "description": "移除未被其他任务引用的草稿，可传 revision 校验队列版本。已引用或已启动返回 409。"
+      }
+    },
+    "/api/evaluation/metrics": {
+      "post": {
+        "summary": "上传自定义评测函数",
+        "operationId": "upload_metric_api_evaluation_metrics_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricPlugin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "训练配置"
+        ],
+        "parameters": [
+          {
+            "name": "X-TrainCloud-Portal",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "admin",
+                "user"
+              ],
+              "type": "string",
+              "title": "X-Traincloud-Portal"
+            },
+            "description": "user 选择用户端会话，admin 选择管理端会话。"
+          },
+          {
+            "name": "X-TrainCloud-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "default": "1"
+            },
+            "example": "1",
+            "description": "写请求必须传入固定值 1，缺失或值不符时返回 403。此请求头不授予访问权限。"
+          }
+        ],
+        "description": "管理员上传 Python 评测函数。部署须显式开启 ALLOW_PYTHON_METRICS。返回 plugin_id、sha256 和可用函数列表。任务使用 metric=python，并指定 plugin_id、plugin_sha256、function 与可选 parameters。仅执行器调用函数，按关键字传入 predictions、references、rows、parameters，要求返回有限数值。"
       }
     }
   },
@@ -5475,14 +5917,7 @@
             "title": "Role"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Email"
           }
         },
@@ -5578,6 +6013,23 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PromoteRequest"
+      },
+      "MetricPlugin": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 32768,
+            "minLength": 1,
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "MetricPlugin",
+        "description": "A Python evaluation function executed only by an enabled evaluation worker."
       },
       "RewardPlugin": {
         "properties": {
@@ -5909,14 +6361,7 @@
             "title": "Role"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Email"
           },
           "created_at": {
@@ -6342,6 +6787,7 @@
             "enum": [
               "gpt2",
               "bert",
+              "bert_mlm",
               "llama",
               "qwen2"
             ],
@@ -6516,18 +6962,6 @@
               }
             ],
             "title": "Upload Id"
-          },
-          "content": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content",
-            "description": "新增或替换时上传的 UTF-8 JSONL 原文，最多 16 MiB"
           }
         },
         "additionalProperties": false,
@@ -6568,6 +7002,7 @@
             "enum": [
               "gpt2",
               "bert",
+              "bert_mlm",
               "llama",
               "qwen2"
             ],
@@ -7187,15 +7622,145 @@
           "fingerprint"
         ],
         "title": "PrivateStart"
+      },
+      "QueueBatch": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Tasks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "title": "QueueBatch"
+      },
+      "QueueStart": {
+        "properties": {
+          "max_parallelism": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Max Parallelism",
+            "default": 1
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "QueueStart"
+      },
+      "QueueItem": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "prepare-data",
+              "prepare-model",
+              "pretrain",
+              "continue-pretrain",
+              "sft",
+              "grpo",
+              "evaluate",
+              "import-model",
+              "import-dataset"
+            ],
+            "title": "Stage"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContainerResources"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "容器资源（CPU 核数、内存 MiB、临时磁盘 MiB），缺省使用阶段默认值"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "$ref": "#/components/schemas/TaskOutput"
+                },
+                {
+                  "$ref": "#/components/schemas/ExperimentTaskRef"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "source",
+                "dataset",
+                "model",
+                "baseline"
+              ]
+            },
+            "type": "object",
+            "title": "Inputs"
+          },
+          "output_asset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Asset Id"
+          },
+          "resume_checkpoint_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Checkpoint Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "QueueItem"
       }
     },
     "securitySchemes": {
-      "TrainCloudSession": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "traincloud_session",
-        "description": "未指定入口的 API 客户端使用，登录成功后由服务端设置。"
-      },
       "TrainCloudUserSession": {
         "type": "apiKey",
         "in": "cookie",
@@ -7233,7 +7798,7 @@
     },
     {
       "name": "实验队列",
-      "description": "创建实验，按提交顺序组织任务，并引用同一队列的上游输出。"
+      "description": "组装草稿、引用虚拟结果并显式启动。按依赖、并发上限和可用资源调度。"
     },
     {
       "name": "数据与模型上传",
@@ -7254,10 +7819,6 @@
     {
       "name": "训练任务",
       "description": "提交和查询独立任务，申请取消或重试已有任务。"
-    },
-    {
-      "name": "运行记录（兼容接口）",
-      "description": "保留 /api/runs 下的任务控制、指标、日志和模型导出接口。"
     },
     {
       "name": "租户与训练计费",

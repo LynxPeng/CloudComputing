@@ -122,7 +122,7 @@ def start_upload(body: UploadStart, request: Request, account: Admin):
         ).fetchone():
             raise HTTPException(409, "条目已变更，请刷新后重试")
         return conn.execute(f"""INSERT INTO gallery_upload
-            (id,owner_id,draft,filename,size,chunk_size,fingerprint) VALUES (%s,%s,%s,%s,%s,%s,%s)
+            (id,owner_id,scope,draft,filename,size,chunk_size,fingerprint) VALUES (%s,%s,'gallery',%s,%s,%s,%s,%s)
             RETURNING {UPLOAD_COLUMNS}""", (uuid4(), account.id, Jsonb(body.draft.model_dump()),
                                             body.filename, body.size, CHUNK_SIZE, body.fingerprint)).fetchone()
 
@@ -371,19 +371,3 @@ def complete(uid, request, account, background, scope):
                 conn.execute("UPDATE gallery_upload SET state='uploading',error=NULL WHERE id=%s", (uid,))
             background.add_task(finish_upload, db, uid)
     return {"id": uid}
-
-
-def store_small(db, owner, uid, raw, fmt, name, collection):
-    """The compatibility endpoint follows the same private storage boundary."""
-    digest = sha256(raw).hexdigest()
-    info = inspect_private([raw], fmt, len(raw))
-    metadata = dict(**info, bytes=len(raw), sha256=digest, source_format=fmt, storage="hdfs")
-    path = f"{hdfs.private_root(owner)}/{uid}-{digest}.{fmt}"
-    try:
-        with hdfs.tenant(owner, create=True):
-            hdfs.publish(raw, path, len(raw))
-            hdfs.download(path, None, digest)
-    except STORAGE_ERRORS as exc:
-        raise HTTPException(503, "个人 HDFS 写入或校验失败") from exc
-    with db.connect() as conn:
-        return register_private(conn, owner, uid, dict(name=name, collection_id=collection), metadata)

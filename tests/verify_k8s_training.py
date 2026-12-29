@@ -10,7 +10,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from verify_session import session_opener
+from verify_session import session_opener, upload_dataset
 
 
 def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
@@ -24,9 +24,6 @@ def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
         with session.open(Request(base + "/api" + path, data=data, headers={"Content-Type": content_type}), timeout=15) as response:
             return json.load(response)
 
-    def upload(rows):
-        return call("/datasets", "\n".join(map(json.dumps, rows)).encode(), "application/x-ndjson")["version_id"]
-
     def wait(experiment_id, time_limit=240):
         deadline = time.monotonic() + time_limit
         while time.monotonic() < deadline:
@@ -39,7 +36,9 @@ def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
         raise TimeoutError(f"Experiment {experiment_id} timed out: {rows}")
 
     def submit(name, tasks):
-        return call("/experiments", {"name": name, "tasks": tasks})["id"]
+        key = call("/experiments", {"name": name, "tasks": tasks})["id"]
+        call(f"/experiments/{key}/start", {})
+        return key
 
     def task_output(task_id, fmt):
         detail = call(f"/tasks/{task_id}")
@@ -48,7 +47,7 @@ def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
     def prepare(name, rows, fields):
         exp = submit(name, [{
             "stage": "prepare-data",
-            "inputs": {"source": upload(rows)},
+            "inputs": {"source": upload_dataset(session, base, rows)["version_id"]},
             "config": {"fields": fields, "validation_fraction": 0.2, "test_fraction": 0.2},
         }])
         done = wait(exp)[0]
@@ -59,7 +58,8 @@ def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
     instructions = prepare("验收数据：指令", [{"prompt": f"Choose the word for item {i}.",
                            "completion": ["red", "blue", "green"][i % 3]} for i in range(24)],
                            {"prompt": "prompt", "completion": "completion"})
-    training_raw = upload([{"text": f"Sentence {i}. Blue water and green grass."} for i in range(20)])
+    corpus = [{"text": f"Sentence {i}. Blue water and green grass."} for i in range(20)]
+    training_raw = upload_dataset(session, base, corpus)["version_id"]
     rewards = [{"type": "unique_characters"}]
     if not builtin_reward:
         source = "def reward(completions, parameters, **kwargs):\n    return [sum(map(ord, text)) % parameters['modulus'] for text in completions]\n"
@@ -70,7 +70,7 @@ def verify(base, lifecycle=False, builtin_reward=False, require_tracking=False,
         {"stage": "prepare-data", "inputs": {"source": training_raw},
          "config": {"fields": {"text": "text"}, "validation_fraction": 0.2, "test_fraction": 0.2}},
         {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}},
-         "config": {"gpt2": {"n_layer": 2, "n_embd": 64, "n_head": 4, "n_positions": 64},
+         "config": {"shape": {"n_layer": 2, "n_embd": 64, "n_head": 4, "n_positions": 64},
                     "vocab_size": 512, "sequence_length": 32}},
         {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}}, "config": steps},
         {"stage": "continue-pretrain", "inputs": {"dataset": domain, "model": {"task_index": 2}}, "config": steps},

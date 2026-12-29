@@ -5,7 +5,7 @@ import sys
 import time
 from urllib.request import Request
 
-from verify_session import session_opener
+from verify_session import session_opener, upload_dataset
 
 
 def main():
@@ -14,15 +14,14 @@ def main():
     base_url = (arguments[0] if arguments else "http://127.0.0.1:8000").rstrip("/")
     session = session_opener(base_url)
 
-    def call(path, data=None, content_type="application/json"):
-        request = Request(base_url + path, data=data, headers={"Content-Type": content_type})
+    def call(path, data=None):
+        request = Request(base_url + path, data=data, headers={"Content-Type": "application/json"})
         with session.open(request, timeout=10) as response:
             return json.load(response)
 
     assert call("/healthz") == {"status": "ok"}
     rows = [" Alpha ", "Alpha", "Beta", "Gamma", "Delta", ""]
-    raw = "\n".join(json.dumps({"source": item}) for item in rows).encode()
-    asset = call("/api/datasets", raw, content_type="application/x-ndjson")
+    asset = upload_dataset(session, base_url, ({"source": item} for item in rows))
     experiment = {
         "name": "Data Job verification",
         "tasks": [{"stage": "prepare-data", "inputs": {"source": asset["version_id"]}, "config": {
@@ -32,10 +31,11 @@ def main():
     }
     if verify_model:
         experiment["tasks"].append({"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}}, "config": {
-            "gpt2": {"n_layer": 2, "n_embd": 128, "n_head": 4, "n_positions": 64},
+            "shape": {"n_layer": 2, "n_embd": 128, "n_head": 4, "n_positions": 64},
             "vocab_size": 512,
         }})
     created = call("/api/experiments", json.dumps(experiment).encode())
+    call("/api/experiments/" + created["id"] + "/start", b"{}")
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         runs = call("/api/experiments/" + created["id"])["tasks"]

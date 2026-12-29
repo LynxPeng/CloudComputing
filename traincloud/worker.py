@@ -61,7 +61,7 @@ def execute(root, run_id, attempt, stage):
     if request["stage"] != stage:
         raise ValueError("Request stage does not match the Kubernetes Job")
 
-    inputs = request.get("inputs", {})
+    inputs = request["inputs"]
     if stage in {'import-model', 'import-dataset'}:
         from traincloud.huggingface_import import import_model, import_dataset, progress
         try:

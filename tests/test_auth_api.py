@@ -20,7 +20,7 @@ from traincloud.api import app
 
 
 TEST_DSN = os.getenv("TRAINCLOUD_TEST_DATABASE_URL")
-HEADERS = {"X-TrainCloud-Request": "1"}
+HEADERS = {"X-TrainCloud-Request": "1", "X-TrainCloud-Portal": "user"}
 PASSWORD = "a test account password only"
 
 
@@ -35,11 +35,6 @@ class AuthApiTests(unittest.TestCase):
             connection.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
         self.addCleanup(self.drop_schema, schema)
         dsn = make_conninfo(TEST_DSN, options=f"-c search_path={schema}")
-        self.legacy_pipeline = uuid4()
-        with psycopg.connect(dsn) as connection:
-            connection.execute("CREATE TABLE pipeline (id UUID PRIMARY KEY, name TEXT NOT NULL, "
-                               "created_at TIMESTAMPTZ NOT NULL DEFAULT now())")
-            connection.execute("INSERT INTO pipeline (id, name) VALUES (%s, 'legacy')", (self.legacy_pipeline,))
         self.enterContext(patch.dict(os.environ, {"DATABASE_URL": dsn, "ARTIFACT_ROOT": artifacts,
                                                   "AUTH_COOKIE_SECURE": "false", "ALLOW_PYTHON_REWARDS": "true"}))
         self.client = self.enterContext(TestClient(app, headers=HEADERS))
@@ -54,7 +49,8 @@ class AuthApiTests(unittest.TestCase):
 
         return AccountStore(app.state.database).create("admin", PASSWORD, "admin", "admin@example.org")
 
-    def login(self, username):
+    def login(self, username, *, portal=None):
+        self.client.headers["X-TrainCloud-Portal"] = portal or ("admin" if username.lower() == "admin" else "user")
         response = self.client.post("/api/auth/login", json={"email": username + "@example.org", "password": PASSWORD})
         self.assertEqual(response.status_code, 200, response.text)
         return response
@@ -95,7 +91,7 @@ class AuthApiTests(unittest.TestCase):
             result = register()
             self.assertEqual(result.status_code, 204)
             self.assertFalse(result.content)
-            self.assertNotIn("traincloud_session", result.cookies)
+            self.assertNotIn("traincloud_user_session", result.cookies)
             self.assertIn("traincloud_resend", result.cookies)
             self.assertIn("HttpOnly", result.headers["set-cookie"])
             self.assertIn("SameSite=strict", result.headers["set-cookie"])
@@ -265,6 +261,7 @@ class AuthApiTests(unittest.TestCase):
         for value, code in [(short, 422), (minimum, 201)]:
             self.assertEqual(self.client.post("/api/admin/users", json={**user, "password": value}).status_code, code)
         self.client.post("/api/auth/logout")
+        self.client.headers["X-TrainCloud-Portal"] = "user"
         login = {"email": "new@example.org", "password": minimum}
         self.assertEqual(self.client.post("/api/auth/login", json=login).status_code, 200)
         for value, code in [(short, 422), ("x" * 129, 422), ("y" * 9, 204)]:
@@ -392,31 +389,12 @@ class AuthApiTests(unittest.TestCase):
             second = {"token": send.call_args.args[1]}
             self.assertEqual(self.client.post("/api/auth/activate", json=second).json()["username"], "named")
 
-    def test_legacy_pending_registration_cannot_activate_without_password(self):
-        from traincloud.accounts import token_digest
-
-        token = secrets.token_urlsafe(32)
-        with app.state.database.connect() as connection:
-            connection.execute(
-                "INSERT INTO auth_email_link (token_hash, email, username) VALUES (%s, %s, %s)",
-                (token_digest(token), "new@example.org", "legacy"),
-            )
-        self.assertEqual(self.client.post("/api/auth/activate", json={"token": token}).status_code, 410)
-        with patch("traincloud.registration.verify_captcha", return_value=True), \
-                patch("traincloud.registration.send_link"):
-            self.assertEqual(self.signup(username="legacy").status_code, 204)
-
-    def test_bind_existing_account_once(self):
-        from traincloud.accounts import AccountStore
-
-        original = self.bootstrap()
-        with app.state.database.connect() as connection:
-            connection.execute("UPDATE app_account SET email = NULL")
-        store = AccountStore(app.state.database)
-        store.bind_email("admin", "owner@example.org")
-        self.assertEqual(self.login("owner").json()["id"], str(original.id))
-        with self.assertRaises(ValueError):
-            store.bind_email("admin", "new@example.org")
+    def test_fresh_schema_requires_email_and_complete_registration(self):
+        self.bootstrap()
+        with self.assertRaises(psycopg.errors.NotNullViolation), app.state.database.connect() as conn:
+            conn.execute("UPDATE app_account SET email=NULL")
+        with self.assertRaises(psycopg.errors.CheckViolation), app.state.database.connect() as conn:
+            conn.execute("INSERT INTO auth_email_link(token_hash,email,username) VALUES('t','new@example.org','new')")
 
     def test_concurrent_registration_and_activation_are_single_use(self):
         from traincloud.accounts import IdentityTaken, InvalidLink
@@ -466,9 +444,9 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me").json()["id"], user["id"])
         self.assertEqual(self.client.get("/api/admin/users").status_code, 403)
         self.assertEqual(self.client.post("/api/rewards", json={"source": "def reward(): pass"}).status_code, 403)
-        token = next(iter(self.client.cookies.jar)).value
+        token = self.client.cookies["traincloud_user_session"]
         self.assertEqual(self.client.post("/api/auth/logout").status_code, 204)
-        self.assertEqual(self.client.get("/api/auth/me", headers={"Cookie": f"traincloud_session={token}"}).status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Cookie": f"traincloud_user_session={token}"}).status_code, 401)
         headers = self.client.headers
         header_value = headers.pop("X-TrainCloud-Request")
         try:
@@ -499,7 +477,6 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(sign_in("researcher", user).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/users", headers=admin).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/users", headers=user).status_code, 403)
-        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
         self.assertEqual(self.client.get("/api/auth/me", headers=admin).json()["username"], "admin")
         self.assertEqual(self.client.get("/api/auth/me", headers=user).json()["username"], "researcher")
         self.assertEqual(self.client.post("/api/auth/logout", headers=admin).status_code, 204)
@@ -512,22 +489,21 @@ class AuthApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me", headers=user).status_code, 401)
         self.assertEqual(self.client.get("/api/admin/users", headers=admin).status_code, 200)
 
-    def test_portal_selection_for_downloads_and_legacy_clients(self):
+    def test_portal_required_for_sessions_and_native_downloads(self):
         self.bootstrap()
         self.login("admin")
         self.create_user("researcher")
-        user = {"X-TrainCloud-Portal": "user"}
-        admin = {"X-TrainCloud-Portal": "admin"}
-        self.assertEqual(self.client.get("/api/auth/me", headers=admin).status_code, 401)
-        self.assertEqual(self.client.post("/api/auth/login", headers=user, json={
-            "email": "researcher@example.org", "password": PASSWORD}).status_code, 200)
+        self.login("researcher")
+        self.client.headers.pop("X-TrainCloud-Portal")
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 422)
+        self.assertEqual(self.client.post("/api/auth/logout").status_code, 422)
+        self.assertEqual(self.client.post("/api/auth/login", json={
+            "email": "researcher@example.org", "password": PASSWORD}).status_code, 422)
         for path in (f"/api/asset-versions/{uuid4()}/download", f"/api/tasks/{uuid4()}/export"):
-            self.assertEqual(self.client.get(path + "?portal=admin").status_code, 401)
+            self.assertEqual(self.client.get(path).status_code, 422)
+            self.assertEqual(self.client.get(path + "?portal=admin").status_code, 404)
             self.assertEqual(self.client.get(path + "?portal=user").status_code, 404)
-            self.assertEqual(self.client.get(path + "?portal=admin", headers=user).status_code, 400)
-        self.assertEqual(self.client.get("/api/auth/me").json()["role"], "admin")
-        self.assertEqual(self.client.post("/api/auth/logout").status_code, 204)
-        self.assertEqual(self.client.get("/api/auth/me", headers=user).json()["role"], "user")
+            self.assertEqual(self.client.get(path + "?portal=admin", headers=HEADERS).status_code, 400)
 
     def test_secure_cookie_expiry_and_login_limit(self):
         from traincloud.accounts import LOGIN_WINDOW_LIMIT
@@ -536,8 +512,8 @@ class AuthApiTests(unittest.TestCase):
         with patch.dict(os.environ, {"AUTH_COOKIE_SECURE": "true"}):
             login = self.login("admin")
         self.assertIn("Secure", login.headers["Set-Cookie"])
-        token = next(iter(self.client.cookies.jar)).value
-        request = {"Cookie": f"traincloud_session={token}"}
+        token = self.client.cookies["traincloud_admin_session"]
+        request = {"Cookie": f"traincloud_admin_session={token}"}
         self.assertEqual(self.client.get("/api/auth/me", headers=request).status_code, 200)
         with app.state.database.connect() as connection:
             connection.execute("UPDATE auth_session SET expires_at = now() - interval '1 second'")
@@ -565,7 +541,6 @@ class AuthApiTests(unittest.TestCase):
         self.login("researcher-two")
         self.assertEqual(self.client.get("/api/experiments").json(), [])
         self.assertEqual(self.client.get(f"/api/experiments/{experiment_id}").status_code, 404)
-        self.assertEqual(self.client.get(f"/api/experiments/{self.legacy_pipeline}").status_code, 404)
         for action in ("metrics", "metrics/series", "observations", "export"):
             self.assertEqual(self.client.get(f"/api/tasks/{task_id}/{action}").status_code, 404)
         for action in ("cancel", "retry"):
@@ -586,7 +561,7 @@ class AuthApiTests(unittest.TestCase):
             403,
         )
         self.login("admin")
-        self.assertEqual(self.client.get(f"/api/experiments/{self.legacy_pipeline}").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/experiments/{experiment_id}").status_code, 200)
 
     def test_asset_version_is_reusable_in_queues_and_standalone_tasks(self):
         self.bootstrap()

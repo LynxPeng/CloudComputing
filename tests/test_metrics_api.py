@@ -31,8 +31,11 @@ class MetricsApiTests(unittest.TestCase):
         lines.append(json.dumps({'step': 600, 'loss': None, 'invalid_metrics': ['loss']}))
         (directory / 'metrics.jsonl').write_text('\n'.join(lines) + '\n')
         endpoint = f'/api/tasks/{run_id}/metrics'
-        legacy = self.client.get(endpoint).json()
-        self.assertEqual(len(legacy['metrics']), 500)
+        page = self.client.get(endpoint).json()
+        self.assertEqual((len(page["metrics"]), page["metrics"][0]["step"], page["next_cursor"]), (500, 0, 500))
+        following = self.client.get(endpoint + "?after=500").json()
+        self.assertEqual((len(following["metrics"]), following["metrics"][0]["step"], following["next_cursor"]),
+                         (101, 500, 601))
         first = self.client.get(endpoint + '?after=0&limit=10&attempt=1').json()
         self.assertEqual(first['next_cursor'], 10)
         self.assertEqual(first['metrics'][0]['step'], 0)

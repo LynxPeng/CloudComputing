@@ -1,0 +1,249 @@
+{
+  "name": "MMLU",
+  "description": "高中地理选择题。开发集用于示例，测试集用于评分。联网预设涵盖全部科目。",
+  "source": {
+    "repo_id": "cais/mmlu",
+    "resolved_revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+    "subset": "high_school_geography",
+    "selection": {
+      "train": [
+        "dev",
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "validation": [
+        "validation",
+        [
+          1,
+          3,
+          6
+        ]
+      ],
+      "test": [
+        "test",
+        [
+          2,
+          3,
+          5,
+          6,
+          8,
+          12,
+          13,
+          15
+        ]
+      ]
+    },
+    "url": "https://huggingface.co/datasets/cais/mmlu/tree/c30699e8356da336a370243923dbaf21066bb9fe",
+    "credit": "Copyright (c) 2020 Dan Hendrycks",
+    "license": "MIT",
+    "license_url": "https://opensource.org/license/mit",
+    "changes": "TrainCloud selected rows and columns, mapped splits and fields. 高中地理选择题。开发集用于示例，测试集用于评分。联网预设涵盖全部科目。",
+    "notice": "MIT License\n\nCopyright (c) 2021 OpenAI (GSM8K)\nCopyright (c) 2020 Dan Hendrycks (MMLU)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+  },
+  "import_config": {
+    "repo_id": "cais/mmlu",
+    "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+    "subset": "all",
+    "splits": {
+      "train": "dev",
+      "validation": "validation",
+      "test": "test"
+    },
+    "fields": {
+      "question": "question",
+      "choices": "choices",
+      "answer": "answer",
+      "subject": "subject"
+    },
+    "max_rows_per_split": 20000
+  },
+  "data": {
+    "train": [
+      {
+        "question": "The rate of natural increase of a population is found by subtracting the",
+        "choices": [
+          "crude death rate from the crude birth date.",
+          "crude birth rate from the crude death rate.",
+          "doubling time from the crude birth rate.",
+          "fertility rate from the crude death rate."
+        ],
+        "answer": 0,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "During the third stage of the demographic transition model, which of the following is true?",
+        "choices": [
+          "Birth rates increase and population growth rate is less rapid.",
+          "Birth rates decline and population growth rate is less rapid.",
+          "Birth rates increase and population growth rate increases.",
+          "Birth rates decrease and population growth rate increases."
+        ],
+        "answer": 1,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "Which of the following statements is NOT accurate regarding the services provided by local governments in the United States?",
+        "choices": [
+          "Duplication of efforts occurs often.",
+          "Social problems of the central city spill over into the surrounding residential suburbs.",
+          "Inefficiency in providing services occurs often.",
+          "One neighborhood's efforts to reduce pollution are always supported by neighboring communities."
+        ],
+        "answer": 3,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "The practice of hiring a foreign third-party service provider to run an operation is called",
+        "choices": [
+          "outsourcing.",
+          "offshoring.",
+          "maquiladoras.",
+          "locational interdependence."
+        ],
+        "answer": 1,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "Which one of the following items is an example of nonmaterial culture?",
+        "choices": [
+          "Dove soap",
+          "Dove candy bar",
+          "Dove symbol",
+          "A dove (bird)"
+        ],
+        "answer": 2,
+        "subject": "high_school_geography"
+      }
+    ],
+    "validation": [
+      {
+        "question": "How do city planners separate discordant land uses such as housing and sewage plants?",
+        "choices": [
+          "Malls",
+          "Fences",
+          "Zoning",
+          "Tunnels"
+        ],
+        "answer": 2,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "World population tends to be concentrated",
+        "choices": [
+          "in continental interiors.",
+          "on continental margins.",
+          "in the desert.",
+          "in the tropical lowlands and river valleys."
+        ],
+        "answer": 1,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "The rehabilitation of old, rundown inner-city neighborhoods by middle- and high-income people is called",
+        "choices": [
+          "urbanization.",
+          "gentrification.",
+          "suburbanization.",
+          "multiplier effect."
+        ],
+        "answer": 1,
+        "subject": "high_school_geography"
+      }
+    ],
+    "test": [
+      {
+        "question": "The tendency for migration to decrease with distance is called",
+        "choices": [
+          "push factors.",
+          "pull factors.",
+          "distance decay.",
+          "migration selectivity."
+        ],
+        "answer": 2,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "Which zone contains low-income slums, ethnic ghettos, and general deterioration in Burgess's concentric zone model of urban form?",
+        "choices": [
+          "First",
+          "Second",
+          "Third",
+          "Fourth"
+        ],
+        "answer": 0,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "All the following factors can be considered pull factors of migration EXCEPT",
+        "choices": [
+          "safety.",
+          "better climate.",
+          "better schools.",
+          "overcrowding."
+        ],
+        "answer": 3,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "Which of the following countries does NOT have a well-known example of a relict boundary?",
+        "choices": [
+          "Vietnam",
+          "United Kingdom",
+          "Germany",
+          "Bolivia"
+        ],
+        "answer": 3,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "Which of the following is a centrifugal force in a country?",
+        "choices": [
+          "Religious differences",
+          "A national holiday",
+          "An attack by another country",
+          "A charismatic national leader"
+        ],
+        "answer": 0,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "What is the most rapidly growing religion in the United States today?",
+        "choices": [
+          "Islam",
+          "Christianity",
+          "Hinduism",
+          "Buddhism"
+        ],
+        "answer": 0,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "The outlying area serviced by a urban center is referred to as a",
+        "choices": [
+          "redline area.",
+          "threshold.",
+          "range.",
+          "hinterland."
+        ],
+        "answer": 3,
+        "subject": "high_school_geography"
+      },
+      {
+        "question": "Which of the following religions developed first?",
+        "choices": [
+          "Buddhism",
+          "Christianity",
+          "Islam",
+          "Hinduism"
+        ],
+        "answer": 3,
+        "subject": "high_school_geography"
+      }
+    ]
+  }
+}

@@ -5,17 +5,16 @@ import sys
 import time
 from urllib.request import Request
 
-from verify_session import session_opener
+from verify_session import session_opener, upload_dataset
 
 
 def verify(base):
     session = session_opener(base)
 
     def call(path, body=None, method=None):
-        binary = isinstance(body, bytes)
-        if body is not None and not binary:
+        if body is not None:
             body = json.dumps(body).encode()
-        headers = {"Content-Type": "application/octet-stream" if binary else "application/json"}
+        headers = {"Content-Type": "application/json"}
         with session.open(Request(base + "/api" + path, body, headers, method=method), timeout=30) as response:
             return json.load(response)
 
@@ -37,18 +36,20 @@ def verify(base):
 
     def branch(name, payload):
         queue = call("/experiments", {"name": name})
-        return call(f"/experiments/{queue['id']}/tasks", payload)["id"]
+        task = call(f"/experiments/{queue['id']}/tasks", payload)
+        call(f"/experiments/{queue['id']}/start", {})
+        return task["id"]
 
     corpus = [{"text": f"Example {i} studies training data for a language model.",
                "prompt": f"Give the example number {i}.", "completion": str(i)} for i in range(32)]
-    raw = call("/datasets?name=Model+tree+demo", "\n".join(map(json.dumps, corpus)).encode())
+    raw = upload_dataset(session, base, corpus, "Model tree demo")
     training = {"steps": 2, "save_steps": 2, "sequence_length": 64}
     tasks = [
         {"stage": "prepare-data", "inputs": {"source": raw["version_id"]},
          "config": {"fields": {"text": "text", "prompt": "prompt", "completion": "completion"},
                     "validation_fraction": .125, "test_fraction": .125}},
         {"stage": "prepare-model", "inputs": {"dataset": {"task_index": 0}},
-         "config": {"gpt2": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64},
+         "config": {"shape": {"n_layer": 1, "n_embd": 32, "n_head": 2, "n_positions": 64},
                     "vocab_size": 300, "sequence_length": 64}},
         {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}},
          "config": {**training, "steps": 6, "save_steps": 3}},
@@ -63,6 +64,7 @@ def verify(base):
          "config": {"metric": "perplexity"}},
     ]
     exp = call("/experiments", {"name": "七阶段主线", "tasks": tasks})
+    call(f"/experiments/{exp['id']}/start", {})
     print(json.dumps({"experiment": exp["id"]}), flush=True)
     runs = exp["tasks"]
     prepared, initialized, pretrain = [wait(item["id"]) for item in runs[:3]]

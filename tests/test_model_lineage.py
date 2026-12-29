@@ -39,13 +39,34 @@ class ModelLineageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 202, response.text)
         return UUID(response.json()["id"])
 
+    def write_checkpoint(self, path, step, method="full"):
+        write_json(path / "commit.json", {"step": step, "training_method": method, "objective": "causal_lm"})
+        for name in ("optimizer.pt", "scheduler.pt", "trainer_state.json", "rng_state.pth", "model.safetensors"):
+            (path / name).touch()
+        if method != "full":
+            (path / "low_rank.safetensors").touch()
+
+    def test_retry_requires_a_registered_snapshot(self):
+        self.dataset = self.seed("prepared_dataset")
+        key = self.task("sft", self.seed("model"))
+        root = Path(os.environ["ARTIFACT_ROOT"])
+        directory = run_directory(root, key, 1)
+        self.write_checkpoint(directory / "checkpoints" / "checkpoint-3", 3)
+        with app.state.database.connect() as conn:
+            run = conn.execute("UPDATE run SET status='failed' WHERE id=%s RETURNING *", (key,)).fetchone()
+            write_json(directory / "published-checkpoints" / "checkpoint-2" / "commit.json", {"step": 2})
+            catalog.register_checkpoints(conn, root, run)
+            self.assertEqual(catalog.task_outputs(conn, key), [])
+        self.assertEqual(self.client.post(f"/api/tasks/{key}/retry?resume=true").status_code, 409)
+        self.assertEqual(self.client.post(f"/api/tasks/{key}/retry?resume=false").status_code, 202)
+
     def publish(self, run_id, steps, *, finish=False):
         root = Path(os.environ["ARTIFACT_ROOT"])
         with app.state.database.connect() as connection:
             run = connection.execute("SELECT * FROM run WHERE id = %s", (run_id,)).fetchone()
             base = run_directory(root, run_id, run["attempt"]) / "published-checkpoints"
             for step in steps:
-                write_json(base / f"checkpoint-{step}" / "commit.json", {"step": step})
+                self.write_checkpoint(base / f"checkpoint-{step}", step, run["config"].get("training_method", "full"))
             catalog.register_checkpoints(connection, root, run)
             if finish:
                 catalog.register_result(connection, run, {"model": "bundle"})
@@ -59,6 +80,31 @@ class ModelLineageTests(unittest.TestCase):
         self.assertNotIn("storage_path", response.text)
         self.assertNotIn("optimizer.pt", response.text)
         return data, {row["id"]: row for row in data["nodes"]}
+
+    def test_lineage_and_full_resume_use_the_versions_saved_with_the_snapshot(self):
+        self.dataset = self.seed("prepared_dataset")
+        original = self.seed("model")
+        other = self.seed("model")
+        task = self.task("sft", original)
+        checkpoint = self.publish(task, [3])[3]
+        with app.state.database.connect() as conn:
+            conn.execute("UPDATE run_asset_input SET version_id=%s WHERE run_id=%s AND slot='model'", (other, task))
+        self.assertEqual(self.tree(checkpoint)[1][checkpoint]["parent_id"], original)
+        detail = self.client.get("/api/asset-versions/" + checkpoint).json()
+        self.assertEqual(detail["producer_inputs"]["model"]["id"], original)
+        resumed = self.task("sft", checkpoint, resume=True)
+        self.assertEqual(self.client.get(f"/api/tasks/{resumed}").json()["inputs"]["model"]["id"], original)
+
+    def test_adapter_method_persists_on_checkpoint_and_resume(self):
+        self.dataset = self.seed("prepared_dataset")
+        response = self.client.post("/api/tasks", json={"stage": "sft", "config": {"training_method": "qlora"},
+                                     "inputs": {"dataset": self.dataset, "model": self.seed("model")}})
+        self.assertEqual(response.status_code, 202, response.text)
+        first = self.publish(UUID(response.json()["id"]), [1])
+        second = self.publish(self.task("sft", first[1], resume=True), [2], finish=True)
+        _, nodes = self.tree(first[1])
+        for version in (first[1], second[2], second[None]):
+            self.assertEqual(nodes[version]["training_method"], "qlora")
 
     def test_intermediate_checkpoint_forks_survive_other_experiments_promotion_and_step_resets(self):
         self.dataset = self.seed("prepared_dataset")
@@ -148,6 +194,7 @@ class ModelLineageTests(unittest.TestCase):
             ],
         })
         self.assertEqual(created.status_code, 201, created.text)
+        self.client.post("/api/experiments/" + created.json()["id"] + "/start", json={}).raise_for_status()
         db = app.state.database
         with db.connect() as connection:
             runs = connection.execute("SELECT * FROM run WHERE pipeline_id=%s ORDER BY position",
@@ -167,7 +214,6 @@ class ModelLineageTests(unittest.TestCase):
         controller.reconcile(training)
         controller.reconcile(training)
         request = json.loads((run_directory(root, training, 1) / "request.json").read_text(encoding="utf-8"))
-        self.assertTrue(request["publish_checkpoints"])
         self.assertEqual(request["inputs"]["model"]["id"], root_version)
         self.assertNotIn("upstream", request)
         live = self.publish(training, [2])[2]

@@ -18,10 +18,8 @@ from traincloud.accounts import (
 
 
 Portal = Literal["admin", "user"]
-PortalHeader = Annotated[Portal | None, Header(alias="X-TrainCloud-Portal")]
-# Clients without a portal keep their own API session, independent of both web logins.
+PortalHeader = Annotated[Portal, Header(alias="X-TrainCloud-Portal")]
 SESSION_COOKIES = {
-    None: "traincloud_session",
     "user": "traincloud_user_session",
     "admin": "traincloud_admin_session",
 }
@@ -117,21 +115,25 @@ def require_request_header(request: Request):
         raise HTTPException(403, "Missing TrainCloud request header")
 
 
-def current_account(request: Request, portal: PortalHeader = None) -> Account:
+def current_account(request: Request, portal: PortalHeader) -> Account:
     token = request.cookies.get(SESSION_COOKIES[portal], "")
     account = request.app.state.accounts.session_account(token)
-    if account is None or (portal is not None and portal != account.role):
+    if account is None or portal != account.role:
         raise HTTPException(401, "Sign in required")
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         require_request_header(request)
     return account
 
 
-def download_account(request: Request, header: PortalHeader = None, portal: Portal | None = None) -> Account:
+def download_account(request: Request, header: Annotated[Portal | None, Header(alias="X-TrainCloud-Portal")] = None,
+                     portal: Portal | None = None) -> Account:
     # Native browser downloads cannot set a custom request header.
     if header is not None and portal is not None and header != portal:
         raise HTTPException(400, "Conflicting download portal")
-    return current_account(request, header or portal)
+    selected = header or portal
+    if selected is None:
+        raise HTTPException(422, "Choose a download portal")
+    return current_account(request, selected)
 
 
 SignedIn = Annotated[Account, Depends(current_account)]
@@ -149,7 +151,7 @@ Admin = Annotated[Account, Depends(admin_account)]
 
 @router.post("/api/auth/login", dependencies=[Depends(require_request_header)])
 def login(credentials: Credentials, request: Request, response: Response,
-          portal: PortalHeader = None) -> Account:
+          portal: PortalHeader) -> Account:
     cookie = SESSION_COOKIES[portal]
     try:
         session = request.app.state.accounts.login(credentials.email, credentials.password.get_secret_value(),
@@ -162,7 +164,7 @@ def login(credentials: Credentials, request: Request, response: Response,
     if session is None:
         raise HTTPException(401, "Invalid email or password")
     account, token = session
-    response.set_cookie(cookie, token, max_age=SESSION_SECONDS, path="/api" if portal else "/", httponly=True,
+    response.set_cookie(cookie, token, max_age=SESSION_SECONDS, path="/api", httponly=True,
                         secure=os.getenv("AUTH_COOKIE_SECURE", "true") != "false", samesite="strict")
     response.headers["Cache-Control"] = "no-store"
     return account
@@ -175,10 +177,10 @@ def me(account: SignedIn, response: Response) -> Account:
 
 
 @router.post("/api/auth/logout", status_code=204, dependencies=[Depends(require_request_header)])
-def logout(request: Request, response: Response, portal: PortalHeader = None):
+def logout(request: Request, response: Response, portal: PortalHeader):
     cookie = SESSION_COOKIES[portal]
     request.app.state.accounts.logout(request.cookies.get(cookie, ""))
-    response.delete_cookie(cookie, path="/api" if portal else "/", httponly=True,
+    response.delete_cookie(cookie, path="/api", httponly=True,
                            secure=os.getenv("AUTH_COOKIE_SECURE", "true") != "false", samesite="strict")
     response.headers["Cache-Control"] = "no-store"
 

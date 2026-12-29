@@ -73,7 +73,7 @@ class TenantTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/billing?tenant_id=" + self.other).status_code, 403)
         self.assertEqual(self.client.put(self.path, json={"enabled": True, "policy": {}}).status_code, 403)
         task = self.submit()
-        old_token = self.client.cookies.get("traincloud_session")
+        old_token = self.client.cookies.get("traincloud_user_session")
         # Use the independent admin portal so the ordinary session remains in place.
         headers = {"X-TrainCloud-Portal": "admin"}
         self.client.post("/api/auth/login", headers=headers, json={

@@ -23,9 +23,6 @@ class JobSettings:
     node_selector: dict[str, str] = field(default_factory=dict)
     tolerations: tuple[dict[str, str], ...] = ()
     image_pull_secrets: tuple[str, ...] = ()
-    cpu_request: str = "250m"
-    memory_request: str = "512Mi"
-    memory_limit: str = "4Gi"
     deadline_seconds: int = 14400
     training_image: str | None = None
     allow_python_rewards: bool = False
@@ -39,6 +36,7 @@ class JobSettings:
     queue: str = ""
     distributed_cpu: bool = False
     webhdfs: bool = False
+    allow_python_metrics: bool = False
 
     def __post_init__(self):
         if self.train_device not in {"cpu", "cuda"}:
@@ -101,7 +99,10 @@ def scope_artifacts(job, run, inputs, resume):
     for item in inputs.values():
         if item["format"] == "model_config" and item["path"].endswith("/initialization"):
             parent = PurePosixPath(item["path"]).parent
-            paths.update(str(parent / sibling) for sibling in ("preflight.json", "causal-samples"))
+            cache = "masked-samples" if item.get("objective") == "masked_lm" else "causal-samples"
+            paths.update(str(parent / sibling) for sibling in ("preflight.json", cache))
+    if run["stage"] == "evaluate" and run["config"].get("metric") == "python":
+        paths.add(f"metrics/{UUID(run['config']['plugin_id'])}.py")
     if run["stage"] == "grpo":
         for reward in run["config"].get("rewards", []):
             if reward["type"] == "python":
@@ -114,7 +115,7 @@ def scope_artifacts(job, run, inputs, resume):
 
 
 def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
-                 resources: TaskResources | None = None, *, workers: int = 1, hdfs: bool = False) -> dict:
+                 resources: TaskResources, *, workers: int = 1, hdfs: bool = False) -> dict:
     if stage not in CPU_STAGES | GPU_STAGES:
         raise ValueError(f"Unsupported training stage: {stage}")
     if not 1 <= attempt <= 999999:
@@ -125,9 +126,6 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
     if gpu and not settings.gpu_resource:
         raise ValueError("GPU stages require a configured Kubernetes resource name")
     expected_gpu = settings.gpu_resource if gpu else None
-    if resources is None:
-        base = default_resources(stage, settings.train_device)
-        resources = TaskResources(**base.model_dump(), gpu_resource=expected_gpu)
     if resources.gpu_resource != expected_gpu:
         raise ValueError("The selected GPU resource is no longer available for this stage")
 
@@ -161,6 +159,8 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
     }
     if stage == "grpo" and settings.allow_python_rewards:
         container["env"].append({"name": "ALLOW_PYTHON_REWARDS", "value": "true"})
+    if stage == "evaluate" and settings.allow_python_metrics:
+        container["env"].append({"name": "ALLOW_PYTHON_METRICS", "value": "true"})
     if settings.tracking_uri:
         container["env"].append({"name": "MLFLOW_TRACKING_URI", "value": settings.tracking_uri})
     if stage in IMPORT_STAGES:

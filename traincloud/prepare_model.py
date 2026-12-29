@@ -1,4 +1,4 @@
-"""Prepare a versioned tokenizer and a causal language model configuration."""
+"""Prepare a versioned tokenizer and a causal or masked language model."""
 
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ ARCHITECTURES = [
     {"id": "gpt2", "name": "nanoGPT 风格", "family": "GPT-2", "description": "学习式位置嵌入，适合小规模文本生成实验。"},
     {"id": "bert", "name": "BERT", "family": "BertLMHeadModel", "description": "因果解码模式，预测下一个词元，不执行双向掩码训练。"},
     {"id": "llama", "name": "Llama", "family": "LlamaForCausalLM", "description": "旋转位置编码、RMSNorm 和门控前馈层，适合比较现代解码器结构。"},
+    {"id": "bert_mlm", "name": "BERT 双向编码器", "family": "BertForMaskedLM", "description": "掩码语言建模，根据左右上下文还原被遮盖的词元。"},
 ]
 ENGINES = {item["id"]: item["family"] for item in ARCHITECTURES} | {"qwen2": "Qwen2ForCausalLM"}
 
@@ -26,16 +27,18 @@ def model_dimensions(config):
     arch = config.get("architecture", "gpt2")
     if not isinstance(arch, str) or arch not in ENGINES:
         raise ValueError("不支持的模型架构")
-    if "gpt2" in config and ("shape" in config or arch != "gpt2"):
-        raise ValueError("gpt2 是旧版 GPT-2 参数，请统一使用 shape")
-    options = config.get("shape", config.get("gpt2", {}))
+    unknown = config.keys() - {"architecture", "shape", "vocab_size", "sequence_length",
+                               "text_field", "gallery_id", "gallery_version"}
+    if unknown:
+        raise ValueError(f"Unknown prepare-model options: {', '.join(sorted(unknown))}")
+    options = config.get("shape", {})
     if not isinstance(options, dict) or set(options) - {"n_layer", "n_embd", "n_head", "n_positions"}:
         raise ValueError("shape must contain only n_layer, n_embd, n_head or n_positions")
     layers = dimension(options, "n_layer", 6, 1, 24)
     hidden = dimension(options, "n_embd", 384, 32, 1024)
     heads = dimension(options, "n_head", 6, 1, 16)
     context = dimension(options, "n_positions", 256, 16, 4096)
-    vocab = dimension(config, "vocab_size", 8192, 260, 65536)
+    vocab = dimension(config, "vocab_size", 8192, 263 if arch == "bert_mlm" else 260, 65536)
     sequence_length = dimension(config, "sequence_length", min(128, context), 8, context)
     if hidden % heads:
         raise ValueError("n_embd must be divisible by n_head")
@@ -44,7 +47,7 @@ def model_dimensions(config):
     return arch, layers, hidden, heads, context, vocab, sequence_length
 
 
-def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | None = None) -> dict:
+def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | None) -> dict:
     from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
     from transformers import BertConfig, GPT2Config, LlamaConfig, PreTrainedTokenizerFast
 
@@ -61,16 +64,23 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
                     raise ValueError(f"Training row {row} must contain nonempty text in {field!r}")
                 yield value
 
+    masked = arch == "bert_mlm"
+    objective = "masked_lm" if masked else "causal_lm"
+    special = {"cls_token": "[CLS]", "sep_token": "[SEP]", "mask_token": "[MASK]"} if masked else {}
     backend = Tokenizer(models.BPE(unk_token="<unk>"))
     backend.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     backend.decoder = decoders.ByteLevel()
     backend.train_from_iterator(training_text(), trainer=trainers.BpeTrainer(
         vocab_size=vocab, initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
-        special_tokens=SPECIAL_TOKENS, show_progress=False,
+        special_tokens=[*SPECIAL_TOKENS, *special.values()], show_progress=False,
     ))
+    if masked:
+        from tokenizers.processors import TemplateProcessing
+        backend.post_processor = TemplateProcessing(single="[CLS] $A [SEP]", pair="[CLS] $A [SEP] $B:1 [SEP]:1",
+            special_tokens=[(token, backend.token_to_id(token)) for token in ("[CLS]", "[SEP]")])
     tokenizer = PreTrainedTokenizerFast(
         tokenizer_object=backend, model_max_length=context, model_input_names=CAUSAL_MODEL_INPUTS, pad_token="<pad>",
-        bos_token="<bos>", eos_token="<eos>", unk_token="<unk>",
+        bos_token="<bos>", eos_token="<eos>", unk_token="<unk>", **special,
     )
     common = dict(vocab_size=len(tokenizer), bos_token_id=tokenizer.bos_token_id,
                   eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id,
@@ -79,8 +89,9 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
                  max_position_embeddings=context, intermediate_size=4 * hidden)
     # The CPU preparation image has no torch. Count shared token embeddings once.
     parameter_count = (len(tokenizer) + context) * hidden + layers * (12 * hidden**2 + 13 * hidden)
-    if arch == "bert":
-        model = BertConfig(**common, **block, is_decoder=True, add_cross_attention=False)
+    if arch in {"bert", "bert_mlm"}:
+        model = BertConfig(**common, **block, is_decoder=not masked, add_cross_attention=False,
+                           architectures=[ENGINES[arch]])
         parameter_count += hidden**2 + 7 * hidden + len(tokenizer)
     elif arch in {"llama", "qwen2"}:
         from transformers import Qwen2Config
@@ -96,7 +107,7 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
     tokenizer.save_pretrained(bundle)
     model.save_pretrained(bundle)
 
-    cache = output / "causal-samples"
+    cache = output / ("masked-samples" if masked else "causal-samples")
     cache.mkdir()
     splits = {}
     for split in ("train", "validation", "test"):
@@ -104,14 +115,18 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
 
         def encode(text):
             ids = tokenizer.encode(text, add_special_tokens=False, verbose=False)
-            length = len(ids) + 1  # Each document is followed by EOS.
+            length = len(ids) + (2 if masked else 1)
             stats["documents"] += 1
             stats["longest_document_tokens"] = max(stats["longest_document_tokens"], length)
             stats["documents_longer_than_sequence"] += int(length > sequence_length)
             return ids
 
-        samples = causal_samples(load_rows(dataset / f"{split}.jsonl"), encode, tokenizer.eos_token_id,
-                                 sequence_length, field)
+        rows = load_rows(dataset / f"{split}.jsonl")
+        if masked:
+            from traincloud.masked_lm import encoder_samples
+            samples = encoder_samples(rows, encode, tokenizer, sequence_length, field)
+        else:
+            samples = causal_samples(rows, encode, tokenizer.eos_token_id, sequence_length, field)
         if split == "train" and not samples:
             raise ValueError("The selected dataset produces no usable training sequences")
         with (cache / f"{split}.jsonl").open("w", encoding="utf-8") as stream:
@@ -120,11 +135,11 @@ def prepare_model(root: Path, output: Path, config: dict, dataset_asset: dict | 
         splits[split] = {**stats, "samples": len(samples), "packed_tokens": sum(len(row["input_ids"]) for row in samples)}
 
     preflight = output / "preflight.json"
-    write_json(preflight, {"dataset": dataset.relative_to(root).as_posix(), "text_field": field,
+    write_json(preflight, {"dataset": dataset.relative_to(root).as_posix(), "text_field": field, "objective": objective,
                            "sequence_length": sequence_length, "parameter_count": parameter_count,
                            "tokenizer_vocab_size": len(tokenizer), "model_context_length": context,
                            "splits": splits})
-    return {"model_config": bundle.relative_to(root).as_posix(), "architecture": arch,
+    return {"model_config": bundle.relative_to(root).as_posix(), "architecture": arch, "objective": objective,
             "vocab_size": len(tokenizer), "context_length": context, "initialization": "from-config",
             "parameters": parameter_count, "preflight": preflight.relative_to(root).as_posix(),
             "sample_cache": cache.relative_to(root).as_posix(), "sample_sequence_length": sequence_length,

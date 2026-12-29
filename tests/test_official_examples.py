@@ -23,6 +23,66 @@ from traincloud.training import run_training
 
 
 class ExampleTests(unittest.TestCase):
+    @patch.dict(os.environ, TRAIN_DEVICE="cpu", HF_HUB_OFFLINE="1")
+    def test_masked_example_loads_as_a_distinct_offline_encoder(self):
+        from transformers import AutoTokenizer, AutoModelForMaskedLM
+        from traincloud.masked_lm import check_tokenizer
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            item, files = examples.bundle("micro-bert-mlm")
+            path = examples.publish(root, item, files)
+            model, info = AutoModelForMaskedLM.from_pretrained(root / path, local_files_only=True,
+                                                              output_loading_info=True)
+            tokenizer = AutoTokenizer.from_pretrained(root / path, local_files_only=True)
+            check_tokenizer(tokenizer)
+            self.assertEqual(len(tokenizer), model.config.vocab_size)
+            self.assertEqual(item.metadata["parameters"], model.num_parameters())
+            self.assertEqual(item.metadata["objective"], "masked_lm")
+            self.assertFalse(model.config.is_decoder or info["missing_keys"])
+            self.assertEqual(tokenizer.encode("play")[0], tokenizer.cls_token_id)
+            self.assertEqual(tokenizer.encode("play")[-1], tokenizer.sep_token_id)
+            data = examples.publish(root, *examples.bundle("wikitext-2"))
+            report = evaluate(root, root, {"config":{"metric":"masked_lm"}, "inputs":{
+                "model":{"id":"masked","format":"model","path":path},
+                "dataset":{"id":"text","format":"prepared_dataset","path":data}}})
+            self.assertGreater(report["metrics"]["masked_tokens"], 0)
+            self.assertTrue(math.isfinite(report["metrics"]["masked_loss"]))
+
+    def test_official_sample_splits_are_disjoint_and_match_pinned_import_configs(self):
+        from traincloud.huggingface_import import DatasetImport
+        for key, required, scoring in [
+            ("tiny-stories", {"text"}, "validation"), ("wikitext-2", {"text"}, "test"),
+            ("wikipedia-zh", {"text", "title"}, "test"), ("gsm8k", {"question","answer","prompt","completion"}, "test"),
+            ("mmlu", {"question","choices","answer","subject"}, "test"),
+            ("ceval", {"question","A","B","C","D","answer"}, "validation"),
+        ]:
+            with self.subTest(key=key):
+                self.assertIn(key, examples.DATASETS)
+                item, files = examples.bundle(key)
+                cfg = DatasetImport.model_validate(item.metadata["import_config"])
+                self.assertRegex(cfg.revision, "^[a-f0-9]{40}$")
+                self.assertEqual(cfg.revision, item.metadata["source"]["resolved_revision"])
+                self.assertTrue(item.metadata["source"]["license"])
+                self.assertEqual(item.metadata["source"]["example_id"], key)
+                self.assertTrue(required <= set(cfg.fields))
+                self.assertGreater(item.metadata["counts"][scoring], 0)
+                self.assertGreater(item.metadata["counts"]["train"], 0)
+                seen = set()
+                for split in examples.SPLITS:
+                    rows = [json.loads(line) for line in files[split + ".jsonl"].splitlines()]
+                    self.assertEqual(len(rows), item.metadata["counts"][split])
+                    for row in rows:
+                        self.assertTrue(all(row[k] != "" for k in required))
+                        question = row.get("question", row.get("text"))
+                        self.assertNotIn(question, seen)
+                        seen.add(question)
+                        if key == "gsm8k":
+                            self.assertIn("####", row["answer"])
+                        if key == "ceval":
+                            self.assertIn(row["answer"], ["A","B","C","D"])
+                        if key == "mmlu":
+                            self.assertIn(row["answer"], range(4))
+
     @patch.dict(os.environ, TRAIN_DEVICE="cpu", HF_HUB_OFFLINE="1", GALLERY_HDFS="true")
     def test_gallery_prepare_and_train_from_scratch(self):
         from uuid import uuid4
@@ -73,7 +133,7 @@ class ExampleTests(unittest.TestCase):
                     self.assertFalse(torch.equal(before.get_input_embeddings().weight, after.get_input_embeddings().weight))
 
     @patch.dict(os.environ, TRAIN_DEVICE="cpu", HF_HUB_OFFLINE="1")
-    def test_grpo_from_legacy_tokenizer_keeps_training_inputs_on_reload(self):
+    def test_grpo_keeps_causal_tokenizer_inputs_on_reload(self):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from traincloud.grpo import run_grpo
@@ -92,6 +152,7 @@ class ExampleTests(unittest.TestCase):
                 "config": {"steps": 1, "max_prompt_length": 32, "max_completion_length": 4,
                            "rewards": [{"type": "exact_match", "target_field": "target", "weight": 1}]},
             })
+            self.assertEqual(result["objective"], "causal_lm")
             self.assertEqual((root / source / "tokenizer_config.json").read_bytes(), original)
             model = AutoModelForCausalLM.from_pretrained(root / result["model"], local_files_only=True).eval()
             tokenizer = AutoTokenizer.from_pretrained(root / result["model"], local_files_only=True)
@@ -163,14 +224,14 @@ class ExampleTests(unittest.TestCase):
                         self.assertTrue(model.config.is_decoder)
                     output = root / name
                     output.mkdir()
-                    trained = run_training(root, output, {"stage": stage, "inputs": inputs, "upstream": [],
+                    trained = run_training(root, output, {"stage": stage, "inputs": inputs,
                                            "config": {"steps": 1, "eval_strategy": "no"}})
                     self.assertEqual(trained["steps"], 1)
                     weights = AutoModelForCausalLM.from_pretrained(root / trained["model"], local_files_only=True)
                     saved_tokenizer = AutoTokenizer.from_pretrained(root / trained["model"], local_files_only=True)
                     self.assertEqual(set(saved_tokenizer("where?")), {"input_ids", "attention_mask"})
                     self.assertFalse(torch.equal(model.get_input_embeddings().weight, weights.get_input_embeddings().weight))
-                    result = evaluate(root, output, {"inputs": inputs, "upstream": [], "config": {}})
+                    result = evaluate(root, output, {"inputs": inputs, "config": {}})
                     self.assertTrue(math.isfinite(result["metrics"]["perplexity"]))
                     self.assertTrue((root / result["export"]).is_file())
 
@@ -215,7 +276,8 @@ class ExampleApiTests(unittest.TestCase):
         self.create_user("bob")
         self.login("alice")
         items = {item["id"]: item for item in self.client.get("/api/examples").json()}
-        self.assertEqual(set(items), {"nano-gpt", "micro-bert", "addition", "tiny-shakespeare"})
+        self.assertTrue({"nano-gpt", "micro-bert", "micro-bert-mlm", "addition", "tiny-shakespeare",
+                         "tiny-stories", "wikitext-2", "wikipedia-zh", "gsm8k", "mmlu", "ceval"} <= set(items))
         self.assertEqual(self.client.get("/api/assets").json(), [])
         self.assertEqual(self.client.post("/api/examples/unknown/use?revision=x").status_code, 404)
         self.assertEqual(self.client.post("/api/examples/nano-gpt/use?revision=old").status_code, 409)

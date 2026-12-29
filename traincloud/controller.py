@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from traincloud.artifacts import run_directory, write_json
 from traincloud import catalog, tenancy
 from traincloud.database import Database
-from traincloud.jobs import (CPU_STAGES, GPU_STAGES, JobSettings, TaskResources, default_resources,
+from traincloud.jobs import (CPU_STAGES, GPU_STAGES, JobSettings, TaskResources,
                              job_name, training_job, scope_artifacts)
 
 
@@ -33,9 +33,16 @@ class Controller:
     def tick(self, should_stop):
         with self.db.connect() as connection:
             runs = connection.execute(
-                """SELECT id FROM run WHERE status = 'canceling' OR (stage = ANY(%s)
-                    AND status IN ('waiting', 'submitted', 'pending', 'running'))
-                    ORDER BY updated_at, id LIMIT 50""", (self.enabled_stages,),
+                """SELECT id FROM run r WHERE status = 'canceling' OR (stage = ANY(%s)
+                    AND status IN ('waiting', 'submitted', 'pending', 'running')
+                    AND (status <> 'waiting' OR NOT EXISTS (
+                        SELECT FROM run_task_input i JOIN run p ON p.id=i.source_run_id
+                        WHERE i.run_id=r.id AND p.status <> 'succeeded'
+                    ) OR EXISTS (
+                        SELECT FROM run_task_input i JOIN run p ON p.id=i.source_run_id
+                        WHERE i.run_id=r.id AND p.status IN ('failed','canceled','blocked')
+                    )))
+                    ORDER BY updated_at, position, id LIMIT 50""", (self.enabled_stages,),
             ).fetchall()
         for run in runs:
             if should_stop():
@@ -56,10 +63,11 @@ class Controller:
             candidate = connection.execute("SELECT pipeline_id FROM run WHERE id = %s", (run_id,)).fetchone()
             if candidate is None:
                 return
-            if candidate["pipeline_id"] is not None and self.db.lock_experiment(
-                connection, candidate["pipeline_id"], skip_locked=True
-            ) is None:
-                return
+            queue = None
+            if candidate["pipeline_id"] is not None:
+                queue = self.db.lock_experiment(connection, candidate["pipeline_id"], skip_locked=True)
+                if queue is None or not queue["started_at"]:
+                    return
             run = connection.execute(
                 """SELECT *, EXISTS (SELECT 1 FROM training_usage u WHERE u.run_id=run.id
                      AND u.attempt=run.attempt AND u.settled_at IS NULL) AS reserved FROM run WHERE id = %s
@@ -73,19 +81,10 @@ class Controller:
             if run["status"] == "canceling":
                 self.cancel(connection, run)
                 return
-            predecessors = []
-            if run["pipeline_id"] is not None:
-                predecessors = connection.execute(
-                    "SELECT id, stage, status, attempt FROM run WHERE pipeline_id = %s AND position < %s ORDER BY position",
-                    (run["pipeline_id"], run["position"]),
-                ).fetchall()
-            if any(prior["status"] in {"waiting", "submitted", "pending", "running", "canceling"} for prior in predecessors):
-                self.update(connection, run_id, "waiting", message="Waiting for earlier tasks in the queue")
-                return
             readiness = catalog.resolve_task_inputs(connection, run_id)
             if readiness in {"waiting", "blocked"}:
-                self.update(connection, run_id, readiness, message="Waiting for the selected task output"
-                            if readiness == "waiting" else "The selected task did not publish its output")
+                self.update(connection, run_id, readiness, message="正在等待上游任务输出"
+                            if readiness == "waiting" else "所选上游任务未发布所需的输出版本。")
             if readiness != "ready":
                 # Persist resolved versions before creating a Job in a separate reconciliation.
                 return
@@ -93,18 +92,23 @@ class Controller:
             namespace = self.settings.namespace
             name = job_name(run_id, run["attempt"])
             directory = run_directory(self.root, run_id, run["attempt"])
-            if run.get("owner_id") and not run["reserved"] and not run["job_uid"]:
-                device = self.settings.train_device
-                gpu = self.settings.gpu_resource if device == "cuda" and run["stage"] in GPU_STAGES else None
-                resources = TaskResources.model_validate(run["resources"] or {
-                    **default_resources(run["stage"], device).model_dump(), "gpu_resource": gpu,
-                })
+            if queue and not run["reserved"] and not run["job_uid"]:
+                # The queue lock also covers a reservation committed before the Job UID is known.
+                active = connection.execute("""
+                    SELECT count(*) AS n FROM run r WHERE r.pipeline_id=%s AND r.id<>%s AND
+                    (r.status IN ('submitted','pending','running','canceling') OR EXISTS (
+                       SELECT FROM training_usage u WHERE u.run_id=r.id AND u.attempt=r.attempt AND u.settled_at IS NULL
+                    ))""", (queue["id"], run_id)).fetchone()["n"]
+                if active >= queue["max_parallelism"]:
+                    self.update(connection, run_id, "waiting", message="等待实验队列的并发名额")
+                    return
+            if not run["reserved"] and not run["job_uid"]:
+                resources = TaskResources.model_validate(run["resources"])
                 reason = tenancy.reserve(connection, run, resources)
                 if reason:
                     self.update(connection, run_id, "waiting", message=reason)
                     return
-                connection.execute("UPDATE run SET resources=%s, message=NULL WHERE id=%s",
-                                   (Jsonb(resources.model_dump()), run_id))
+                connection.execute("UPDATE run SET message=NULL WHERE id=%s", (run_id,))
                 return True
             try:
                 job = self.batch.read_namespaced_job(name, namespace, _request_timeout=10)
@@ -115,8 +119,7 @@ class Controller:
                     self.update(connection, run_id, "failed", message="The Kubernetes Job is missing")
                     return
                 try:
-                    saved = run.get("resources")
-                    resources = TaskResources.model_validate(saved) if saved is not None else None
+                    resources = TaskResources.model_validate(run["resources"])
                     job_spec = training_job(run_id, run["attempt"], run["stage"], self.settings, resources,
                                             workers=run["config"].get("workers", 1),
                                             hdfs=run["config"].get("dataset_storage") == "hdfs")
@@ -137,7 +140,7 @@ class Controller:
                     return
                 write_json(directory / "request.json", {
                     "stage": run["stage"], "config": run["config"],
-                    "inputs": inputs, "publish_checkpoints": True,
+                    "inputs": inputs,
                     "resume_checkpoint": resume,
                 })
                 try:
@@ -161,8 +164,7 @@ class Controller:
             pods = self.core.list_namespaced_pod(
                 namespace, label_selector=f"job-name={name}", _request_timeout=10,
             ).items
-            if run.get("reserved"):
-                tenancy.observe(connection, run, pods, uid)
+            tenancy.observe(connection, run, pods, uid)
             conditions = {item.type: item for item in job.status.conditions or [] if item.status == "True"}
             if "Complete" in conditions:
                 result_path = directory / "result.json"
@@ -172,6 +174,9 @@ class Controller:
                         raise ValueError("Result must be a JSON object")
                 except (OSError, ValueError) as error:
                     self.update(connection, run_id, "failed", uid, f"Invalid result manifest: {error}")
+                    return
+                if not result.get(catalog.OUTPUTS[run["stage"]][2]):
+                    self.update(connection, run_id, "failed", uid, "任务未提交预期产物")
                     return
                 catalog.register_result(connection, run, result)
                 self.update(connection, run_id, "succeeded", uid, result=result)
@@ -206,7 +211,7 @@ class Controller:
                 or (run["job_uid"] and job.metadata.uid != run["job_uid"])):
             self.update(connection, run_id, "canceled", message="A different Job owns the expected name")
             return
-        if run.get("reserved"):
+        if run["reserved"]:
             pods = self.core.list_namespaced_pod(
                 namespace, label_selector=f"job-name={name}", _request_timeout=10,
             ).items
@@ -257,6 +262,7 @@ def job_settings():
         nfs_server=os.getenv("ARTIFACT_NFS_SERVER", ""),
         nfs_path=os.getenv("ARTIFACT_NFS_PATH", ""),
         allow_python_rewards=os.getenv("ALLOW_PYTHON_REWARDS") == "true",
+        allow_python_metrics=os.getenv("ALLOW_PYTHON_METRICS") == "true",
         tracking_uri=os.getenv("MLFLOW_TRACKING_URI"),
         import_environment={name: os.environ['HUB_IMPORT_' + name] for name in
                             ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'HF_MAX_MODEL_BYTES', 'HF_MAX_DATASET_BYTES')

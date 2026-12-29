@@ -1,5 +1,4 @@
 """Offline test assets. Share immutable bytes, keep asset and task ownership private."""
-from base64 import b64decode
 import bz2
 from functools import lru_cache
 from hashlib import sha256
@@ -27,12 +26,14 @@ CORPUS_URL = ("https://raw.githubusercontent.com/karpathy/char-rnn/"
 MODELS = {
     "nano-gpt": ("nanoGPT 风格 · GPT-2", "gpt2", 14848),
     "micro-bert": ("Micro BERT · 因果解码器", "bert", 15444),
+    "micro-bert-mlm": ("Micro BERT · 双向编码器", "bert_mlm", 4383),
 }
 DATASETS = {
     "tiny-shakespeare": ("Tiny Shakespeare", "nanoGPT 字符级示例所用的英文剧本语料，按原文顺序划分。", ["text"]),
     "addition": ("英文加法指令", "100 道个位数加法题，可用于指令微调、GRPO 和精确匹配评估。",
                  ["text", "prompt", "completion", "target"]),
 }
+SAMPLES = ("tiny-stories", "wikitext-2", "wikipedia-zh", "gsm8k", "mmlu", "ceval")
 
 
 class Example(BaseModel):
@@ -54,7 +55,7 @@ def fixture(name):
     if FIXTURES.is_dir():
         return (FIXTURES / name).read_bytes()
     from traincloud._example_data import FILES
-    return b64decode(FILES[name], validate=True)
+    return FILES[name]
 
 
 def dataset_rows(key):
@@ -66,13 +67,31 @@ def dataset_rows(key):
         cuts = [0, len(text) * 9 // 10, len(text) * 95 // 100, len(text)]
         for start, end in zip(cuts, cuts[1:]):
             yield [{"text": text[i:min(i + 512, end)]} for i in range(start, end, 512)]
-    else:
+    elif key in SAMPLES:
+        item = sample(key)
+        mapping = item["import_config"]["fields"]
+        for split in SPLITS:
+            yield [{field: row[column] for field, column in mapping.items()}
+                   for row in item["data"].get(split, [])]
+    elif key == "addition":
         rows = []
         for i in range(100):
             a, b = divmod(i * 37 % 100, 10)
             prompt, answer = f"What is {a} + {b}?", str(a + b)
             rows.append({"text": f"{prompt}\n{answer}", "prompt": prompt, "completion": answer, "target": answer})
         yield from (rows[:80], rows[80:90], rows[90:])
+    else:
+        raise ValueError("Unknown example dataset")
+
+
+@lru_cache(maxsize=len(SAMPLES))
+def sample(key):
+    return json.loads(fixture(f"datasets/{key}.json"))
+
+
+for _key in SAMPLES:
+    _item = sample(_key)
+    DATASETS[_key] = (_item["name"], "离线小样本 · " + _item["description"], list(_item["import_config"]["fields"]))
 
 
 @lru_cache(maxsize=len(MODELS) + len(DATASETS))
@@ -81,16 +100,21 @@ def bundle(key):
     if key in MODELS:
         name, architecture, parameters = MODELS[key]
         kind = "model"
-        description = ("使用 Tiny Shakespeare 训练 500 步，采用 Hugging Face GPT-2 格式。"
-                       if architecture == "gpt2" else
-                       "使用 Tiny Shakespeare 训练 500 步，预测下一个词元，不支持双向掩码任务。")
-        files = {file: fixture(f"{key}/{file}") for file in
-                 ("config.json", "generation_config.json", "model.safetensors")}
-        files.update({file: fixture(f"tokenizer/{file}") for file in
+        masked = architecture == "bert_mlm"
+        description = "使用 Tiny Shakespeare 训练 500 步。" + {
+            "gpt2": "采用 Hugging Face GPT-2 格式。",
+            "bert": "预测下一个词元，适用于生成任务。",
+            "bert_mlm": "根据左右上下文预测掩码词元，可用于继续预训练和掩码评估。",
+        }[architecture]
+        files = {file: fixture(f"{key}/{file}") for file in ("config.json", "model.safetensors")}
+        if not masked:
+            files["generation_config.json"] = fixture(f"{key}/generation_config.json")
+        tokenizer = key if masked else "tokenizer"
+        files.update({file: fixture(f"{tokenizer}/{file}") for file in
                       ("tokenizer.json", "tokenizer_config.json", "special_tokens_map.json")})
         source.update(training_steps=500, training_corpus_sha256=CORPUS_SHA, seed=42)
-        metadata = {"architecture": architecture, "parameters": parameters, "context_length": 256,
-                    "vocab_size": 260, "objective": "causal_lm"}
+        metadata = {"architecture": architecture, "parameters": parameters, "context_length": 128 if masked else 256,
+                    "vocab_size": 263 if masked else 260, "objective": "masked_lm" if masked else "causal_lm"}
     else:
         name, description, fields = DATASETS[key]
         kind = "dataset"
@@ -99,6 +123,11 @@ def bundle(key):
             counts[split] = len(rows)
             files[f"{split}.jsonl"] = "".join(json.dumps(row) + "\n" for row in rows).encode()
         metadata = {"counts": counts, "fields": fields}
+        if key in SAMPLES:
+            info = sample(key)
+            source.update(info["source"], sample=True)
+            metadata["import_config"] = info["import_config"]
+            files["source.json"] = json.dumps(source, ensure_ascii=False, sort_keys=True).encode()
         if key == "tiny-shakespeare":
             source.update(url=CORPUS_URL, sha256=CORPUS_SHA)
     manifest = {name: sha256(data).hexdigest() for name, data in files.items()}

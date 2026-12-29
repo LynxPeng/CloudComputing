@@ -61,11 +61,39 @@ class Supervised(CommonTraining):
         return self
 
 
-class CausalTraining(Supervised):
+class LanguageTraining(Supervised):
     text_field: str = Field('text', min_length=1, max_length=128)
+    objective: Literal['auto', 'causal_lm', 'masked_lm'] = 'auto'
+    mlm_probability: float = Field(.15, gt=0, le=1)
+
+    @model_validator(mode='after')
+    def masking(self):
+        if self.objective == 'causal_lm' and 'mlm_probability' in self.model_fields_set:
+            raise ValueError('mlm_probability requires masked_lm')
+        return self
 
 
-class InstructionTraining(Supervised):
+class Adaptable(Supervised):
+    training_method: Literal['full', 'lora', 'qlora'] = 'full'
+    lora_rank: int = Field(8, ge=1, le=256)
+    lora_alpha: float = Field(16., gt=0, le=4096)
+    lora_dropout: float = Field(0., ge=0, lt=1)
+    lora_targets: list[str] = Field(default_factory=list, min_length=1, max_length=64)
+
+    @model_validator(mode='after')
+    def adapters(self):
+        if self.training_method == 'full' and any(k.startswith('lora_') for k in self.model_fields_set):
+            raise ValueError('LoRA options require training_method=lora or qlora')
+        if any(not key.isidentifier() or len(key) > 128 for key in self.lora_targets):
+            raise ValueError('Specify projection names such as q_proj or c_attn')
+        return self
+
+
+class ContinuedTraining(Adaptable, LanguageTraining):
+    pass
+
+
+class InstructionTraining(Adaptable):
     prompt_template: str = Field('{prompt}\n', min_length=1, max_length=32768)
     chat_template: str | None = Field(None, min_length=1, max_length=32768)
 
@@ -118,7 +146,7 @@ class GRPOTraining(CommonTraining):
         return self
 
 
-SCHEMAS = {'pretrain': CausalTraining, 'continue-pretrain': CausalTraining,
+SCHEMAS = {'pretrain': LanguageTraining, 'continue-pretrain': ContinuedTraining,
            'sft': InstructionTraining, 'grpo': GRPOTraining}
 
 
@@ -144,6 +172,9 @@ def trainer_options(stage, config, *, has_validation=False):
                   logging_strategy='steps', logging_nan_inf_filter=False,
                   disable_tqdm=True, report_to=[], save_safetensors=True)
     if stage != 'grpo':
+        if isinstance(parsed, Adaptable) and parsed.training_method != 'full' and parsed.gradient_checkpointing:
+            # Frozen input embeddings have no gradients. Reentrant checkpointing would drop the LoRA graph.
+            result['gradient_checkpointing_kwargs'] = {'use_reentrant': False}
         result['data_seed'] = parsed.data_seed
         if not has_validation and (config.get('eval_strategy') == 'steps' or 'eval_steps' in config or 'eval_batch_size' in config):
             raise ValueError('Explicit evaluation configuration requires a nonempty validation split')

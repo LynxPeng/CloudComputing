@@ -96,7 +96,7 @@ def verified_blocks(path, digest):
         raise ValueError("Dataset checksum mismatch")
 
 
-def prepare_data(root: Path, output: Path, config: dict, asset: dict | None = None) -> dict:
+def prepare_data(root: Path, output: Path, config: dict, asset: dict | None) -> dict:
     if not asset or "id" not in asset or "path" not in asset:
         raise ValueError("prepare-data requires a registered source dataset version")
     asset_id = UUID(asset["id"])

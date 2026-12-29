@@ -26,11 +26,11 @@ from traincloud.operations import router as operations_router
 from traincloud.hub_api import router as hub_router
 from traincloud.official_examples import router as examples_router
 from traincloud.gallery import router as gallery_router, admin_router as gallery_admin_router, seed_gallery
-from traincloud.gallery_uploads import router as gallery_upload_router, private_router, store_small
+from traincloud.gallery_uploads import router as gallery_upload_router, private_router
 from traincloud.accounts import AccountStore
 from traincloud.asset_api import authorize_upload_collection, router as asset_router
 from traincloud.auth_api import Admin, DownloadAccount, SignedIn, router as auth_router
-from traincloud.artifacts import run_directory
+from traincloud.artifacts import artifact_path, run_directory
 from traincloud.prepare_data import MAX_UPLOAD_BYTES, PARQUET_MEDIA_TYPE
 from traincloud.model_import import MAX_MODEL_BYTES, unpack_model
 
@@ -78,15 +78,30 @@ class RewardPlugin(BaseModel):
 def upload_reward(plugin: RewardPlugin, account: Admin):
     if os.getenv("ALLOW_PYTHON_REWARDS") != "true":
         raise HTTPException(status_code=403, detail="Uploaded Python rewards are disabled on this deployment")
+    return store_plugin(plugin, "plugins")
+
+
+class MetricPlugin(RewardPlugin):
+    """A Python evaluation function executed only by an enabled evaluation worker."""
+
+
+@app.post("/api/evaluation/metrics", status_code=201)
+def upload_metric(plugin: MetricPlugin, account: Admin):
+    if os.getenv("ALLOW_PYTHON_METRICS") != "true":
+        raise HTTPException(403, "Python evaluation plugins are disabled")
+    return store_plugin(plugin, "metrics")
+
+
+def store_plugin(plugin, directory):
     try:
         parsed = ast.parse(plugin.source)
     except SyntaxError as error:
         raise HTTPException(status_code=422, detail=f"Invalid Python syntax on line {error.lineno}") from error
     functions = [node.name for node in parsed.body if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")]
     if not functions:
-        raise HTTPException(status_code=422, detail="Provide a module-level reward function")
+        raise HTTPException(status_code=422, detail="Provide a module-level function")
     root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
-    target = root / "plugins"
+    target = root / directory
     target.mkdir(parents=True, exist_ok=True)
     plugin_id = uuid4()
     content = plugin.source.encode("utf-8")
@@ -106,20 +121,13 @@ def upload_reward(plugin: RewardPlugin, account: Admin):
 @app.post("/api/datasets", status_code=status.HTTP_201_CREATED)
 async def upload_dataset(request: Request, account: SignedIn, name: str | None = Query(None, min_length=1, max_length=128),
                          collection_id: UUID | None = None):
+    """上传共享卷部署的原始数据。启用 HDFS 时请使用 /api/datasets/uploads 分片上传。"""
+    if os.getenv("WEBHDFS_ENABLED") == "true":
+        raise HTTPException(409, "当前部署使用 HDFS，请通过 /api/datasets/uploads 分片上传")
     await run_in_threadpool(authorize_upload_collection, request.app.state.database, collection_id, account.id, "dataset")
     version_id = uuid4()
     media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     source_format = "parquet" if media_type == PARQUET_MEDIA_TYPE else "jsonl"
-    if os.getenv("WEBHDFS_ENABLED") == "true":
-        raw = bytearray()
-        async for chunk in request.stream():
-            if len(raw) + len(chunk) > MAX_UPLOAD_BYTES:
-                raise HTTPException(413, "超过 16 MiB 请使用分片上传")
-            raw.extend(chunk)
-        if not raw:
-            raise HTTPException(400, "Dataset is empty")
-        return await run_in_threadpool(store_small, request.app.state.database, account.id, version_id,
-                                       bytes(raw), source_format, name, collection_id)
     uploads = Path(os.getenv("ARTIFACT_ROOT", "/artifacts")) / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
     checksum = hashlib.sha256()
@@ -171,10 +179,17 @@ async def upload_model(request: Request, account: SignedIn, name: str | None = Q
         pending.mkdir()
         try:
             await run_in_threadpool(unpack_model, archive, pending)
+            from traincloud.masked_lm import objective
+            definition = pending / "config.json"
+            if definition.stat().st_size > 1024 * 1024:
+                raise ValueError("config.json too large")
+            model_config = json.loads(definition.read_bytes())
+            if not isinstance(model_config, dict):
+                raise ValueError("Expected a model configuration object")
         except (ValueError, tarfile.TarError, OSError, EOFError) as error:
             raise HTTPException(status_code=422, detail=f"Invalid model archive: {error}") from error
         pending.rename(models / str(version_id))
-    metadata = {"sha256": checksum.hexdigest(), "bytes": count}
+    metadata = {"sha256": checksum.hexdigest(), "bytes": count, "objective": objective(model_config)}
     await run_in_threadpool(request.app.state.database.register_asset, "model", version_id, account.id,
                             f"models/{version_id}", name, metadata, collection_id)
     return {"asset_id": collection_id or version_id, "version_id": version_id, **metadata}
@@ -200,8 +215,7 @@ def cancel(task_id: UUID, request: Request, account: SignedIn):
 @app.post("/api/tasks/{task_id}/retry", status_code=status.HTTP_202_ACCEPTED)
 def retry(task_id: UUID, request: Request, account: SignedIn, resume: bool = True):
     try:
-        attempt = request.app.state.database.retry(task_id, account.id,
-                                                     Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), resume)
+        attempt = request.app.state.database.retry(task_id, account.id, resume)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     if attempt is None:
@@ -212,7 +226,7 @@ def retry(task_id: UUID, request: Request, account: SignedIn, resume: bool = Tru
 @app.get("/api/tasks/{task_id}/metrics")
 def metrics(task_id: UUID, request: Request, account: SignedIn,
             attempt: int | None = Query(default=None, ge=1),
-            after: int | None = Query(default=None, ge=0),
+            after: int = Query(default=0, ge=0),
             limit: int = Query(default=500, ge=1, le=10000)):
     from traincloud.metric_series import read_records
     run = request.app.state.database.run(task_id, account.owner_scope)
@@ -295,7 +309,6 @@ def observations(task_id: UUID, request: Request, account: SignedIn, attempt: in
 
 @app.get("/api/tasks/{task_id}/export")
 def download_model(task_id: UUID, request: Request, account: DownloadAccount):
-    from traincloud.training import artifact_path
 
     run = request.app.state.database.run(task_id, account.owner_scope)
     if not run or run["status"] != "succeeded" or "export" not in (run["result"] or {}):

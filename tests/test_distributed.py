@@ -10,8 +10,8 @@ from fastapi import HTTPException
 
 from traincloud.asset_api import resolve_resources
 from traincloud.hdfs import DOMAIN, target
-from traincloud.jobs import JobSettings, training_job
-from traincloud.training import is_complete_checkpoint
+from traincloud.jobs import JobSettings, TaskResources, training_job
+from traincloud.artifacts import checkpoint_manifest
 from traincloud.workflow import StageRequest
 
 
@@ -21,7 +21,8 @@ class DistributedTests(TestCase):
                            distributed_cpu=True, webhdfs=True)
 
     def test_indexed_job_is_suspended_and_uses_distinct_nodes(self):
-        job = training_job(uuid4(), 1, "sft", self.settings, workers=2, hdfs=True)
+        job = training_job(uuid4(), 1, "sft", self.settings,
+                           TaskResources(cpu_cores=1, memory_mib=2048, disk_mib=4096), workers=2, hdfs=True)
         self.assertEqual(job["metadata"]["labels"]["kueue.x-k8s.io/queue-name"], "training")
         spec = job["spec"]
         self.assertTrue(spec["suspend"])
@@ -30,7 +31,8 @@ class DistributedTests(TestCase):
         self.assertEqual(template["metadata"]["labels"]["traincloud.io/webhdfs"], "enabled")
         rule = template["spec"]["affinity"]["podAntiAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"][0]
         self.assertEqual(rule["topologyKey"], "kubernetes.io/hostname")
-        single = training_job(uuid4(), 1, "pretrain", replace(self.settings, queue=""))
+        single = training_job(uuid4(), 1, "pretrain", replace(self.settings, queue=""),
+                              TaskResources(cpu_cores=1, memory_mib=2048, disk_mib=4096))
         self.assertNotIn("suspend", single["spec"])
         self.assertNotIn("traincloud.io/webhdfs", single["spec"]["template"]["metadata"]["labels"])
 
@@ -59,12 +61,20 @@ class DistributedTests(TestCase):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "checkpoint-2"
             path.mkdir()
-            for name in ("commit.json", "optimizer.pt", "scheduler.pt", "model.safetensors",
+            (path / "commit.json").write_text('{"step":2,"training_method":"full","objective":"causal_lm"}', encoding="utf8")
+            for name in ("optimizer.pt", "scheduler.pt", "model.safetensors",
                          "trainer_state.json", "rng_state_0.pth"):
                 (path / name).touch()
-            self.assertFalse(is_complete_checkpoint(path))
+            self.assertFalse(checkpoint_manifest(path))
             (path / "rng_state_1.pth").touch()
-            self.assertTrue(is_complete_checkpoint(path))
+            self.assertTrue(checkpoint_manifest(path))
+            (path / "commit.json").write_text('{"step":2,"training_method":"qlora","objective":"causal_lm"}', encoding="utf8")
+            self.assertFalse(checkpoint_manifest(path))
+            (path / "low_rank.safetensors").touch()
+            self.assertTrue(checkpoint_manifest(path))
+            for invalid in ("", "null", "[]", '{"step":2}', '{"step":2,"training_method":"full"}', '{"step":1}'):
+                (path / "commit.json").write_text(invalid, encoding="utf8")
+                self.assertFalse(checkpoint_manifest(path))
 
     def test_restore_optimizer_on_indexed_cpu(self):
         import torch

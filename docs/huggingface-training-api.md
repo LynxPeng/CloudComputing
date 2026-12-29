@@ -9,7 +9,7 @@
 3. 创建训练任务，引用这两个固定版本；同一版本可以被多个实验或独立任务复用。
 4. 查询实际配置和训练曲线。训练完成后继续使用现有检查点分叉、恢复、评估、导出接口。
 
-七个训练阶段保持不变。`import-model`、`import-dataset` 是辅助任务，可独立提交或通过通用任务接口加入实验 FIFO 队列；旧七阶段 pipeline 接口不接收这两个辅助阶段。
+七个训练阶段保持不变。`import-model`、`import-dataset` 是辅助任务，可独立提交或通过通用任务接口加入[实验草稿队列](../README.md#资产和实验队列-api)。可将导入的虚拟结果作为下游任务输入。启动队列后，导入成功并发布版本才允许依赖任务执行。
 
 ## 导入接口
 
@@ -24,7 +24,7 @@
 }
 ```
 
-支持公开仓库中的 Transformers `AutoModelForCausalLM`、本地可加载 Tokenizer 和 safetensors 权重。检查架构、权重缺失、词表、EOS 和部署的参数量预算。`revision` 可用分支、标签或 commit；省略时为 `main`。
+支持公开仓库中的 Transformers `AutoModelForCausalLM` 与 BERT `AutoModelForMaskedLM`，需要本地可加载的 Tokenizer 和 safetensors 权重。检查架构、权重缺失、词表和部署的参数量预算。因果模型需要 EOS，双向 BERT 需要独立的 MASK、CLS、SEP、PAD，支持 WordPiece 的 `vocab.txt`。`revision` 可用分支、标签或 commit，省略时为 `main`。
 
 当前不支持私有/受限仓库认证、远程自定义代码、仅 pickle 权重或量化模型。`token`、`trust_remote_code` 等未提供的参数返回 422；仓库访问、文件格式或模型兼容性问题使导入任务失败，并留下具体错误。训练 Job 只加载已导入的本地文件，不在训练中重新解析 `main`。
 
@@ -115,7 +115,8 @@
 | 数据加载 | dataloader_num_workers、dataloader_pin_memory |
 | 保存与日志 | save_steps、save_total_limit、logging_steps |
 | 预训练/继续预训练/SFT | sequence_length、eval_strategy（steps/no）、eval_steps、eval_batch_size |
-| 预训练/继续预训练 | text_field |
+| 预训练/继续预训练 | text_field、objective（auto、causal_lm、masked_lm），双向 BERT 可设 mlm_probability |
+| 继续预训练/SFT | training_method（full、lora、qlora），低秩方法可设 lora_rank、lora_alpha、lora_dropout、lora_targets |
 | SFT | prompt_template 或 chat_template |
 | GRPO | prompt_field、chat_template、num_generations、max_prompt_length、max_completion_length、beta、temperature、top_p、top_k、repetition_penalty、num_iterations、epsilon、epsilon_high、scale_rewards、loss_type、rewards |
 
@@ -127,7 +128,7 @@ SFT 显式 prompt_template 选择 prompt/completion 格式，显式 chat_templat
 
 显式非空 chat_template 要求 SFT 数据使用 messages，对 GRPO 则要求 prompt 字段是对话列表；传入普通字符串格式会明确失败，避免模板实际未被使用。
 
-未知字段、错误类型或枚举、互斥参数在提交时返回 HTTP 422。依赖真实模型/数据/设备的错误在执行阶段报告到任务日志；不会忽略参数后继续训练。LoRA/QLoRA、量化训练、epochs、任意 Trainer 参数透传目前未提供，提交这些字段会明确拒绝。
+未知字段、错误类型或枚举、互斥参数在提交时返回 HTTP 422。依赖模型、数据或设备的错误在执行阶段报告。QLoRA 在执行器内量化冻结的投影层，导入时仍需普通浮点模型。训练长度用 steps，暂不接受 epochs 或任意 Trainer 参数。参考[训练与评测配置](training-evaluation.md)中的示例、默认值和恢复约定。
 
 ### 查询实际配置
 
@@ -156,4 +157,4 @@ SFT 显式 prompt_template 选择 prompt/completion 格式，显式 chat_templat
 
 实现入口：`traincloud/huggingface_import.py`、`hub_api.py`、`training_config.py`。锁定 Transformers 4.57.6、Datasets 4.4.1、TRL 0.24.0、huggingface-hub 0.36.2。Hub revision 和下载行为参见 [Hub 文件下载接口](https://huggingface.co/docs/huggingface_hub/package_reference/file_download)，数据加载参见 [Datasets 加载接口](https://huggingface.co/docs/datasets/loading)。
 
-实机脚本：`tests/verify_huggingface_training.py http://127.0.0.1:18088`，使用 SMOKE_EMAIL/SMOKE_PASSWORD 登录；`--resume` 复用脚本已登记的任务。脚本验证模型与数据真实导入、来源固定、GPU 更新、AdamW 参数、逐步 cosine/warmup 学习率、裁剪阈值、验证间隔、检查点恢复，以及加载训练后模型进行评估并导出。
+实机脚本：`tests/verify_huggingface_training.py http://127.0.0.1:18088`，使用 SMOKE_EMAIL/SMOKE_PASSWORD 登录，管理员设置 SMOKE_PORTAL=admin。`--resume` 复用脚本已登记的任务。脚本验证模型与数据真实导入、来源固定、GPU 更新、AdamW 参数、逐步 cosine/warmup 学习率、裁剪阈值、验证间隔、检查点恢复，以及加载训练后模型进行评估并导出。

@@ -1,0 +1,176 @@
+{
+  "name": "C-Eval",
+  "description": "初中数学选择题。使用有答案的验证集评分，开发集仅作示例。仅限非商业用途。",
+  "source": {
+    "repo_id": "ceval/ceval-exam",
+    "resolved_revision": "617524a00b307ff6f9933702f724131fe12ca7ce",
+    "subset": "middle_school_mathematics",
+    "selection": {
+      "train": [
+        "dev",
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "validation": [
+        "val",
+        [
+          0,
+          1,
+          2,
+          6,
+          8,
+          10,
+          15,
+          16,
+          18
+        ]
+      ]
+    },
+    "url": "https://huggingface.co/datasets/ceval/ceval-exam/tree/617524a00b307ff6f9933702f724131fe12ca7ce",
+    "credit": "C-Eval (Huang et al.)",
+    "license": "CC BY-NC-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "changes": "TrainCloud selected rows and columns, mapped splits and fields. 初中数学选择题。使用有答案的验证集评分，开发集仅作示例。仅限非商业用途。"
+  },
+  "import_config": {
+    "repo_id": "ceval/ceval-exam",
+    "revision": "617524a00b307ff6f9933702f724131fe12ca7ce",
+    "subset": "middle_school_mathematics",
+    "splits": {
+      "train": "dev",
+      "validation": "val"
+    },
+    "fields": {
+      "question": "question",
+      "A": "A",
+      "B": "B",
+      "C": "C",
+      "D": "D",
+      "answer": "answer"
+    },
+    "max_rows_per_split": 10000
+  },
+  "data": {
+    "train": [
+      {
+        "question": "若点A（ $x_1$，-3 ），B（ $x_2$，-2 ），C（ $x_3$，1）在反比例函数 $y=-\\dfrac{k^{2}+1}{x}$的图象上，则$x_1$ ，$x_2$ ，$x_3$ 的大小关系是为____",
+        "A": "$x_{1}<x_{2}<x_{3}$",
+        "B": "$x_{3}<x_{1}<x_{2}$",
+        "C": "$x_{2}<x_{1}<x_{3}$",
+        "D": "$x_{3}<x_{2}<x_{1}$",
+        "answer": "B"
+      },
+      {
+        "question": "已知点P（-1，4）在反比例函数$y=\\frac{k}{x}$ (k≠0)的图象上，则k的值是____",
+        "A": "$-\\frac{1}{4}$",
+        "B": "$\\frac{1}{4}$",
+        "C": "$4$",
+        "D": "$-4$",
+        "answer": "D"
+      },
+      {
+        "question": "若$x=-2$是关于x 的方程$3x-k+1=0$ 的解，则k的值为____",
+        "A": "$-5$",
+        "B": "$-1$",
+        "C": "$5$",
+        "D": "$\\frac{1}{3}$",
+        "answer": "A"
+      },
+      {
+        "question": "甲队有工人 272人，乙队有工人 196人，如果要求乙队的人数是甲队人数的$\\frac{1}{3}$ ，应从乙队调多少人去甲队？如果设应从乙队调 x人到甲队，列出的方程正确的是____",
+        "A": "$\\frac{1}{3}\\times272+x=196-x$",
+        "B": "$\\frac{1}{3}\\left(272-x\\right)=196-x$",
+        "C": "$\\frac{1}{3}\\left(272+x\\right)=196-x$",
+        "D": "$\\frac{1}{3}\\left(272+x\\right)=196+x$",
+        "answer": "C"
+      },
+      {
+        "question": "已知关于x的不等式组$\\left\\{\\begin{matrix}x<3a+2,\\\\ 2x-4>0,\\end{matrix}\\right.$恰有两个整数解，则a的取值范围为____",
+        "A": "$2\\leq a\\leq3$",
+        "B": "$\\frac{2}{3}<a\\leq1$",
+        "C": "$2<a\\leq3$",
+        "D": "$\\frac{2}{3}\\leq a<1$",
+        "answer": "B"
+      }
+    ],
+    "validation": [
+      {
+        "question": "当$x=-3$ 时，下列分式无意义的是____",
+        "A": "$\\frac{x-3}{x}$",
+        "B": "$\\frac{x+3}{x}$",
+        "C": "$\\frac{x}{x-3}$",
+        "D": "$\\frac{x}{x+3}$",
+        "answer": "D"
+      },
+      {
+        "question": "如果 $x=3$是关于 x的$2x+m=7$方程 的解，那么 $m$的值为____",
+        "A": "-1",
+        "B": "2",
+        "C": "1",
+        "D": "-2",
+        "answer": "C"
+      },
+      {
+        "question": "⊙O是一个正n边形的外接圆，若⊙O的半径与这个正n边形的边长相等，则n的值为____",
+        "A": "3",
+        "B": "4",
+        "C": "5",
+        "D": "6",
+        "answer": "D"
+      },
+      {
+        "question": "线段$AB=9$ ，点C在线段$AB$上，且有$AC=\\frac{1}{3}AB$ ， M是AB 的中点，则 MC等于____",
+        "A": "$3$",
+        "B": "$\\frac{3}{2}$",
+        "C": "$\\frac{9}{2}$",
+        "D": "$\\frac{15}{2}$",
+        "answer": "B"
+      },
+      {
+        "question": "下列各组代数式中为同类项的是____",
+        "A": "$-2xy$与$2x$",
+        "B": "$5x^2y$与$-2xy^2$",
+        "C": "$5x^5y^4$与$-5x^5z^4$",
+        "D": "$-xy$与$\\frac{3}{2}y x$",
+        "answer": "D"
+      },
+      {
+        "question": "抛物线$y=-x^2+2x-2$的顶点坐标为____",
+        "A": "(-1,1)",
+        "B": "(1,-1)",
+        "C": "(-1,-1)",
+        "D": "(1,-3)",
+        "answer": "B"
+      },
+      {
+        "question": "下列判断错误的的是____",
+        "A": "$2x^{2}y^{2}$是二次单项式",
+        "B": "单项式 $a$的系数和次数都是 1",
+        "C": "数字3是单项式",
+        "D": "$2\\pi r$的系数是$2\\pi$",
+        "answer": "A"
+      },
+      {
+        "question": "下列图形中有稳定性的是____",
+        "A": "平行四边形",
+        "B": "直角三角形",
+        "C": "长方形",
+        "D": "正方形",
+        "answer": "B"
+      },
+      {
+        "question": "一元二次方程$x^2-3x=1$的两个实数根为$\\alpha$,$\\beta$,则$\\alpha+\\beta$的值为____",
+        "A": "3",
+        "B": "-1",
+        "C": "-3",
+        "D": "1",
+        "answer": "A"
+      }
+    ]
+  }
+}

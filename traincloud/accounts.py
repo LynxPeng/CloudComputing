@@ -52,7 +52,7 @@ class Account:
     id: UUID
     username: str
     role: Literal["admin", "user"]
-    email: str | None
+    email: str
 
     @property
     def owner_scope(self) -> UUID | None:
@@ -84,11 +84,7 @@ def hash_password(password: str) -> str:
 def reserve_identities(connection, email=None, username=None, owner=None):
     # Serialize the short cross-table check and write. No SMTP or hashing under the lock.
     connection.execute("SELECT pg_advisory_xact_lock(804196343)")
-    # Pre-upgrade registrations had no password and cannot be activated by a token alone.
-    connection.execute(
-        """DELETE FROM auth_email_link WHERE expires_at <= clock_timestamp()
-           OR (account_id IS NULL AND password_hash IS NULL)"""
-    )
+    connection.execute("DELETE FROM auth_email_link WHERE expires_at <= clock_timestamp()")
     if email is None and username is None:
         return
     if connection.execute(
@@ -139,18 +135,6 @@ class AccountStore:
             reserve_identities(connection, email, username)
             return self._insert(connection, username, email, password_hash, role)
 
-    def bind_email(self, username: str, email: str) -> Account:
-        email = normalize_email(email)
-        with self.db.connect() as connection:
-            reserve_identities(connection, email=email)
-            row = connection.execute(
-                """UPDATE app_account SET email = %s WHERE username = %s AND email IS NULL
-                   RETURNING id, username, email, role""", (email, normalize_username(username)),
-            ).fetchone()
-            if not row:
-                raise ValueError("Account missing or already has an email")
-            return Account(**row)
-
     def request_link(self, email: str, password: str, *, username: str | None = None, account: Account | None = None):
         email = normalize_email(email)
         account_id = account.id if account else None
@@ -198,7 +182,7 @@ class AccountStore:
             row = connection.execute(
                 """SELECT token_hash, expires_at FROM auth_email_link
                    WHERE email = %s AND resend_hash = %s AND account_id IS NULL
-                   AND password_hash IS NOT NULL AND expires_at > clock_timestamp() FOR UPDATE""",
+                   AND expires_at > clock_timestamp() FOR UPDATE""",
                 (email, token_digest(resend_key)),
             ).fetchone()
             if not row:
@@ -214,7 +198,7 @@ class AccountStore:
             reserve_identities(connection)
             row = connection.execute(
                 """DELETE FROM auth_email_link WHERE token_hash = %s AND account_id IS NULL
-                   AND password_hash IS NOT NULL AND expires_at > clock_timestamp()
+                   AND expires_at > clock_timestamp()
                    RETURNING email, username, password_hash""", (token_digest(token),),
             ).fetchone()
             if not row:
@@ -256,7 +240,7 @@ class AccountStore:
             connection.execute("DELETE FROM auth_session WHERE account_id = %s", (account.id,))
 
     def check_password(self, account: Account, password: str) -> str:
-        row = self._verify(account.email, password) if account.email else None
+        row = self._verify(account.email, password)
         if not row or row["id"] != account.id:
             raise ValueError("Incorrect current password")
         return row["password_hash"]
@@ -277,9 +261,9 @@ class AccountStore:
         with self.db.connect() as connection:
             connection.execute("DELETE FROM auth_login_window WHERE expires_at <= now()")
             window = connection.execute(
-                """INSERT INTO auth_login_window (username, attempts, expires_at)
+                """INSERT INTO auth_login_window (email, attempts, expires_at)
                    VALUES (%s, 1, now() + %s * interval '1 second')
-                   ON CONFLICT (username) DO UPDATE SET attempts = auth_login_window.attempts + 1
+                   ON CONFLICT (email) DO UPDATE SET attempts = auth_login_window.attempts + 1
                    WHERE auth_login_window.attempts < %s
                    RETURNING attempts, extract(epoch FROM expires_at-now()) AS remaining""",
                 (email, LOGIN_WINDOW_SECONDS, LOGIN_WINDOW_LIMIT),
@@ -302,7 +286,7 @@ class AccountStore:
         return row
 
     def login(self, email: str, password: str, previous_token: str = "", *,
-              portal: Literal["admin", "user"] | None = None) -> tuple[Account, str] | None:
+              portal: Literal["admin", "user"]) -> tuple[Account, str] | None:
         try:
             email = normalize_email(email)
         except ValueError:
@@ -314,7 +298,7 @@ class AccountStore:
         password_hash = row.pop("password_hash")
         account = Account(**row)
         # Check after password verification and before replacing an existing session.
-        if portal is not None and account.role != portal:
+        if account.role != portal:
             raise PortalMismatch
         token = secrets.token_urlsafe(32)
         with self.db.connect() as connection:
@@ -362,7 +346,7 @@ class AccountStore:
 
 def main():
     parser = argparse.ArgumentParser(description="Manage TrainCloud accounts")
-    parser.add_argument("command", choices=("create-admin", "bind-email"))
+    parser.add_argument("command", choices=("create-admin",))
     parser.add_argument("username")
     parser.add_argument("email")
     args = parser.parse_args()
@@ -370,10 +354,6 @@ def main():
     db.initialize()
     store = AccountStore(db)
     try:
-        if args.command == "bind-email":
-            store.bind_email(args.username, args.email)
-            print("Bound email to existing account")
-            return
         if not os.isatty(0):
             parser.error("Run in a terminal to enter the password without echo")
         password = getpass.getpass("New password: ")

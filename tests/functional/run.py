@@ -30,10 +30,13 @@ from collection import build_collection, operations
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE.parent))
+
+from verify_session import session_opener, upload_dataset
 
 from traincloud import catalog, infrastructure
 from traincloud.api import app
-from traincloud.artifacts import run_directory
+from traincloud.artifacts import run_directory, write_json
 
 
 @contextmanager
@@ -71,7 +74,8 @@ def serve(root, dsn, successful, port=0):
             path.with_suffix(".tmp").replace(path)
 
         settings = dict(DATABASE_URL=dsn, ARTIFACT_ROOT=str(root), AUTH_COOKIE_SECURE="false", WEBHDFS_ENABLED="false",
-                        AUTH_PUBLIC_ORIGIN=origin, ALLOW_PYTHON_REWARDS="true", HF_HUB_OFFLINE="1",
+                        AUTH_PUBLIC_ORIGIN=origin, ALLOW_PYTHON_REWARDS="true", ALLOW_PYTHON_METRICS="true",
+                        HF_HUB_OFFLINE="1",
                         ALTCHA_HMAC_KEY=secrets.token_urlsafe(32), SMTP_HOST="mail.invalid",
                         SMTP_PORT="465", SMTP_FROM="sender@example.org", SMTP_USER="")
         with patch.dict(os.environ, settings), patch("traincloud.registration.smtplib.SMTP_SSL") as smtp, \
@@ -110,7 +114,7 @@ def fixtures(root, password):
     users = {name: store.create(name, password, "admin" if name == "admin" else "user", name + "@example.org")
              for name in ("alice", "bob", "admin")}
     with db.connect() as conn:
-        def version(owner, kind, fmt, name, run=None):
+        def version(owner, kind, fmt, name):
             key = uuid4()
             path = root / str(key)
             if kind == "report":
@@ -121,13 +125,13 @@ def fixtures(root, password):
                     for filename in ("config.json", "tokenizer.json", "model.safetensors", "optimizer.pt"):
                         (path / filename).write_bytes(b"{}")
             catalog.add_version(conn, asset_id=key, version_id=key, owner_id=owner.id, kind=kind,
-                                name=name, format=fmt, path=str(key), run_id=run,
-                                attempt=1 if run else None, step=3 if run else None)
+                                name=name, format=fmt, path=str(key))
             return key
 
         def training(owner, model, dataset, status):
             key = db.insert_task(conn, experiment_id=None, owner_id=owner.id, stage="sft", config={"steps": 10},
-                                 inputs={"model": model, "dataset": dataset}, upstream={}, output_asset_id=None)["id"]
+                                 inputs={"model": model, "dataset": dataset}, upstream={}, output_asset_id=None,
+                                 resources={"cpu_cores": 1, "memory_mib": 2048, "disk_mib": 1024, "gpu_resource": None})["id"]
             result = {"export": "sample.tar.gz"} if status == "succeeded" else {}
             conn.execute("UPDATE run SET status=%s, result=%s WHERE id=%s", (status, Jsonb(result), key))
             folder = run_directory(root, key, 1)
@@ -145,7 +149,13 @@ def fixtures(root, password):
             dataset = version(user, "dataset", "prepared_dataset", "Prepared examples")
             report = version(user, "report", "report", "Evaluation sample")
             run = training(user, model, dataset, "succeeded")
-            checkpoint = version(user, "model", "checkpoint", "SFT checkpoint", run)
+            snapshot = run_directory(root, run, 1) / "published-checkpoints" / "checkpoint-3"
+            write_json(snapshot / "commit.json", {"step": 3, "objective": "causal_lm", "training_method": "full"})
+            for filename in ("config.json", "tokenizer.json", "model.safetensors", "optimizer.pt",
+                             "scheduler.pt", "trainer_state.json", "rng_state.pth"):
+                (snapshot / filename).write_bytes(b"{}")
+            catalog.register_checkpoints(conn, root, db._scoped_run(conn, run, user.id))
+            checkpoint = catalog.task_outputs(conn, run)[0]["id"]
             return model, dataset, report, run, checkpoint
 
         model, dataset, report, run, checkpoint = completed_run(users["alice"])
@@ -175,7 +185,7 @@ def apifox(root, origin, password, data, env):
         raise SystemExit("Apifox regression failed or incomplete")
 
 
-def check_gallery_parts(admin):
+def check_gallery_parts(admin, session, origin):
     raw = b'{"text":"sample"}'
     digest = sha256(raw).hexdigest()
     files = {}
@@ -212,19 +222,8 @@ def check_gallery_parts(admin):
         uid = admin.post(url,json=body).raise_for_status().json()["id"]
         assert admin.get(url).raise_for_status().json()["uploads"][0]["id"] == uid
         admin.delete(url+"/"+uid).raise_for_status()
-        uid = admin.post(url,json=body).raise_for_status().json()["id"]
-        path = url+"/"+uid
-        admin.put(path+"/parts/0?digest="+digest,content=raw,
-                  headers={"Content-Type":"application/octet-stream"}).raise_for_status()
-        admin.post(path+"/complete").raise_for_status()
-        for _ in range(50):
-            current = admin.get(path).raise_for_status().json()
-            if current["state"] == "saved":
-                assert current["result"]["version_id"] == uid
-                break
-            time.sleep(.1)
-        else:
-            raise AssertionError("Private upload was not registered")
+        result = upload_dataset(session, origin, [{"text":"personal"}])
+        assert result["storage"] == "hdfs" and result["version_id"]
 
 
 def check_stream(client, run):
@@ -250,7 +249,7 @@ def check_stream(client, run):
 
 def registration_and_upload(root, origin, password, run):
     """Exercise one-time values and binary data without putting them into a shared case."""
-    with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1"}, trust_env=False) as client:
+    with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1", "X-TrainCloud-Portal": "user"}, trust_env=False) as client:
         def post(path, status, **kwargs):
             response = client.post("/api/" + path, **kwargs)
             if response.status_code != status:
@@ -282,11 +281,15 @@ def registration_and_upload(root, origin, password, run):
         post("auth/confirm-email", 204, json={"token": token("changed")})
         post("auth/login", 200, json={**changed, "password": password[:9]})
         bill = client.get("/api/billing").raise_for_status().json()
-        with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1"}, trust_env=False) as admin:
+        with httpx.Client(base_url=origin, headers={"X-TrainCloud-Request": "1", "X-TrainCloud-Portal": "admin"}, trust_env=False) as admin:
             admin.post("/api/auth/login", json={"email": "admin@example.org", "password": password}).raise_for_status()
+            admin.post("/api/evaluation/metrics", json={"source": "def metric(**kwargs): return 1"}).raise_for_status()
             admin.put("/api/admin/tenants/" + bill["id"], json={"enabled": True, "policy": bill["policy"]}).raise_for_status()
             check_stream(admin, run)
-            check_gallery_parts(admin)
+            with patch.dict(os.environ, SMOKE_EMAIL=changed["email"], SMOKE_PASSWORD=password[:9], SMOKE_PORTAL="user"):
+                session = session_opener(origin)
+            assert upload_dataset(session, origin, [{"text":"shared"}])["version_id"]
+            check_gallery_parts(admin, session, origin)
             assert len(admin.get("/api/admin/gallery").raise_for_status().json()["items"]) >= 6
             template = admin.post("/api/admin/gallery", json={"kind":"architecture", "name":"验收",
                 "description":"测试", "recipe":{"engine":"bert"}}).raise_for_status().json()
@@ -307,6 +310,14 @@ def registration_and_upload(root, origin, password, run):
         version = client.get("/api/asset-versions/" + selected["id"]).raise_for_status().json()
         if version["format"] != "prepared_dataset" or version["metadata"]["source"]["revision"] != dataset["revision"]:
             raise RuntimeError("Example dataset version mismatch")
+        queue = post("experiments", 201, json={"name": "Grid"}).json()
+        path = "experiments/" + queue["id"]
+        task = {"stage": "prepare-model", "inputs": {"dataset": selected["id"]}}
+        pair = post(path + "/batch", 202, json={"tasks": [task, task]}).json()["tasks"]
+        item = "/api/" + path + "/tasks/" + pair[1]["id"]
+        client.put(item, json=task).raise_for_status()
+        client.delete(item).raise_for_status()
+        assert post(path + "/start", 202, json={"revision": 4}).json()["task_count"] == 1
         client.get("/api/container-capacity").raise_for_status()
         uploaded = post("models", 201, headers={"Content-Type": "application/gzip"},
                         content=(root / "sample.tar.gz").read_bytes()).json()

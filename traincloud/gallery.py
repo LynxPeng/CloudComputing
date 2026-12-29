@@ -7,17 +7,15 @@ import os
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4, uuid5
-from http.client import HTTPException as TransportError
 from psycopg.types.json import Jsonb
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from traincloud import catalog, hdfs
+from traincloud import catalog
 from traincloud.auth_api import Admin, SignedIn
 from traincloud.official_examples import Example, ExampleVersion, dataset_rows, publish, CORPUS_URL, CORPUS_SHA
 from traincloud.prepare_model import ARCHITECTURES, ENGINES, model_dimensions
-from traincloud.prepare_data import MAX_UPLOAD_BYTES, jsonl_rows
 
 admin_router = APIRouter(prefix="/api/admin/gallery")
 router = APIRouter(prefix="/api/gallery")
@@ -58,7 +56,7 @@ def raw_bundle(key):
 
 class Recipe(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    engine: Literal["gpt2", "bert", "llama", "qwen2"]
+    engine: Literal["gpt2", "bert", "bert_mlm", "llama", "qwen2"]
     n_layer: int = 2
     n_embd: int = 128
     n_head: int = 4
@@ -121,7 +119,6 @@ class DatasetInfo(GalleryEdit):
 
 class DatasetEdit(DatasetInfo):
     upload_id: str | None = Field(None, pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")
-    content: str | None = Field(None, description="新增或替换时上传的 UTF-8 JSONL 原文，最多 16 MiB")
 
 
 class Publication(BaseModel):
@@ -223,24 +220,6 @@ def inspect_rows(rows):
     return dict(fields=fields, rows=count, preview=preview)
 
 
-def upload(key, content):
-    if not enabled():
-        raise HTTPException(503, "HDFS 未启用，无法上传公共数据")
-    raw = content.encode("utf-8")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "请使用分片接口上传超过 16 MiB 的文件")
-    info = inspect_rows(jsonl_rows(raw))
-    digest = sha256(raw).hexdigest()
-    path = f"/traincloud/gallery/{digest}.jsonl"
-    try:
-        hdfs.publish(raw, path, len(raw))
-        hdfs.download(path, None, digest)
-    except (OSError, TransportError, hdfs.WebHDFSError, ValueError, KeyError) as exc:
-        raise HTTPException(503, "HDFS 写入或回读校验失败，未更新目录") from exc
-    return {"storage": "hdfs", "sha256": digest, "bytes": len(raw), **info,
-            "source": {"provider": "traincloud-gallery", "corpus": key, "revision": digest}}
-
-
 UPLOAD_COLUMNS = "id,draft,filename,size,chunk_size,fingerprint,uploaded,verified,state,error,result,updated_at"
 
 
@@ -259,8 +238,6 @@ def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin)
     key = body.id if body.id is not None else str(uuid4())
     db = request.app.state.database
     if isinstance(body, DatasetEdit) and body.upload_id:
-        if body.content is not None:
-            raise HTTPException(422, "不能同时提交分片和原文")
         with db.connect() as conn:
             session = conn.execute("""SELECT * FROM gallery_upload WHERE id=%s AND owner_id=%s AND scope='gallery' FOR UPDATE""",
                                    (UUID(body.upload_id), account.id)).fetchone()
@@ -289,12 +266,9 @@ def save(body: ArchitectureEdit | DatasetEdit, request: Request, account: Admin)
     if isinstance(body, ArchitectureEdit):
         payload = body.recipe.model_dump()
     else:
-        if body.content is not None:
-            payload = upload(key, body.content)
-        elif current:
-            payload = current["payload"]
-        else:
+        if not current:
             raise HTTPException(422, "请上传 JSONL 文件")
+        payload = current["payload"]
         payload.update(language=body.language.strip(), category=body.category.strip())
     with db.connect() as conn:
         return save_entry(conn, body, key, payload, account.id)

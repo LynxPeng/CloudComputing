@@ -1,5 +1,7 @@
 # 训练监测与曲线接口
 
+双向 BERT 的验证事件增加 `eval_masked_accuracy`，按参与掩码损失的位置统计正确率，取值为 0 到 1。LoRA 和 QLoRA 的参数及梯度统计覆盖实际参与训练的参数。总参数量、可训练参数量、训练方式和量化统计见[训练与评测配置](training-evaluation.md)。独立评测的分数与基线写入评估报告。
+
 ## SSE 实时事件
 
 `GET /api/tasks/{task_id}/stream?attempt=1&after=0` 使用与任务详情一致的 Cookie 和 X-TrainCloud-Portal。未登录返回 401，其他租户的任务或不存在的执行返回 404。省略 attempt 时选取连接时的最新执行。Last-Event-ID 优先于 after。事件 ID 全局递增，单任务内可不连续。重连时保持相同的任务和执行次数。once=true 仅返回当前一批，最多 64 条。长连接每 10 秒发送注释心跳，周期性重查会话。
@@ -48,8 +50,8 @@ NaN/Inf 序列化为 `null`，同时在 `invalid_metrics` 中列出指标名，�
 ```
 
 - `attempt` 默认当前尝试；可以查询历史尝试。
-- 不传 `after` 时保持原接口行为：返回末尾 `limit` 条（默认 500，最大 10000）。
-- 传 `after=0` 从头读取；后续请求使用上次 `next_cursor`。游标按完整 JSONL 行定位，不能用步数替代：同一步可能有训练、验证和总结三条日志。
+- `after` 默认为 0，从首条记录向后分页。`limit` 默认 500，最大 10000。
+- 后续请求使用上次 `next_cursor`。游标按完整 JSONL 行定位。同一步可能有训练、验证和总结三条日志，请勿将步数当作游标。
 - 客户端以 `(task_id, attempt)` 隔离缓存，attempt 改变后从 0 重新读取。正在写入的半行会等待下一次查询；日志损坏行跳过并推进游标。
 - 未开始写入时返回空数组；越权或超出任务 attempt 范围返回 404。
 
@@ -77,6 +79,6 @@ NaN/Inf 序列化为 `null`，同时在 `invalid_metrics` 中列出指标名，�
 ./.conda/python.exe tests/verify_training_metrics.py http://127.0.0.1:18089
 ```
 
-脚本提示输入已有账户，也可从 `SMOKE_EMAIL` / `SMOKE_PASSWORD` 读取。它创建微型模型和数据，真实执行预训练、完整恢复、继续预训练、SFT 和 GRPO，检查运行期间指标可读、曲线字段、梯度范数关系、学习率和显存数据，结果保存于 `.smoke-results/training-metrics-20261205/verified.json`。
+脚本提示输入已有账户，也可从 `SMOKE_EMAIL` / `SMOKE_PASSWORD` 读取。管理员设置 `SMOKE_PORTAL=admin`。它创建微型模型和数据，真实执行预训练、完整恢复、继续预训练、SFT 和 GRPO，检查运行期间指标可读、曲线字段、梯度范数关系、学习率和显存数据，结果保存于 `.smoke-results/training-metrics-20261205/verified.json`。
 
 也可以使用独立 API 入口 `http://127.0.0.1:18088`。验证中断后加 `--resume`，脚本读取同目录的任务 ID，复用已提交任务继续验证。

@@ -12,8 +12,10 @@ def check_contract(contract, live):
     expected, actual = operations(contract), operations(live)
     if expected.keys() != actual.keys():
         raise ValueError(f"Apifox / FastAPI operation mismatch: {expected.keys() ^ actual.keys()}")
-    sessions = {"TrainCloudSession": "traincloud_session", "TrainCloudUserSession": "traincloud_user_session",
+    sessions = {"TrainCloudUserSession": "traincloud_user_session",
                 "TrainCloudAdminSession": "traincloud_admin_session"}
+    if set(contract["components"]["securitySchemes"]) != sessions.keys():
+        raise ValueError("Unexpected session types in the Apifox contract")
     for name, cookie in sessions.items():
         session = contract["components"]["securitySchemes"][name]
         if session["in"] != "cookie" or session["name"] != cookie:
@@ -27,7 +29,7 @@ def check_contract(contract, live):
     def params(item):
         # The maintained spec enriches FastAPI parameter descriptions.
         return [{k: v for k, v in p.items() if k != "description"}
-                for p in item.get("parameters", []) if p["in"] in ("query", "path")]
+                for p in item.get("parameters", []) if p["name"] != "X-TrainCloud-Request"]
 
     public = {"/healthz", "/api/auth/login", "/api/auth/logout", "/api/auth/registration-challenge",
               "/api/auth/register", "/api/auth/resend", "/api/auth/activate", "/api/auth/confirm-email"}
@@ -58,7 +60,7 @@ def check_contract(contract, live):
 def build_collection(origin, password, data, contract, live):
     operations_by_path = check_contract(contract, live)
     steps, covered = [], set()
-    active_portal = None
+    active_portal = "user"
 
     def request(method, url, status=200, check=None, body=None, *, save=None, portal=None,
                 content_type="application/json", guard=True):
@@ -77,8 +79,7 @@ def build_collection(origin, password, data, contract, live):
         headers = {}
         if guard and method != "GET":
             headers["X-TrainCloud-Request"] = "1"
-        if portal or active_portal:
-            headers["X-TrainCloud-Portal"] = portal or active_portal
+        headers["X-TrainCloud-Portal"] = portal or active_portal
         req = {"method": method, "url": origin + url}
         if body is not None:
             headers["Content-Type"] = content_type
@@ -146,6 +147,8 @@ def build_collection(origin, password, data, contract, live):
     request("GET", "/api/admin/cluster", 403)
     reward = {"source": "def score(completions, **kwargs):\n    return [1.0 for _ in completions]"}
     post("rewards", reward, 403)
+    metric = {"source": "def metric(predictions, references, rows, parameters):\n    return len(predictions)"}
+    post("evaluation/metrics", metric, 403)
     get("overview", "b.activity.length === 7 && b.tasks.total === 3 && b.assets.report === 1")
 
     # Asset IDs are captured from real responses for subsequent queue and ownership checks.
@@ -180,13 +183,21 @@ def build_collection(origin, password, data, contract, live):
     post("gallery/addition/use?revision={{raw_rev}}", None, 200, save=("gallery_id", "id"))
     get("asset-versions/{{gallery_id}}", "b.format === 'raw_dataset' && b.metadata.rows === 100")
     get("container-capacity", "b['prepare-data'].gpu_resource === null && 'capacities' in b.sft")
-    post("experiments", {"name": "FIFO"}, 201, save=("queue", "id"))
-    get("experiments", "b.length === 1 && b[0].name === 'FIFO'")
+    post("experiments", {"name": "DAG"}, 201, "b.started_at === null", save=("queue", "id"))
+    get("experiments", "b.length === 1 && b[0].name === 'DAG'")
     post("experiments/{{queue}}/tasks", {"stage": "prepare-data", "inputs": {"source": "{{raw}}"}},
          202, "b.position === 0", save=("first", "id"))
     post("experiments/{{queue}}/tasks", {"stage": "prepare-model", "inputs": {"dataset": {"task_id": "{{first}}"}}},
          202, "b.position === 1", save=("second", "id"))
-    get("experiments/{{queue}}", "b.tasks.length === 2 && b.tasks[0].stage === 'prepare-data'")
+    get("experiments/{{queue}}", "b.tasks.length === 2 && b.tasks[0].status === 'draft' && b.tasks[1].layer === 1")
+    post("experiments/{{queue}}/batch", {"tasks": [{"stage":"prepare-data","inputs":{"source":"{{raw}}"}}]},
+         202, "b.tasks[0].virtual_output.format === 'prepared_dataset'", save=("extra", "tasks[0].id"))
+    request("PUT", "/api/experiments/{{queue}}/tasks/{{extra}}", 200, "b.status === 'draft'",
+            {"stage":"prepare-data", "inputs":{"source":"{{raw}}"}, "config":{"seed":12}})
+    request("DELETE", "/api/experiments/{{queue}}/tasks/{{first}}", 409)
+    request("DELETE", "/api/experiments/{{queue}}/tasks/{{extra}}", 204)
+    post("experiments/{{queue}}/start", {"max_parallelism": 2}, 202, "b.task_count === 2 && b.max_parallelism === 2")
+    post("experiments/{{queue}}/start", {}, 409)
     get("tasks/{{second}}", "b.status === 'waiting' && b.input_tasks.dataset === pm.environment.get('first')")
     inputs = {"dataset": data["dataset"], "model": data["model"]}
     post("tasks", {"stage": "sft", "inputs": inputs, "config": {"unknown": True}}, 422)
@@ -225,8 +236,8 @@ def build_collection(origin, password, data, contract, live):
         get("imports/{{imp}}", f"b.stage === 'import-{kind}' && b.progress === null")
 
     base = f"tasks/{run}/"
-    get(base + "metrics?after=0&limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 2.5 && b.next_cursor > 0")
-    get(base + "metrics?limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 1.5")
+    get(base + "metrics?limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 2.5 && b.next_cursor === 1")
+    get(base + "metrics?after=1&limit=1", "b.metrics.length === 1 && b.metrics[0].loss === 1.5 && b.next_cursor === 2")
     get(base + "metrics/series?keys=loss", "b.series.loss.count === 2 && 'invalid_metrics' in b")
     get(base + "stream?once=true", None)
     get(base + "observations", "b.log.includes('epoch 1') && !b.log_truncated")
@@ -273,6 +284,8 @@ def build_collection(origin, password, data, contract, live):
          "confirmation": "PostgreSQL", "reason": "接口验收"}, 202, "b.state === 'succeeded'")
     post("rewards", reward, 201, "b.functions.includes('score') && b.sha256.length === 64")
     post("rewards", {"source": "x = 1"}, 422)
+    post("evaluation/metrics", metric, 201, "b.functions.includes('metric') && b.sha256.length === 64")
+    post("evaluation/metrics", {"source": "def("}, 422)
     post("auth/logout", None, 204)
     if missing := operations_by_path.keys() - covered:
         raise ValueError(f"Missing Apifox test steps: {missing}")

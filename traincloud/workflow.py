@@ -1,7 +1,7 @@
 """Stage validation shared by workflows and individual tasks."""
 
 import json
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -9,7 +9,7 @@ from traincloud.jobs import ContainerResources
 
 
 Stage = Literal["prepare-data", "prepare-model", "pretrain", "continue-pretrain", "sft", "grpo", "evaluate", "import-model", "import-dataset"]
-STAGE_ORDER = {stage: position for position, stage in enumerate(Stage.__args__)}
+STAGES = get_args(Stage)
 
 
 class StageRequest(BaseModel):
@@ -22,6 +22,9 @@ class StageRequest(BaseModel):
     def training_parameters(self):
         from traincloud.training_config import validate_training
         validate_training(self.stage, self.config)
+        if self.stage == "evaluate":
+            from traincloud.evaluation_config import evaluation_options
+            evaluation_options(self.config)
         if self.stage == "prepare-model":
             from traincloud.prepare_model import model_dimensions
             model_dimensions(self.config)

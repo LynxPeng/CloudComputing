@@ -5,15 +5,16 @@ import os
 
 from traincloud.prepare_model import dataset_for, dimension
 from traincloud.rewards import build_rewards, record_rollouts
-from traincloud.training import (artifact_path, budget, complete_checkpoint, select_model,
-                                 training_recorder)
+from traincloud.artifacts import artifact_path, latest_checkpoint
+from traincloud.training import budget, select_model, training_recorder
 from traincloud.training_samples import load_causal_tokenizer, load_rows
 
 
 def run_grpo(root, output, request):
     import torch
     from datasets import Dataset
-    from transformers import AutoModelForCausalLM, set_seed
+    from transformers import AutoConfig, AutoModelForCausalLM, set_seed
+    from traincloud.masked_lm import check_objective, objective
     from trl import GRPOConfig, GRPOTrainer
 
     options = request["config"]
@@ -25,8 +26,10 @@ def run_grpo(root, output, request):
         raise RuntimeError("A CUDA device must be available for GRPO")
     seed = dimension(options, "seed", 42, 0, 2**31 - 1)
     set_seed(seed)
-    inputs = request.get("inputs", {})
+    inputs = request["inputs"]
     model_path, _, parent = select_model(root, inputs.get("model"))
+    goal = objective(AutoConfig.from_pretrained(model_path, local_files_only=True, trust_remote_code=False).to_dict())
+    check_objective(goal, "grpo", options)
     model = AutoModelForCausalLM.from_pretrained(model_path, local_files_only=True, trust_remote_code=False)
     budget("MAX_MODEL_PARAMETERS", model.num_parameters())
     tokenizer = load_causal_tokenizer(model_path)
@@ -87,7 +90,7 @@ def run_grpo(root, output, request):
         reward_weights=weights, use_vllm=False, **trainer_options('grpo', options),
     )
     rollouts = output / "rollouts.jsonl"
-    recorder = training_recorder(output, checkpoints, request.get("publish_checkpoints", False))
+    recorder = training_recorder(output, checkpoints)
     trainer = GRPOTrainer(model=model, args=arguments, processing_class=tokenizer,
                           train_dataset=Dataset.from_list(rows), reward_funcs=record_rollouts(rewards, rollouts),
                           callbacks=[recorder])
@@ -99,10 +102,11 @@ def run_grpo(root, output, request):
     bundle = output / "model"
     trainer.save_model(bundle)
     tokenizer.save_pretrained(bundle)
-    checkpoint = complete_checkpoint(checkpoints)
+    checkpoint = latest_checkpoint(output)
     if checkpoint is None:
         raise RuntimeError("GRPO finished without a complete checkpoint")
     return {"model": bundle.relative_to(root).as_posix(), "parent_model_version_id": parent,
+            "objective": goal, "training_method": "full",
             "checkpoint": checkpoint.relative_to(root).as_posix(), "steps": trainer.state.global_step,
             "first_step": recorder.first_step, "parameters": model.num_parameters(), "effective_config": effective,
             "metrics": (output / "metrics.jsonl").relative_to(root).as_posix(),

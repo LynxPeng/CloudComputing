@@ -42,7 +42,8 @@ def progress(output, phase, **details):
 
 def import_model(root, output, config):
     from huggingface_hub import HfApi, hf_hub_download
-    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForMaskedLM, AutoTokenizer
+    from traincloud.masked_lm import check_tokenizer, objective
     from accelerate import init_empty_weights
     from traincloud.training import budget
     options = ModelImport.model_validate(config)
@@ -72,23 +73,31 @@ def import_model(root, output, config):
     model_config = AutoConfig.from_pretrained(bundle, local_files_only=True, trust_remote_code=False)
     if getattr(model_config,'quantization_config',None):
         raise ValueError('Quantized model imports are not supported for full-parameter training')
+    goal = objective(model_config.to_dict())
+    factory = AutoModelForMaskedLM if goal == "masked_lm" else AutoModelForCausalLM
     with init_empty_weights():
-        skeleton = AutoModelForCausalLM.from_config(model_config, trust_remote_code=False)
+        skeleton = factory.from_config(model_config, trust_remote_code=False)
+    skeleton.tie_weights()
     parameters = skeleton.num_parameters()
     budget('MAX_MODEL_PARAMETERS', parameters)
     del skeleton
     tokenizer = AutoTokenizer.from_pretrained(bundle, local_files_only=True, trust_remote_code=False)
-    model, loading = AutoModelForCausalLM.from_pretrained(bundle, local_files_only=True,
+    model, loading = factory.from_pretrained(bundle, local_files_only=True,
                     trust_remote_code=False, use_safetensors=True, output_loading_info=True)
     if loading['missing_keys'] or loading.get('mismatched_keys'):
         raise ValueError('Model weights do not fully match the declared architecture')
-    if tokenizer.eos_token_id is None or len(tokenizer)>model.get_input_embeddings().num_embeddings:
-        raise ValueError('Tokenizer must define EOS and fit the model embedding vocabulary')
+    if goal == "masked_lm":
+        check_tokenizer(tokenizer)
+    elif tokenizer.eos_token_id is None:
+        raise ValueError('Tokenizer must define EOS')
+    if len(tokenizer)>model.get_input_embeddings().num_embeddings:
+        raise ValueError('Tokenizer must fit the model embedding vocabulary')
     source = {'provider':'huggingface','repo_id':options.repo_id,'requested_revision':options.revision,
               'resolved_revision':revision,'sha256':hashes,'bytes':downloaded}
     progress(output,'complete',resolved_revision=revision,bytes_downloaded=downloaded)
     return {'model':bundle.relative_to(root).as_posix(),'parameters':model.num_parameters(),
-            'architecture':model_config.model_type,'source':source}
+            'architecture':'bert_mlm' if goal=='masked_lm' else model_config.model_type,
+            'objective':goal,'context_length':getattr(model_config,'max_position_embeddings',None),'source':source}
 
 
 def import_dataset(root, output, config):
@@ -131,5 +140,6 @@ def import_dataset(root, output, config):
             'resolved_revision':revision,'subset':options.subset,'splits':options.splits,
             'fields':options.fields,'max_rows_per_split':options.max_rows_per_split,
             'truncated':truncated,'removed_empty':removed,'sha256':hashes}
+    write_json(folder/'source.json',source)
     progress(output,'complete',counts=counts,resolved_revision=revision)
     return {'dataset':folder.relative_to(root).as_posix(),'counts':counts,'preview':preview,'source':source}
