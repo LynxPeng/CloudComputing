@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 576" width="1200" height="576" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">01.4　丢失一台主机会影响哪些服务</title>
+<rect x="0" y="0" width="1200" height="576" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="235.63" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="186.5" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="239" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="291.5" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="344" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="396.5" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="449" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="501.5" width="235.63" height="48.5" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="82" width="334.37" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="134" width="334.37" height="48.5" fill="#FFEAEB" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="134" width="4" height="48.5" fill="#B62F40" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="186.5" width="334.37" height="48.5" fill="#FFEAEB" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="186.5" width="4" height="48.5" fill="#B62F40" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="239" width="334.37" height="48.5" fill="#FFEAEB" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="239" width="4" height="48.5" fill="#B62F40" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="291.5" width="334.37" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="291.5" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="344" width="334.37" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="344" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="396.5" width="334.37" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="396.5" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="449" width="334.37" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="449" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="501.5" width="334.37" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="262.63" y="501.5" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="82" width="285" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="134" width="285" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="134" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="186.5" width="285" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="186.5" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="239" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="239" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="291.5" width="285" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="291.5" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="344" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="344" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="396.5" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="396.5" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="449" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="449" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="501.5" width="285" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="600" y="501.5" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="82" width="285" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="134" width="285" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="134" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="186.5" width="285" height="48.5" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="186.5" width="4" height="48.5" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="239" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="239" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="291.5" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="291.5" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="344" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="344" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="396.5" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="396.5" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="449" width="285" height="48.5" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="449" width="4" height="48.5" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="501.5" width="285" height="48.5" fill="#FFEAEB" stroke="none" stroke-width="1.6"/>
+<rect x="888" y="501.5" width="4" height="48.5" fill="#B62F40" stroke="none" stroke-width="1.6"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">01.4</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">丢失一台主机会影响哪些服务</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">按部署位置推演  /  未模拟主机断电</text>
+<text x="143.31" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">本机离线时</text>
+<text x="143.31" y="165.25" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">入口与账本</text>
+<text x="143.31" y="217.75" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">作业控制</text>
+<text x="143.31" y="270.25" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">计算与产物</text>
+<text x="143.31" y="322.75" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">HDFS 名称服务</text>
+<text x="143.31" y="375.25" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">日志与选举</text>
+<text x="143.31" y="427.75" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">HDFS 数据块</text>
+<text x="143.31" y="480.25" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">Redis</text>
+<text x="143.31" y="532.75" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">Kafka 与 live</text>
+<text x="431.31" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">traincloud-master</text>
+<text x="431.31" y="165.25" text-anchor="middle" font-size="20" font-weight="700" fill="#B62F40">Web / API / 数据库离线</text>
+<text x="431.31" y="217.75" text-anchor="middle" font-size="20" font-weight="700" fill="#B62F40">server 与控制器离线</text>
+<text x="431.31" y="270.25" text-anchor="middle" font-size="20" font-weight="700" fill="#B62F40">NFS 离线</text>
+<text x="431.31" y="322.75" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">nn-1 待接管</text>
+<text x="431.31" y="375.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">JN 2 / 3 · ZK 2 / 3</text>
+<text x="431.31" y="427.75" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">2 台数据节点仍在</text>
+<text x="431.31" y="480.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">主 + 1 副本</text>
+<text x="431.31" y="532.75" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">进程在 · 无法读写库</text>
+<text x="744" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">worker-01</text>
+<text x="744" y="165.25" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">主节点仍在</text>
+<text x="744" y="217.75" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">控制器仍在</text>
+<text x="744" y="270.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">仅余 worker-02</text>
+<text x="744" y="322.75" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">主备均在</text>
+<text x="744" y="375.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">JN 2 / 3 · ZK 2 / 3</text>
+<text x="744" y="427.75" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">仅余 dn-0</text>
+<text x="744" y="480.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">需选出新主</text>
+<text x="744" y="532.75" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">流服务仍在</text>
+<text x="1032" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">worker-02</text>
+<text x="1032" y="165.25" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">主节点仍在</text>
+<text x="1032" y="217.75" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">控制器仍在</text>
+<text x="1032" y="270.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">仅余 worker-01</text>
+<text x="1032" y="322.75" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">仅余 nn-0 主</text>
+<text x="1032" y="375.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">JN 2 / 3 · ZK 2 / 3</text>
+<text x="1032" y="427.75" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">仅余 dn-1</text>
+<text x="1032" y="480.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">主 + 1 副本</text>
+<text x="1032" y="532.75" text-anchor="middle" font-size="20" font-weight="700" fill="#B62F40">投递与计算中断</text>
+</svg>

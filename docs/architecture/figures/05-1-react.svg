@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">05.1　页面、会话与服务器状态</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="84" width="554" height="166" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="622" y="84" width="554" height="166" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="84" width="554" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="622" y="84" width="554" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="301,250 301,276" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polyline points="899,250 899,276" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polyline points="159,276 1038,276" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polyline points="159,276 159,302" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="159,302 153.67,291.25 164.33,291.25" fill="#086AC1"/>
+<polyline points="450,276 450,302" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="450,302 444.67,291.25 455.33,291.25" fill="#086AC1"/>
+<polyline points="747,276 747,302" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="747,302 741.67,291.25 752.33,291.25" fill="#086AC1"/>
+<polyline points="1038,276 1038,302" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="1038,302 1032.67,291.25 1043.33,291.25" fill="#086AC1"/>
+<polyline points="159,381 159,443" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="159,443 153.67,432.25 164.33,432.25" fill="#08765E"/>
+<polygon points="159,381 164.33,391.75 153.67,391.75" fill="#08765E"/>
+<polyline points="450,381 450,443" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="450,443 444.67,432.25 455.33,432.25" fill="#08765E"/>
+<polygon points="450,381 455.33,391.75 444.67,391.75" fill="#08765E"/>
+<polyline points="640,381 640,443" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="640,443 634.67,432.25 645.33,432.25" fill="#08765E"/>
+<polygon points="640,381 645.33,391.75 634.67,391.75" fill="#08765E"/>
+<polyline points="1038,381 1038,411 703,411 703,443" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="703,443 697.67,432.25 708.33,432.25" fill="#086AC1"/>
+<polygon points="1038,381 1043.33,391.75 1032.67,391.75" fill="#086AC1"/>
+<polyline points="743.42,482 833.42,482" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="833.42,482 822.67,487.33 822.67,476.67" fill="#086AC1"/>
+<polygon points="743.42,482 754.17,476.67 754.17,487.33" fill="#086AC1"/>
+<rect x="42" y="148" width="252" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="308" y="148" width="252" height="77" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="640" y="148" width="252" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="906" y="148" width="252" height="77" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="302" width="275.25" height="79" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="316.25" y="302" width="275.25" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="608.5" y="302" width="275.25" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="900.75" y="302" width="275.25" height="79" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="443" width="719.42" height="77" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="833.42" y="443" width="342.58" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="42" y="148" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="308" y="148" width="5" height="77" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="640" y="148" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="906" y="148" width="5" height="77" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="302" width="5" height="79" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="316.25" y="302" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="608.5" y="302" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="900.75" y="302" width="5" height="79" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="833.42" y="443" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">05.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">页面、会话与服务器状态</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">浏览器应用  /  主节点 Web × 1</text>
+<text x="40" y="113.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">普通用户</text>
+<text x="562" y="112.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">/ </text>
+<text x="638" y="113.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">管理员</text>
+<text x="1160" y="112.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">/admin</text>
+<text x="169" y="179.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">工作台</text>
+<text x="169" y="206.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">资产 · 任务 · 报告</text>
+<text x="435" y="179.85" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">用户标签页</text>
+<text x="435" y="206.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">user 通知通道</text>
+<text x="767" y="179.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">集群与治理</text>
+<text x="767" y="206.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">组件 · 账号 · 广场</text>
+<text x="1033" y="179.85" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">管理标签页</text>
+<text x="1033" y="206.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">admin 通知通道</text>
+<text x="162.62" y="334.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">任务表单</text>
+<text x="162.62" y="361.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">独立 / 实验</text>
+<text x="454.88" y="334.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">QueryClient</text>
+<text x="454.88" y="361.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">详情 · 历史曲线</text>
+<text x="747.12" y="334.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">事件流 Hook</text>
+<text x="747.12" y="361.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">任务 × attempt</text>
+<text x="1039.38" y="334.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">模型图</text>
+<text x="1039.38" y="361.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">版本与分支</text>
+<text x="384.71" y="474.85" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">同源请求客户端</text>
+<text x="384.71" y="501.8" text-anchor="middle" font-size="18" font-weight="400" fill="#D4E9FA">入口标头 · 会话 Cookie · 统一错误处理</text>
+<text x="1005.71" y="474.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">FastAPI × 1</text>
+<text x="1005.71" y="501.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">角色 · 归属 · 业务校验</text>
+<text x="789" y="466.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">/api</text>
+</svg>

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">02.1　实验队列与版本依赖</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="213" width="584" height="308" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="631" y="213" width="251" height="308" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="905" y="213" width="271" height="308" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="213" width="584" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="631" y="213" width="251" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="905" y="213" width="271" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="276,320 352,320" stroke="#B62F40" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="352,320 341.25,325.33 341.25,314.67" fill="#B62F40"/>
+<polyline points="470,361 470,420" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="470,420 464.67,409.25 475.33,409.25" fill="#405D78"/>
+<polyline points="757,361 757,420" stroke="#875204" stroke-width="2.4" fill="none" />
+<polygon points="757,420 751.67,409.25 762.33,409.25" fill="#875204"/>
+<polyline points="1040,361 1040,420" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1040,420 1034.67,409.25 1045.33,409.25" fill="#08765E"/>
+<polyline points="204,147 204,166 757,166 757,213" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="757,213 751.67,202.25 762.33,202.25" fill="#08765E"/>
+<polyline points="204,166 204,213" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="204,213 198.67,202.25 209.33,202.25" fill="#08765E"/>
+<polyline points="555,147 555,213" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="555,213 549.67,202.25 560.33,202.25" fill="#08765E"/>
+<polyline points="1040,147 1040,213" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1040,213 1034.67,202.25 1045.33,202.25" fill="#08765E"/>
+<polyline points="856,213 856,167 953,167 953,147" stroke="#08765E" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="953,147 958.33,157.75 947.67,157.75" fill="#08765E"/>
+<polyline points="555,157 555,175" stroke="#FFFFFF" stroke-width="10" fill="none" />
+<polyline points="555,156 555,176" stroke="#08765E" stroke-width="2.4" fill="none" />
+<rect x="24" y="85" width="356" height="62" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="422" y="85" width="356" height="62" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="820" y="85" width="356" height="62" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="44" y="279" width="232" height="82" fill="#FFEAEB" stroke="#F19599" stroke-width="1.5"/>
+<rect x="352" y="279" width="236" height="82" fill="#FFEAEB" stroke="#F19599" stroke-width="1.5"/>
+<rect x="44" y="420" width="544" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="651" y="279" width="211" height="82" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="651" y="420" width="211" height="77" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="925" y="279" width="231" height="82" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="925" y="420" width="231" height="77" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="85" width="5" height="62" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="422" y="85" width="5" height="62" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="820" y="85" width="5" height="62" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="44" y="279" width="5" height="82" fill="#B62F40" stroke="none" stroke-width="0"/>
+<rect x="352" y="279" width="5" height="82" fill="#B62F40" stroke="none" stroke-width="0"/>
+<rect x="44" y="420" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="651" y="279" width="5" height="82" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="651" y="420" width="5" height="77" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="925" y="279" width="5" height="82" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="925" y="420" width="5" height="77" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">02.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">实验队列与版本依赖</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">示意  /  两个实验与一个独立任务</text>
+<text x="203" y="123.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">已有模型 M</text>
+<text x="601" y="123.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">已处理数据 D</text>
+<text x="999" y="123.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">运行中快照 K</text>
+<text x="40" y="242.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">实验甲</text>
+<text x="592" y="241.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">按位置串行</text>
+<text x="647" y="242.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">实验乙</text>
+<text x="866" y="241.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">独立排队</text>
+<text x="921" y="242.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">独立任务</text>
+<text x="1160" y="241.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">无队列</text>
+<text x="161" y="313.7" text-anchor="middle" font-size="22" font-weight="700" fill="#B62F40">A · 训练失败</text>
+<text x="161" y="340.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">目标输出缺失</text>
+<text x="471" y="313.7" text-anchor="middle" font-size="22" font-weight="700" fill="#B62F40">B · 受阻</text>
+<text x="471" y="340.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">引用 A 的输出</text>
+<text x="314" y="306.3" text-anchor="middle" font-size="18" font-weight="400" fill="#B62F40">依赖</text>
+<text x="317" y="452.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">C · 评估就绪</text>
+<text x="317" y="478.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">直接使用 M 与 D</text>
+<text x="757.5" y="313.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">D1 · 训练中</text>
+<text x="757.5" y="340.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">从 M 开始</text>
+<text x="757.5" y="452.2" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">D2 · 等待</text>
+<text x="757.5" y="478.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">同一队列</text>
+<text x="1041.5" y="313.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">E · 快照分叉</text>
+<text x="1041.5" y="340.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">从 K 开始</text>
+<text x="1041.5" y="452.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">独立输出版本</text>
+<text x="1041.5" y="478.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">保留 K 的来源</text>
+<text x="485" y="397.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">检查下一项</text>
+<text x="905" y="194.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">发布 K</text>
+</svg>

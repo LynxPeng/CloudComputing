@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 582" width="1200" height="582" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">20.1　同一个 Job 内的生成与策略更新</title>
+<rect x="0" y="0" width="1200" height="582" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="84" width="1152" height="469" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="84" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="306,199 420,199" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="420,199 409.25,204.33 409.25,193.67" fill="#086AC1"/>
+<polyline points="724,199 781,199 781,176 840,176" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="840,176 829.25,181.33 829.25,170.67" fill="#086AC1"/>
+<polyline points="781,199 781,273 840,273" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="840,273 829.25,278.33 829.25,267.67" fill="#086AC1"/>
+<polyline points="1149,176 1163,176 1163,340 1084,340 1084,372" stroke="#875204" stroke-width="2.4" fill="none" />
+<polygon points="1084,372 1078.67,361.25 1089.33,361.25" fill="#875204"/>
+<polyline points="940,304 940,372" stroke="#875204" stroke-width="2.4" fill="none" />
+<polygon points="940,372 934.67,361.25 945.33,361.25" fill="#875204"/>
+<polyline points="840,411 724,411" stroke="#875204" stroke-width="2.4" fill="none" />
+<polygon points="724,411 734.75,405.67 734.75,416.33" fill="#875204"/>
+<polyline points="572,372 572,238" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="572,238 577.33,248.75 566.67,248.75" fill="#086AC1"/>
+<polyline points="420,411 306,411" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="306,411 316.75,405.67 316.75,416.33" fill="#08765E"/>
+<rect x="45" y="159" width="261" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="420" y="159" width="304" height="79" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="840" y="145" width="309" height="62" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="840" y="242" width="309" height="62" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="840" y="372" width="309" height="79" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="420" y="372" width="304" height="79" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="45" y="372" width="261" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="45" y="478" width="1104" height="51" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="45" y="159" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="420" y="159" width="5" height="79" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="840" y="145" width="5" height="62" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="840" y="242" width="5" height="62" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="840" y="372" width="5" height="79" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="420" y="372" width="5" height="79" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="45" y="372" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="45" y="478" width="5" height="51" fill="#405D78" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">20.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">同一个 Job 内的生成与策略更新</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">阶段 06  /  TRL 0.24.0 · 单机</text>
+<text x="40" y="113.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">单个训练容器</text>
+<text x="1160" y="112.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">组大小 2 · 示例</text>
+<text x="176.5" y="192.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">模型 + 提示词</text>
+<text x="176.5" y="218.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">Tokenizer · 附加列</text>
+<text x="573" y="192.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">当前策略生成</text>
+<text x="573" y="218.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">温度 · top_p · 长度</text>
+<text x="364" y="185.3" text-anchor="middle" font-size="18" font-weight="700" fill="#086AC1">采样</text>
+<text x="995.5" y="183.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">回答 A · 分项奖励</text>
+<text x="995.5" y="280.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">回答 B · 分项奖励</text>
+<text x="995.5" y="405.2" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">组内相对信号</text>
+<text x="995.5" y="431.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">校验 · 按权重合并</text>
+<text x="573" y="405.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">GRPOTrainer</text>
+<text x="573" y="431.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">策略损失 · 梯度 · 更新</text>
+<text x="586" y="312.65" text-anchor="start" font-size="19" font-weight="400" fill="#086AC1">下一轮策略</text>
+<text x="176.5" y="405.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">模型与检查点</text>
+<text x="176.5" y="431.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">全局步 · 训练状态</text>
+<text x="598" y="510.5" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">观察记录     /     rollouts.jsonl     ·     metrics.jsonl     ·     实际奖励权重与生成配置</text>
+</svg>

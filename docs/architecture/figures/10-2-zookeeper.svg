@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">10.2　一次真实的 NameNode 接管</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="60" y="175" width="1080" height="66" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="60" y="175" width="766.89" height="66" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="826.89" y="175" width="313.11" height="66" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<polyline points="60,156 60,266" stroke="#B62F40" stroke-width="2.4" fill="none" />
+<polyline points="827,156 827,266" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polyline points="1140,156 1140,266" stroke="#08765E" stroke-width="2.4" fill="none" />
+<rect x="24" y="349" width="366" height="73" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="417" y="349" width="366" height="73" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="810" y="349" width="366" height="73" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="460" width="562.5" height="61" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="613.5" y="460" width="562.5" height="61" fill="#FFEAEB" stroke="#F19599" stroke-width="1.5"/>
+<rect x="24" y="349" width="5" height="73" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="417" y="349" width="5" height="73" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="810" y="349" width="5" height="73" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="613.5" y="460" width="5" height="61" fill="#B62F40" stroke="none" stroke-width="0"/>
+<ellipse cx="60" cy="259" rx="6" ry="6" fill="#B62F40" stroke="none" stroke-width="0"/>
+<ellipse cx="827" cy="259" rx="6" ry="6" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="1140" cy="259" rx="6" ry="6" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">10.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">一次真实的 NameNode 接管</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">2026-12-26 演练  /  UTC</text>
+<text x="428" y="215.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">等待接管 · 首次探测前 1.788 s</text>
+<text x="981" y="215.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">至校验完成 0.730 s</text>
+<text x="60" y="120.7" text-anchor="start" font-size="22" font-weight="700" fill="#B62F40">07:08:21.795</text>
+<text x="60" y="147.65" text-anchor="start" font-size="19" font-weight="400" fill="#364F65">停止 nn-0 进程</text>
+<text x="60" y="298.65" text-anchor="start" font-size="19" font-weight="700" fill="#B62F40">T + 0</text>
+<text x="827" y="120.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">07:08:23.583</text>
+<text x="827" y="147.65" text-anchor="middle" font-size="19" font-weight="400" fill="#364F65">首次探测 nn-1 Active</text>
+<text x="827" y="298.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">T + 1.788 s</text>
+<text x="1140" y="120.7" text-anchor="end" font-size="22" font-weight="700" fill="#08765E">07:08:24.313</text>
+<text x="1140" y="147.65" text-anchor="end" font-size="19" font-weight="400" fill="#364F65">读回通过</text>
+<text x="1140" y="298.65" text-anchor="end" font-size="19" font-weight="700" fill="#08765E">T + 2.518 s</text>
+<text x="208" y="378.85" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">原 nn-0</text>
+<text x="208" y="405.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">重启为 Standby</text>
+<text x="601" y="378.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">新主 nn-1</text>
+<text x="601" y="405.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">接受写入</text>
+<text x="994" y="378.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">独立工作 Pod</text>
+<text x="994" y="405.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">新旧文件均回读</text>
+<text x="306.25" y="497.85" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">本次范围 · 进程停止</text>
+<text x="895.75" y="497.85" text-anchor="middle" font-size="21" font-weight="700" fill="#B62F40">未模拟 · 网络分区或主机断电</text>
+</svg>

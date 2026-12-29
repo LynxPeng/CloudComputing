@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 591" width="1200" height="591" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">09.1　HDFS 的十个常驻 Pod</title>
+<rect x="0" y="0" width="1200" height="591" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="83" width="368" height="381" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="416" y="83" width="368" height="381" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="808" y="83" width="368" height="381" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="83" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="416" y="83" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="808" y="83" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="600,450 600,496 992,496 992,450" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="992,450 997.33,460.75 986.67,460.75" fill="#08765E"/>
+<polygon points="600,450 605.33,460.75 594.67,460.75" fill="#08765E"/>
+<rect x="38" y="145" width="340" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="38" y="239" width="340" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="38" y="307" width="340" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="38" y="374" width="340" height="76" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="430" y="145" width="340" height="77" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="430" y="239" width="340" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="430" y="307" width="340" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="430" y="374" width="340" height="76" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="822" y="145" width="340" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="822" y="239" width="340" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="822" y="307" width="340" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="822" y="374" width="340" height="76" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="528" width="277.5" height="44" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="315.5" y="528" width="277.5" height="44" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="607" y="528" width="277.5" height="44" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="898.5" y="528" width="277.5" height="44" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="38" y="145" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="38" y="239" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="38" y="307" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="38" y="374" width="5" height="76" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="430" y="145" width="5" height="77" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="430" y="239" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="430" y="307" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="430" y="374" width="5" height="76" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="822" y="145" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="822" y="239" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="822" y="307" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="822" y="374" width="5" height="76" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="742" y="483.4" width="108" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="796" y="502.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">同一逻辑块</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">09.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">HDFS 的十个常驻 Pod</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">Hadoop 3.4.2  /  10 个本地卷</text>
+<text x="40" y="112.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">traincloud-master</text>
+<text x="376" y="111.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">3 Pod</text>
+<text x="209" y="177.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">nn-0 · Active</text>
+<text x="209" y="203.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">ZKFC 同 Pod · 1 GiB</text>
+<text x="209" y="272.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">jn-2   ·   1 GiB</text>
+<text x="209" y="340.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">zk-2   ·   1 GiB</text>
+<text x="209" y="405.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">无数据块</text>
+<text x="209" y="432.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">控制面主机</text>
+<text x="432" y="112.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-01</text>
+<text x="768" y="111.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">3 Pod</text>
+<text x="601" y="177.2" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">无 NameNode</text>
+<text x="601" y="203.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">工作节点</text>
+<text x="601" y="272.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">jn-0   ·   1 GiB</text>
+<text x="601" y="340.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">zk-1   ·   1 GiB</text>
+<text x="601" y="405.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">dn-1 · 5 GiB</text>
+<text x="601" y="432.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">块 A · 副本 1</text>
+<text x="824" y="112.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-02</text>
+<text x="1160" y="111.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">4 Pod</text>
+<text x="993" y="177.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">nn-1 · Standby</text>
+<text x="993" y="203.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">ZKFC 同 Pod · 1 GiB</text>
+<text x="993" y="272.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">jn-1   ·   1 GiB</text>
+<text x="993" y="340.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">zk-0   ·   1 GiB</text>
+<text x="993" y="405.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">dn-0 · 5 GiB</text>
+<text x="993" y="432.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">块 A · 副本 2</text>
+<text x="163.75" y="557" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">NameNode × 2</text>
+<text x="455.25" y="557" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">JournalNode × 3</text>
+<text x="746.75" y="557" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">ZooKeeper × 3</text>
+<text x="1038.25" y="557" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">DataNode × 2</text>
+</svg>

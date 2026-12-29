@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">04.2　网关按请求类型分流</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="289.34" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="289.34" height="61.33" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="61.33" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="199.33" width="289.34" height="61.33" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="199.33" width="4" height="61.33" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="264.67" width="289.34" height="61.33" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="264.67" width="4" height="61.33" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="330" width="289.34" height="61.33" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="330" width="4" height="61.33" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="395.33" width="289.34" height="61.33" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="395.33" width="4" height="61.33" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="460.67" width="289.34" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="82" width="319.06" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="134" width="319.06" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="199.33" width="319.06" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="264.67" width="319.06" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="330" width="319.06" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="395.33" width="319.06" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="316.34" y="460.67" width="319.06" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="82" width="279.43" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="134" width="279.43" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="199.33" width="279.43" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="264.67" width="279.43" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="330" width="279.43" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="395.33" width="279.43" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="638.4" y="460.67" width="279.43" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="82" width="252.17" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="134" width="252.17" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="199.33" width="252.17" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="264.67" width="252.17" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="330" width="252.17" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="395.33" width="252.17" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="920.83" y="460.67" width="252.17" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">04.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">网关按请求类型分流</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">单个请求上限  /  代理策略</text>
+<text x="170.17" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">入口</text>
+<text x="170.17" y="171.67" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">页面与静态文件</text>
+<text x="170.17" y="237" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">/api/auth/register</text>
+<text x="170.17" y="302.33" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">个人 / 广场分片</text>
+<text x="170.17" y="367.67" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">/api/models</text>
+<text x="170.17" y="433" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">任务事件流</text>
+<text x="170.17" y="498.33" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">普通 /api/ 请求</text>
+<text x="477.37" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">请求特征</text>
+<text x="477.37" y="171.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">GET · 含深层路由</text>
+<text x="477.37" y="237" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">JSON · 16 KiB</text>
+<text x="477.37" y="302.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">PUT · 4 MiB / 片</text>
+<text x="477.37" y="367.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">模型包 · 512 MiB</text>
+<text x="477.37" y="433" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">GET · text/event-stream</text>
+<text x="477.37" y="498.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">查询与配置</text>
+<text x="779.61" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">Nginx 策略</text>
+<text x="779.61" y="171.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">文件优先 · 页面回退</text>
+<text x="779.61" y="237" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">按来源限流</text>
+<text x="779.61" y="302.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">常规上限 17 MiB</text>
+<text x="779.61" y="367.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">关闭请求缓冲</text>
+<text x="779.61" y="433" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">响应不缓冲</text>
+<text x="779.61" y="498.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">HTTP/1.1 · 180 s</text>
+<text x="1048.41" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">交付给</text>
+<text x="1048.41" y="171.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">浏览器 React</text>
+<text x="1048.41" y="237" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">注册与邮件服务</text>
+<text x="1048.41" y="302.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">API → WebHDFS</text>
+<text x="1048.41" y="367.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">模型包检查</text>
+<text x="1048.41" y="433" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">工作台增量视图</text>
+<text x="1048.41" y="498.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">FastAPI 单副本</text>
+</svg>

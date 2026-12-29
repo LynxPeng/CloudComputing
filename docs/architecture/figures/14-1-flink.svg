@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 574" width="1200" height="574" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">14.1　单 JVM 作业与两个持久化出口</title>
+<rect x="0" y="0" width="1200" height="574" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="83" width="1152" height="318" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="302" y="145" width="852" height="226" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="83" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="302" y="145" width="852" height="44" fill="#E5F4FF" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="557,257 611,257" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="611,257 600.25,262.33 600.25,251.67" fill="#086AC1"/>
+<polyline points="844,257 898,257" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="898,257 887.25,262.33 887.25,251.67" fill="#08765E"/>
+<polyline points="264,330 302,330" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="302,330 291.25,335.33 291.25,324.67" fill="#405D78"/>
+<polyline points="440,449 440,298" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="440,298 445.33,308.75 434.67,308.75" fill="#086AC1"/>
+<polyline points="728,298 728,449" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="728,449 722.67,438.25 733.33,438.25" fill="#08765E"/>
+<polyline points="1015,298 1015,449" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1015,449 1009.67,438.25 1020.33,438.25" fill="#08765E"/>
+<polyline points="44,188 33,188 33,493 323,493" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="323,493 312.25,498.33 312.25,487.67" fill="#405D78"/>
+<rect x="44" y="146" width="220" height="84" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="44" y="289" width="220" height="82" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="323" y="216" width="233.67" height="82" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="610.67" y="216" width="233.67" height="82" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="898.33" y="216" width="233.67" height="82" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="323" y="449" width="234" height="89" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="611" y="449" width="234" height="89" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="899" y="449" width="233" height="89" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="44" y="146" width="5" height="84" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="44" y="289" width="5" height="82" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="323" y="216" width="5" height="82" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="610.67" y="216" width="5" height="82" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="898.33" y="216" width="5" height="82" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="323" y="449" width="5" height="89" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="611" y="449" width="5" height="89" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="899" y="449" width="5" height="89" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="413" y="410.4" width="54" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="690" y="410.4" width="76" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="976" y="410.4" width="78" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="104" y="479.7" width="132" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="440" y="429.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">消息</text>
+<text x="728" y="429.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">每 15 s</text>
+<text x="1015" y="429.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">事件 ID</text>
+<text x="170" y="499.65" text-anchor="middle" font-size="19" font-weight="400" fill="#405D78">发布到 Kafka</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">14.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">单 JVM 作业与两个持久化出口</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">Flink 1.20.3  /  并行度 1</text>
+<text x="40" y="112.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-02  /  live Pod</text>
+<text x="1160" y="111.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">3 容器 · 1 个 Pod</text>
+<text x="155" y="181.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">relay</text>
+<text x="155" y="208.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">投递发件箱</text>
+<text x="155" y="323.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">ops</text>
+<text x="155" y="350.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">回环 REST · 8081</text>
+<text x="318" y="174.35" text-anchor="start" font-size="21" font-weight="700" fill="#086AC1">flink 容器  /  MiniCluster</text>
+<text x="1138" y="173.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">单 JVM</text>
+<text x="440.83" y="250.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">KafkaSource</text>
+<text x="440.83" y="277.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">3 分区 · 1 消费组</text>
+<text x="728.5" y="250.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">KeyedProcess</text>
+<text x="728.5" y="277.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">事件 ID · 窗口</text>
+<text x="1016.17" y="250.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">JDBC Sink</text>
+<text x="1016.17" y="277.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">幂等插入</text>
+<text x="441" y="487.2" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">kafka-0</text>
+<text x="441" y="513.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">同机 · 独立 Pod</text>
+<text x="729" y="487.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">HDFS</text>
+<text x="729" y="513.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">算子状态 · 位点</text>
+<text x="1016.5" y="487.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">PostgreSQL</text>
+<text x="1016.5" y="513.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">主节点 · 结果表</text>
+</svg>

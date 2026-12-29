@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 594" width="1200" height="594" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">01.3　五个命名空间之间的访问关系</title>
+<rect x="0" y="0" width="1200" height="594" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="84" width="654" height="416" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="84" width="654" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="290,184 392,184" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="392,184 381.25,189.33 381.25,178.67" fill="#086AC1"/>
+<polyline points="520,216 520,269" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="520,269 514.67,258.25 525.33,258.25" fill="#08765E"/>
+<polyline points="290,301 392,301" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="392,301 381.25,306.33 381.25,295.67" fill="#08765E"/>
+<polyline points="167,334 167,393" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="167,393 161.67,382.25 172.33,382.25" fill="#086AC1"/>
+<polyline points="290,430 392,430" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="392,430 381.25,435.33 381.25,424.67" fill="#086AC1"/>
+<polyline points="648,171 694,171 694,125 830,125" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="830,125 819.25,130.33 819.25,119.67" fill="#08765E"/>
+<polyline points="830,301 648,301" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="648,301 658.75,295.67 658.75,306.33" fill="#086AC1"/>
+<polyline points="648,430 830,430" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="830,430 819.25,435.33 819.25,424.67" fill="#08765E"/>
+<polyline points="648,201 810,201 810,369 885,369 885,400" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="885,400 879.67,389.25 890.33,389.25" fill="#08765E"/>
+<polyline points="1003,322 1003,400" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1003,400 997.67,389.25 1008.33,389.25" fill="#08765E"/>
+<polyline points="167,525 167,467" stroke="#405D78" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="167,467 172.33,477.75 161.67,477.75" fill="#405D78"/>
+<polyline points="810,289 810,313" stroke="#FFFFFF" stroke-width="10" fill="none" />
+<polyline points="810,288 810,314" stroke="#08765E" stroke-width="2.4" fill="none" />
+<rect x="44" y="151" width="246" height="65" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="392" y="151" width="256" height="65" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="44" y="269" width="246" height="65" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="392" y="269" width="256" height="65" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="44" y="393" width="246" height="74" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="392" y="393" width="256" height="74" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="830" y="86" width="346" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="830" y="244" width="346" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="830" y="400" width="346" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="525" width="654" height="49" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="44" y="151" width="5" height="65" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="392" y="151" width="5" height="65" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="44" y="269" width="5" height="65" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="392" y="269" width="5" height="65" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="44" y="393" width="5" height="74" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="392" y="393" width="5" height="74" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="830" y="86" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="830" y="244" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="830" y="400" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="525" width="5" height="49" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="708" y="288.4" width="62" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="677" y="417.4" width="124" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="739" y="307.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">5432</text>
+<text x="739" y="436.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">9870 / 9864</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">01.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">五个命名空间之间的访问关系</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">云端固定拓扑  /  训练 Pod 按需创建</text>
+<text x="40" y="113.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">traincloud</text>
+<text x="662" y="112.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">4 个常驻 Pod + 按需工作 Pod</text>
+<text x="168" y="191.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Web · Nginx</text>
+<text x="521" y="191.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">FastAPI</text>
+<text x="168" y="309.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">任务控制器</text>
+<text x="521" y="309.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">PostgreSQL</text>
+<text x="168" y="423.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">Job · Workload</text>
+<text x="168" y="450.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">队列 training</text>
+<text x="521" y="423.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">工作 Pod</text>
+<text x="521" y="450.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">WebHDFS 标签按需</text>
+<text x="341" y="417.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">调度</text>
+<text x="1004" y="118.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">traincloud-redis</text>
+<text x="1004" y="145.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">cache × 3 · 6379 / 26379</text>
+<text x="1004" y="276.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">traincloud-stream</text>
+<text x="1004" y="303.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">kafka-0 + live · 2 Pod</text>
+<text x="1004" y="432.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">traincloud-hdfs</text>
+<text x="1004" y="459.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">10 Pod · 2 个数据副本</text>
+<text x="352" y="556.5" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">kueue-system    /    准入控制器 × 1</text>
+<text x="754" y="188.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">WebHDFS</text>
+<text x="1020" y="367.3" text-anchor="start" font-size="18" font-weight="400" fill="#08765E">原生 HDFS</text>
+</svg>

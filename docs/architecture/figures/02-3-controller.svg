@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">02.3　取消、失败与重试后的状态去向</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="264,132 328,132" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="328,132 317.25,137.33 317.25,126.67" fill="#086AC1"/>
+<polyline points="568,132 632,132" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="632,132 621.25,137.33 621.25,126.67" fill="#086AC1"/>
+<polyline points="872,132 936,132" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="936,132 925.25,137.33 925.25,126.67" fill="#086AC1"/>
+<polyline points="99,170 99,254" stroke="#B62F40" stroke-width="2.4" fill="none" />
+<polygon points="99,254 93.67,243.25 104.33,243.25" fill="#B62F40"/>
+<polyline points="1056,170 1056,254" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1056,254 1050.67,243.25 1061.33,243.25" fill="#08765E"/>
+<polyline points="995,170 995,219 752,219 752,254" stroke="#B62F40" stroke-width="2.4" fill="none" />
+<polygon points="752,254 746.67,243.25 757.33,243.25" fill="#B62F40"/>
+<polyline points="448,170 448,254" stroke="#875204" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="448,254 442.67,243.25 453.33,243.25" fill="#875204"/>
+<polyline points="448,333 448,420" stroke="#875204" stroke-width="2.4" fill="none" />
+<polygon points="448,420 442.67,409.25 453.33,409.25" fill="#875204"/>
+<polyline points="752,333 752,420" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="752,420 746.67,409.25 757.33,409.25" fill="#405D78"/>
+<polyline points="568,455 632,455" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="632,455 621.25,460.33 621.25,449.67" fill="#405D78"/>
+<polyline points="906,490 906,520 12,520 12,132 24,132" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="24,132 13.25,137.33 13.25,126.67" fill="#086AC1"/>
+<rect x="24" y="95" width="240" height="75" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="328" y="95" width="240" height="75" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="632" y="95" width="240" height="75" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="936" y="95" width="240" height="75" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="254" width="240" height="79" fill="#FFEAEB" stroke="#F19599" stroke-width="1.5"/>
+<rect x="328" y="254" width="240" height="79" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="632" y="254" width="240" height="79" fill="#FFEAEB" stroke="#F19599" stroke-width="1.5"/>
+<rect x="936" y="254" width="240" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="328" y="420" width="240" height="70" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="632" y="420" width="544" height="70" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="95" width="5" height="75" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="328" y="95" width="5" height="75" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="632" y="95" width="5" height="75" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="936" y="95" width="5" height="75" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="254" width="5" height="79" fill="#B62F40" stroke="none" stroke-width="0"/>
+<rect x="328" y="254" width="5" height="79" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="632" y="254" width="5" height="79" fill="#B62F40" stroke="none" stroke-width="0"/>
+<rect x="936" y="254" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="328" y="420" width="5" height="70" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="632" y="420" width="5" height="70" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="279.5" y="507.4" width="213" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="386" y="526.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">允许重试时回到 waiting</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">02.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">取消、失败与重试后的状态去向</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">9 种任务状态  /  典型分支</text>
+<text x="145" y="125.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">waiting</text>
+<text x="145" y="152.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">依赖或配额</text>
+<text x="449" y="125.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">submitted</text>
+<text x="449" y="152.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">已创建作业</text>
+<text x="753" y="125.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">pending</text>
+<text x="753" y="152.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">准入或调度</text>
+<text x="1057" y="125.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">running</text>
+<text x="1057" y="152.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">执行或待确认</text>
+<text x="145" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#B62F40">blocked</text>
+<text x="145" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">依赖输出缺失</text>
+<text x="449" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">canceling</text>
+<text x="449" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">核对目标 · 等待删除</text>
+<text x="753" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#B62F40">failed</text>
+<text x="753" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">作业或清单异常</text>
+<text x="1057" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">succeeded</text>
+<text x="1057" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">作业与结果确认</text>
+<text x="863" y="203.3" text-anchor="middle" font-size="18" font-weight="700" fill="#B62F40">失败</text>
+<text x="464" y="217.3" text-anchor="start" font-size="18" font-weight="400" fill="#875204">任一活动态可取消</text>
+<text x="449" y="448.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">canceled</text>
+<text x="449" y="475.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">停止自动推进</text>
+<text x="905" y="448.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">重试条件检查</text>
+<text x="905" y="475.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">保留任务 ID · 归档旧记录 · attempt + 1</text>
+</svg>

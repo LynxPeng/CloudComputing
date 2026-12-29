@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">18.1　训练进程内的参数与更新路径</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="336,133 444,133" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,133 433.25,138.33 433.25,127.67" fill="#405D78"/>
+<polyline points="756,133 864,133" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="864,133 853.25,138.33 853.25,127.67" fill="#08765E"/>
+<polyline points="600,172 600,266" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="600,266 594.67,255.25 605.33,255.25" fill="#405D78"/>
+<polyline points="336,305 444,305" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,305 433.25,310.33 433.25,299.67" fill="#405D78"/>
+<polyline points="756,305 864,305" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="864,305 853.25,310.33 853.25,299.67" fill="#08765E"/>
+<polyline points="336,477 444,477" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,477 433.25,482.33 433.25,471.67" fill="#405D78"/>
+<polyline points="600,438 600,344" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="600,344 605.33,354.75 594.67,354.75" fill="#405D78"/>
+<polyline points="1020,344 1020,438" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1020,438 1014.67,427.25 1025.33,427.25" fill="#08765E"/>
+<polyline points="699,344 699,391 917,391 917,438" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="917,438 911.67,427.25 922.33,427.25" fill="#08765E"/>
+<rect x="24" y="94" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="444" y="94" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="94" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="266" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="266" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="266" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="438" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="438" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="438" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="94" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="444" y="94" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="94" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="266" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="266" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="266" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="438" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="438" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="438" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="784" y="378.4" width="54" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="811" y="397.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">模型</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">18.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">训练进程内的参数与更新路径</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">阶段 03～05  /  每个 Pod 1 个进程</text>
+<text x="181" y="126.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">阶段配置</text>
+<text x="181" y="153.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">用户请求 · 资源预算</text>
+<text x="601" y="126.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">TrainingArguments</text>
+<text x="601" y="153.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">校验后的 Trainer 参数</text>
+<text x="1021" y="126.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">实际训练配置</text>
+<text x="1021" y="153.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">参数组 · 数据 · 优化器</text>
+<text x="181" y="298.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">输入版本</text>
+<text x="181" y="325.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">权重或初始化配置</text>
+<text x="601" y="298.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Trainer</text>
+<text x="601" y="325.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">前向 · 反向 · 更新</text>
+<text x="1021" y="298.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">训练回调</text>
+<text x="1021" y="325.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">梯度 · 吞吐 · loss</text>
+<text x="181" y="470.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">已处理分集</text>
+<text x="181" y="497.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">文本 / 指令</text>
+<text x="601" y="470.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">批次整理</text>
+<text x="601" y="497.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">补齐 · 掩码 · 标签</text>
+<text x="1021" y="470.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">发布目录</text>
+<text x="1021" y="497.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">检查点 · 模型 · 指标</text>
+<text x="390" y="120.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">严格映射</text>
+<text x="810" y="120.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">保存</text>
+<text x="613" y="225.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">配置</text>
+<text x="390" y="292.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">加载</text>
+<text x="810" y="292.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">采样</text>
+<text x="390" y="464.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">构建</text>
+<text x="613" y="397.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">张量</text>
+<text x="1033" y="397.3" text-anchor="start" font-size="18" font-weight="400" fill="#08765E">快照与日志</text>
+</svg>

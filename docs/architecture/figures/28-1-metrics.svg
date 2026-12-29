@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 572" width="1200" height="572" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">28.1　集群面板从哪里取得数据</title>
+<rect x="0" y="0" width="1200" height="572" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="1152" height="147" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="82" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="296,339 384,339" stroke="#405D78" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="384,339 373.25,344.33 373.25,333.67" fill="#405D78"/>
+<polyline points="816,339 904,339" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="904,339 893.25,344.33 893.25,333.67" fill="#08765E"/>
+<polygon points="816,339 826.75,333.67 826.75,344.33" fill="#08765E"/>
+<polyline points="600,229 600,302" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="600,302 594.67,291.25 605.33,291.25" fill="#086AC1"/>
+<polyline points="600,376 600,415" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polyline points="161,415 1039,415" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polyline points="161,415 161,453" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="161,453 155.67,442.25 166.33,442.25" fill="#086AC1"/>
+<polyline points="453,415 453,453" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="453,453 447.67,442.25 458.33,442.25" fill="#086AC1"/>
+<polyline points="747,415 747,453" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="747,453 741.67,442.25 752.33,442.25" fill="#086AC1"/>
+<polyline points="1039,415 1039,453" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="1039,453 1033.67,442.25 1044.33,442.25" fill="#086AC1"/>
+<rect x="42" y="141" width="330.39" height="71" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="388.39" y="141" width="286.85" height="71" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="691.24" y="141" width="207.45" height="71" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="914.69" y="141" width="243.31" height="71" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="302" width="272" height="74" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="384" y="302" width="432" height="74" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="904" y="302" width="272" height="74" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="453" width="274.5" height="88" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="316.5" y="453" width="274.5" height="88" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="609" y="453" width="274.5" height="88" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="901.5" y="453" width="274.5" height="88" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="42" y="141" width="5" height="71" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="388.39" y="141" width="5" height="71" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="691.24" y="141" width="5" height="71" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="914.69" y="141" width="5" height="71" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="302" width="5" height="74" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="384" y="302" width="5" height="74" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="904" y="302" width="5" height="74" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="453" width="5" height="88" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="316.5" y="453" width="5" height="88" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="609" y="453" width="5" height="88" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="901.5" y="453" width="5" height="88" fill="#875204" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">28.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">集群面板从哪里取得数据</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">3 台云主机  /  主节点 API × 1</text>
+<text x="40" y="111.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">Kubernetes API · 只读</text>
+<text x="1160" y="110.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">14 类资源 / 最多 6 路并发</text>
+<text x="208.19" y="169.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">核心对象 × 5</text>
+<text x="208.19" y="196.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">节点 · Pod · 服务 · 卷 · 事件</text>
+<text x="532.81" y="169.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">负载与路由 × 5</text>
+<text x="532.81" y="196.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">三类负载 · 两类入口</text>
+<text x="795.96" y="169.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">Metrics × 2</text>
+<text x="795.96" y="196.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">节点 · Pod</text>
+<text x="1037.35" y="169.85" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">KubeVirt × 2</text>
+<text x="1037.35" y="196.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">虚拟机 · 实例</text>
+<text x="161" y="332.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">硬件快照 · 可选</text>
+<text x="161" y="359.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">本机 WSL · ConfigMap</text>
+<text x="601" y="332.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">FastAPI · 资源关联</text>
+<text x="601" y="359.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">名称 / 命名空间 / 采样时间</text>
+<text x="1041" y="332.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">集群视图缓存</text>
+<text x="1041" y="359.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">Redis · 进程内缓存</text>
+<text x="614" y="271.3" text-anchor="start" font-size="18" font-weight="400" fill="#086AC1">逐类状态</text>
+<text x="162.25" y="490.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">节点  /  Pod</text>
+<text x="162.25" y="517.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">容量 · 用量 · 就绪</text>
+<text x="454.75" y="490.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">工作负载  /  网络</text>
+<text x="454.75" y="517.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">期望与就绪 · 服务端口</text>
+<text x="747.25" y="490.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">存储  /  虚拟机</text>
+<text x="747.25" y="517.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">卷声明 · 可选实例</text>
+<text x="1039.75" y="490.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">事件  /  采集状态</text>
+<text x="1039.75" y="517.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">最近 15 条警告</text>
+</svg>

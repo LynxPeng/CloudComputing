@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">01.1　K3s 的主机与工作负载</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="86" width="368" height="318" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="416" y="86" width="368" height="318" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="808" y="86" width="368" height="318" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="86" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="416" y="86" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="808" y="86" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="208,404 208,467" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="208,467 202.67,456.25 213.33,456.25" fill="#086AC1"/>
+<polygon points="208,404 213.33,414.75 202.67,414.75" fill="#086AC1"/>
+<polyline points="600,404 600,467" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="600,467 594.67,456.25 605.33,456.25" fill="#086AC1"/>
+<polygon points="600,404 605.33,414.75 594.67,414.75" fill="#086AC1"/>
+<polyline points="992,404 992,467" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="992,467 986.67,456.25 997.33,456.25" fill="#086AC1"/>
+<polygon points="992,404 997.33,414.75 986.67,414.75" fill="#086AC1"/>
+<rect x="38" y="144" width="340" height="76" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="38" y="229" width="340" height="76" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="38" y="314" width="340" height="76" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="430" y="144" width="340" height="76" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="430" y="229" width="340" height="76" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="430" y="314" width="340" height="76" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="822" y="144" width="340" height="76" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="822" y="229" width="340" height="76" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="822" y="314" width="340" height="76" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="467" width="1152" height="56" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="38" y="229" width="5" height="76" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="38" y="314" width="5" height="76" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="430" y="144" width="5" height="76" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="430" y="229" width="5" height="76" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="430" y="314" width="5" height="76" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="822" y="144" width="5" height="76" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="822" y="229" width="5" height="76" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="822" y="314" width="5" height="76" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">01.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">K3s 的主机与工作负载</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">1 个 server  /  2 个 agent</text>
+<text x="40" y="115.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">traincloud-master</text>
+<text x="376" y="114.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">2 核 · 4 GiB</text>
+<text x="209" y="175.7" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">K3s server</text>
+<text x="209" y="202.3" text-anchor="middle" font-size="18" font-weight="400" fill="#D4E9FA">API · 调度器 · 控制循环</text>
+<text x="209" y="260.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">常驻应用</text>
+<text x="209" y="287.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">Web · API · 控制器 · Kueue</text>
+<text x="209" y="345.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">持久服务</text>
+<text x="209" y="372.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">PostgreSQL · NFS</text>
+<text x="432" y="115.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-01</text>
+<text x="768" y="114.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">2 核 · 8 GiB</text>
+<text x="601" y="175.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">K3s agent</text>
+<text x="601" y="202.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">kubelet · containerd</text>
+<text x="601" y="260.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">按需工作 Pod</text>
+<text x="601" y="287.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">节点可分配 1 650m CPU</text>
+<text x="601" y="345.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">分布式组件</text>
+<text x="601" y="372.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">DataNode · 仲裁 · 缓存</text>
+<text x="824" y="115.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-02</text>
+<text x="1160" y="114.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">4 核 · 8 GiB</text>
+<text x="993" y="175.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">K3s agent</text>
+<text x="993" y="202.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">kubelet · containerd</text>
+<text x="993" y="260.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">按需工作 Pod</text>
+<text x="993" y="287.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">节点可分配 3 650m CPU</text>
+<text x="993" y="345.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">附加负载</text>
+<text x="993" y="372.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">Kafka · live · HDFS · 缓存</text>
+<text x="601" y="502.35" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">VPC 私网     /     K3s API   6443      ·      Pod 通信      ·      网络存储      ·      集群 DNS</text>
+</svg>

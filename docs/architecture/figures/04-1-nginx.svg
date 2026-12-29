@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">04.1　主节点的 HTTPS 入口</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="336,122 444,122" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,122 433.25,127.33 433.25,116.67" fill="#405D78"/>
+<polyline points="756,122 864,122" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="864,122 853.25,127.33 853.25,116.67" fill="#086AC1"/>
+<polyline points="336,292 444,292" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,292 433.25,297.33 433.25,286.67" fill="#405D78"/>
+<polyline points="756,292 864,292" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="864,292 853.25,297.33 853.25,286.67" fill="#086AC1"/>
+<polyline points="180,423 180,331" stroke="#875204" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="180,331 185.33,341.75 174.67,341.75" fill="#875204"/>
+<polyline points="1020,161 1020,253" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="1020,253 1014.67,242.25 1025.33,242.25" fill="#405D78"/>
+<polyline points="1020,331 1020,423" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="1020,423 1014.67,412.25 1025.33,412.25" fill="#086AC1"/>
+<polyline points="951,331 951,365 600,365 600,423" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="600,423 594.67,412.25 605.33,412.25" fill="#08765E"/>
+<rect x="24" y="83" width="312" height="78" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="444" y="83" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="83" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="253" width="312" height="78" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="444" y="253" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="253" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="423" width="312" height="78" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="444" y="423" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="864" y="423" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="83" width="5" height="78" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="444" y="83" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="83" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="253" width="5" height="78" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="444" y="253" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="253" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="423" width="5" height="78" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="444" y="423" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="864" y="423" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="694" y="352.4" width="144" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="766" y="371.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">页面与静态文件</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">04.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">主节点的 HTTPS 入口</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">traincloud-master  /  Web × 1</text>
+<text x="181" y="115.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">HTTPS · 443</text>
+<text x="181" y="142.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">主机端口</text>
+<text x="601" y="115.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">容器 8443</text>
+<text x="601" y="142.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">TLS 终止</text>
+<text x="1021" y="115.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Nginx</text>
+<text x="1021" y="142.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">IP / 域名站点</text>
+<text x="181" y="285.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">HTTPS · 7443</text>
+<text x="181" y="312.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">备用入口</text>
+<text x="601" y="285.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">容器 7443</text>
+<text x="601" y="312.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">TLS 终止</text>
+<text x="1021" y="285.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">同源分发</text>
+<text x="1021" y="312.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">路径匹配</text>
+<text x="181" y="455.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">HTTP · 7080</text>
+<text x="181" y="482.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">308 跳转</text>
+<text x="601" y="455.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">静态站点</text>
+<text x="601" y="482.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">资源 / index.html</text>
+<text x="1021" y="455.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">API Service</text>
+<text x="1021" y="482.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">8000 · FastAPI</text>
+<text x="390" y="109.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">映射</text>
+<text x="810" y="109.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">HTTPS</text>
+<text x="390" y="279.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">映射</text>
+<text x="810" y="279.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">HTTPS</text>
+<text x="193" y="383.3" text-anchor="start" font-size="18" font-weight="400" fill="#875204">转 7443</text>
+<text x="1033" y="213.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">分发</text>
+<text x="1033" y="383.3" text-anchor="start" font-size="18" font-weight="400" fill="#086AC1">/api/</text>
+</svg>

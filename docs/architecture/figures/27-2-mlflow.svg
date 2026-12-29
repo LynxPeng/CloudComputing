@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">27.2　归档成功与归档失败如何区分</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="165,131 165,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="455,131 455,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="745,131 745,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="1035,131 1035,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="165,172.91 455,172.91" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="455,172.91 444.25,178.23 444.25,167.58" fill="#08765E"/>
+<polyline points="165,222.16 745,222.16" stroke="#086AC1" stroke-width="2.5" fill="none" />
+<polygon points="745,222.16 734.25,227.48 734.25,216.83" fill="#086AC1"/>
+<polyline points="165,271.41 745,271.41" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="745,271.41 734.25,276.73 734.25,266.08" fill="#08765E"/>
+<polyline points="745,320.66 165,320.66" stroke="#875204" stroke-width="2.5" fill="none" stroke-dasharray="7 6"/>
+<polygon points="165,320.66 175.75,315.33 175.75,325.98" fill="#875204"/>
+<polyline points="165,369.91 455,369.91" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="455,369.91 444.25,375.23 444.25,364.58" fill="#08765E"/>
+<polyline points="1035,419.16 455,419.16" stroke="#086AC1" stroke-width="2.5" fill="none" />
+<polygon points="455,419.16 465.75,413.83 465.75,424.48" fill="#086AC1"/>
+<polyline points="455,468.41 1035,468.41" stroke="#08765E" stroke-width="2.5" fill="none" stroke-dasharray="7 6"/>
+<polygon points="1035,468.41 1024.25,473.73 1024.25,463.08" fill="#08765E"/>
+<polyline points="1035,517.66 455,517.66" stroke="#405D78" stroke-width="2.5" fill="none" stroke-dasharray="7 6"/>
+<polygon points="455,517.66 465.75,512.33 465.75,522.98" fill="#405D78"/>
+<rect x="26" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="316" y="82" width="278" height="49" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="606" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="896" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="26" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="316" y="82" width="5" height="49" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="606" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="896" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="165" cy="172.91" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="165" cy="222.16" rx="4.5" ry="4.5" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="165" cy="271.41" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="745" cy="320.66" rx="4.5" ry="4.5" fill="#875204" stroke="none" stroke-width="0"/>
+<ellipse cx="165" cy="369.91" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="1035" cy="419.16" rx="4.5" ry="4.5" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="468.41" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="1035" cy="517.66" rx="4.5" ry="4.5" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="235.5" y="143.61" width="149" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="305" y="192.86" width="300" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="343.5" y="242.11" width="223" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="327" y="291.36" width="256" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="233" y="340.61" width="154" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="661" y="389.86" width="168" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="626" y="439.11" width="238" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="642" y="488.36" width="206" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="310" y="163.56" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">阶段产物已完成</text>
+<text x="455" y="212.81" text-anchor="middle" font-size="19" font-weight="400" fill="#086AC1">按任务与执行标签查找或创建 run</text>
+<text x="455" y="262.06" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">上报数值指标 · 上传文件</text>
+<text x="455" y="311.31" text-anchor="middle" font-size="19" font-weight="400" fill="#875204">成功返回 run ID 或报告异常</text>
+<text x="310" y="360.56" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">提交 result.json</text>
+<text x="745" y="409.81" text-anchor="middle" font-size="19" font-weight="400" fill="#086AC1">Job 完成后再读取</text>
+<text x="745" y="459.06" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">归档 ID 或 tracking_error</text>
+<text x="745" y="508.31" text-anchor="middle" font-size="19" font-weight="400" fill="#405D78">核对已登记的产物路径</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">27.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">归档成功与归档失败如何区分</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">本机可选  /  每次执行独立标识</text>
+<text x="166" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">工作进程</text>
+<text x="456" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">产物目录</text>
+<text x="746" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">MLflow × 1</text>
+<text x="1036" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">平台控制器</text>
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 588" width="1200" height="588" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">10.1　选主与日志提交分属两组多数派</title>
+<rect x="0" y="0" width="1200" height="588" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="1152" height="136" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="407" width="1152" height="136" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="82" width="1152" height="44" fill="#E5F4FF" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="407" width="1152" height="44" fill="#DFF8EF" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="292,271 292,218" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="292,218 297.33,228.75 286.67,228.75" fill="#086AC1"/>
+<polygon points="292,271 286.67,260.25 297.33,260.25" fill="#086AC1"/>
+<polyline points="908,271 908,218" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="908,218 913.33,228.75 902.67,228.75" fill="#086AC1"/>
+<polygon points="908,271 902.67,260.25 913.33,260.25" fill="#086AC1"/>
+<polyline points="292,354 292,407" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="292,407 286.67,396.25 297.33,396.25" fill="#08765E"/>
+<polyline points="908,407 908,354" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="908,354 913.33,364.75 902.67,364.75" fill="#08765E"/>
+<polyline points="702,313 498,313" stroke="#875204" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="498,313 508.75,307.67 508.75,318.33" fill="#875204"/>
+<rect x="43" y="142" width="356.67" height="58" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="421.67" y="142" width="356.67" height="58" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="800.33" y="142" width="356.67" height="58" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="43" y="467" width="356.67" height="58" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="421.67" y="467" width="356.67" height="58" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="800.33" y="467" width="356.67" height="58" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="86" y="271" width="412" height="83" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="702" y="271" width="412" height="83" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="43" y="142" width="5" height="58" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="421.67" y="142" width="5" height="58" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="800.33" y="142" width="5" height="58" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="43" y="467" width="5" height="58" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="421.67" y="467" width="5" height="58" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="800.33" y="467" width="5" height="58" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="702" y="271" width="5" height="83" fill="#086AC1" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">10.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">选主与日志提交分属两组多数派</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">3 个 ZooKeeper  /  3 个 JournalNode</text>
+<text x="40" y="111.35" text-anchor="start" font-size="21" font-weight="700" fill="#086AC1">ZooKeeper   /   选举状态</text>
+<text x="1160" y="110.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">多数派 2 / 3</text>
+<text x="222.33" y="178.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">zk-2 · 主节点</text>
+<text x="601" y="178.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">zk-1 · worker-01</text>
+<text x="979.67" y="178.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">zk-0 · worker-02</text>
+<text x="40" y="436.35" text-anchor="start" font-size="21" font-weight="700" fill="#08765E">JournalNode   /   共享编辑日志</text>
+<text x="1160" y="435.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">多数派 2 / 3</text>
+<text x="222.33" y="503.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">jn-2 · 主节点</text>
+<text x="601" y="503.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">jn-0 · worker-01</text>
+<text x="979.67" y="503.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">jn-1 · worker-02</text>
+<text x="293" y="306.2" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">nn-0 · Active</text>
+<text x="293" y="332.8" text-anchor="middle" font-size="18" font-weight="400" fill="#D4E9FA">主节点 · ZKFC</text>
+<text x="909" y="306.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">nn-1 · Standby</text>
+<text x="909" y="332.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">worker-02 · ZKFC</text>
+<text x="315" y="251.3" text-anchor="start" font-size="18" font-weight="400" fill="#086AC1">参与选举</text>
+<text x="930" y="251.3" text-anchor="start" font-size="18" font-weight="400" fill="#086AC1">参与选举</text>
+<text x="315" y="387.3" text-anchor="start" font-size="18" font-weight="400" fill="#08765E">提交 edits</text>
+<text x="930" y="387.3" text-anchor="start" font-size="18" font-weight="400" fill="#08765E">读取 edits</text>
+<text x="600" y="298.3" text-anchor="middle" font-size="18" font-weight="400" fill="#875204">切换前检查</text>
+</svg>

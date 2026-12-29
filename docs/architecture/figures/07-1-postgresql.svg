@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">07.1　训练记录的关联键</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="336,123 444,123" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,123 433.25,128.33 433.25,117.67" fill="#405D78"/>
+<polyline points="756,123 864,123" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="864,123 853.25,128.33 853.25,117.67" fill="#405D78"/>
+<polyline points="180,162 180,234" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="180,234 174.67,223.25 185.33,223.25" fill="#405D78"/>
+<polyline points="336,273 444,273" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,273 433.25,278.33 433.25,267.67" fill="#405D78"/>
+<polyline points="1020,162 1020,234" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="1020,234 1014.67,223.25 1025.33,223.25" fill="#405D78"/>
+<polyline points="756,423 864,423" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="864,423 853.25,428.33 853.25,417.67" fill="#405D78"/>
+<polyline points="180,384 180,346 600,346 600,312" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="600,312 605.33,322.75 594.67,322.75" fill="#08765E"/>
+<polyline points="930,162 930,197 600,197 600,234" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="600,234 594.67,223.25 605.33,223.25" fill="#08765E"/>
+<polyline points="1176,123 1188,123 1188,507 600,507 600,462" stroke="#875204" stroke-width="2.4" fill="none" />
+<polygon points="600,462 605.33,472.75 594.67,472.75" fill="#875204"/>
+<rect x="24" y="84" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="444" y="84" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="84" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="234" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="234" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="864" y="234" width="312" height="78" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="384" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="384" width="312" height="78" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="864" y="384" width="312" height="78" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="84" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="444" y="84" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="84" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="234" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="234" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="864" y="234" width="5" height="78" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="384" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="384" width="5" height="78" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="864" y="384" width="5" height="78" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="330" y="333.4" width="90" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="706" y="184.4" width="108" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="800" y="494.4" width="162" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="375" y="352.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">锁定版本</text>
+<text x="760" y="203.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">按来源回查</text>
+<text x="881" y="513.3" text-anchor="middle" font-size="18" font-weight="400" fill="#875204">按任务与次数计量</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">07.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">训练记录的关联键</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">PostgreSQL 17.7  /  主节点 × 1</text>
+<text x="181" y="116.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">app_account</text>
+<text x="181" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">所有者 · 策略</text>
+<text x="601" y="116.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">pipeline</text>
+<text x="601" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">队列 · owner_id</text>
+<text x="1021" y="116.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">run</text>
+<text x="1021" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">当前 attempt · job_uid</text>
+<text x="181" y="266.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">asset</text>
+<text x="181" y="293.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">资产集合</text>
+<text x="601" y="266.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">asset_version</text>
+<text x="601" y="293.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">版本 · 来源 · 路径</text>
+<text x="1021" y="266.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">run_attempt</text>
+<text x="1021" y="293.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">历史执行</text>
+<text x="181" y="416.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">run_asset_input</text>
+<text x="181" y="443.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">槽位 · version_id</text>
+<text x="601" y="416.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">training_usage</text>
+<text x="601" y="443.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">任务 ID × attempt</text>
+<text x="1021" y="416.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">worker_interval</text>
+<text x="1021" y="443.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">另加 pod_uid</text>
+<text x="390" y="110.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">1 ∶ N</text>
+<text x="810" y="110.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">可选归队</text>
+<text x="193" y="204.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">归属</text>
+<text x="390" y="260.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">1 ∶ N</text>
+<text x="1033" y="204.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">留档</text>
+<text x="810" y="410.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">双机</text>
+</svg>

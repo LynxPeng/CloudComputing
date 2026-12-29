@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">09.2　按数据用途选择存储</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="242.16" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="190" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="246" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="302" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="358" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="414" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="470" width="242.16" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="82" width="387.35" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="134" width="387.35" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="134" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="190" width="387.35" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="190" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="246" width="387.35" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="246" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="302" width="387.35" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="302" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="358" width="387.35" height="52" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="358" width="4" height="52" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="414" width="387.35" height="52" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="414" width="4" height="52" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="269.16" y="470" width="387.35" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="82" width="237.4" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="134" width="237.4" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="190" width="237.4" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="246" width="237.4" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="302" width="237.4" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="358" width="237.4" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="414" width="237.4" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="659.5" y="470" width="237.4" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="82" width="273.1" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="134" width="273.1" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="190" width="273.1" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="246" width="273.1" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="302" width="273.1" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="358" width="273.1" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="414" width="273.1" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="899.9" y="470" width="273.1" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">09.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">按数据用途选择存储</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">同一版本可在多次训练中复用</text>
+<text x="146.58" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">内容</text>
+<text x="146.58" y="167" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">公共新原件</text>
+<text x="146.58" y="223" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">私人原件</text>
+<text x="146.58" y="279" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">训练与验证分集</text>
+<text x="146.58" y="335" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">流计算状态</text>
+<text x="146.58" y="391" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">处理结果与模型</text>
+<text x="146.58" y="447" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">训练检查点</text>
+<text x="146.58" y="503" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">版本与归属</text>
+<text x="464.33" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">存储位置</text>
+<text x="464.33" y="167" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">/traincloud/gallery</text>
+<text x="464.33" y="223" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">/traincloud/private</text>
+<text x="464.33" y="279" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">/traincloud/datasets</text>
+<text x="464.33" y="335" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">/traincloud-flink/checkpoints</text>
+<text x="464.33" y="391" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">共享产物卷</text>
+<text x="464.33" y="447" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">共享卷 · 独立快照</text>
+<text x="464.33" y="503" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">PostgreSQL</text>
+<text x="779.7" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">写入者</text>
+<text x="779.7" y="167" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">管理员经 API</text>
+<text x="779.7" y="223" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">本人经 API</text>
+<text x="779.7" y="279" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">单机或 rank 0</text>
+<text x="779.7" y="335" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Flink 作业</text>
+<text x="779.7" y="391" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">工作容器</text>
+<text x="779.7" y="447" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">单机或 rank 0</text>
+<text x="779.7" y="503" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">API · 控制器</text>
+<text x="1037.95" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">读取或恢复</text>
+<text x="1037.95" y="167" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">多份个人引用</text>
+<text x="1037.95" y="223" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">本人数据准备</text>
+<text x="1037.95" y="279" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">各进程核对摘要</text>
+<text x="1037.95" y="335" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">作业内恢复</text>
+<text x="1037.95" y="391" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">后续任务 · 下载</text>
+<text x="1037.95" y="447" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">同阶段恢复</text>
+<text x="1037.95" y="503" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">授权与来源追溯</text>
+</svg>

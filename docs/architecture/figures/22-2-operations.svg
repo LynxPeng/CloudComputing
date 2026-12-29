@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">22.2　操作的前置条件与生效范围</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="221.9" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="221.9" height="61.33" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="61.33" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="199.33" width="221.9" height="61.33" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="199.33" width="4" height="61.33" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="264.67" width="221.9" height="61.33" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="264.67" width="4" height="61.33" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="330" width="221.9" height="61.33" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="330" width="4" height="61.33" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="395.33" width="221.9" height="61.33" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="395.33" width="4" height="61.33" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="460.67" width="221.9" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="82" width="291.87" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="134" width="291.87" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="199.33" width="291.87" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="264.67" width="291.87" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="330" width="291.87" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="395.33" width="291.87" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="248.9" y="460.67" width="291.87" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="82" width="326.86" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="134" width="326.86" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="199.33" width="326.86" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="264.67" width="326.86" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="330" width="326.86" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="395.33" width="326.86" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="543.77" y="460.67" width="326.86" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="82" width="299.37" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="134" width="299.37" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="199.33" width="299.37" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="264.67" width="299.37" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="330" width="299.37" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="395.33" width="299.37" height="61.33" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="873.63" y="460.67" width="299.37" height="61.33" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">22.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">操作的前置条件与生效范围</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">审计串行  /  任务调度独立</text>
+<text x="136.45" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">组件</text>
+<text x="136.45" y="171.67" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">Redis</text>
+<text x="136.45" y="237" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">HDFS</text>
+<text x="136.45" y="302.33" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">Kafka</text>
+<text x="136.45" y="367.67" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">Flink</text>
+<text x="136.45" y="433" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">Kueue</text>
+<text x="136.45" y="498.33" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">PostgreSQL</text>
+<text x="396.34" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">目标范围</text>
+<text x="396.34" y="171.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">cache-0 / 1 / 2</text>
+<text x="396.34" y="237" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">nn-0 / nn-1</text>
+<text x="396.34" y="302.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">投递器与发件箱</text>
+<text x="396.34" y="367.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">运行中的作业</text>
+<text x="396.34" y="433" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">training 队列</text>
+<text x="396.34" y="498.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">3 张业务表</text>
+<text x="708.7" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">允许的维护动作</text>
+<text x="708.7" y="171.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">保存 RDB · 计划切主</text>
+<text x="708.7" y="237" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">非强制主备切换</text>
+<text x="708.7" y="302.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">暂停投递 · 提前恢复</text>
+<text x="708.7" y="367.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">触发检查点</text>
+<text x="708.7" y="433" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Hold · 恢复准入</text>
+<text x="708.7" y="498.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">ANALYZE</text>
+<text x="1024.82" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">关键观察量</text>
+<text x="1024.82" y="171.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">主角色与副本连接</text>
+<text x="1024.82" y="237" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">活动端 · 低冗余块</text>
+<text x="1024.82" y="302.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">未发布量与分区进度</text>
+<text x="1024.82" y="367.67" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">完成编号 · 失败数</text>
+<text x="1024.82" y="433" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">已准入与等待量</text>
+<text x="1024.82" y="498.33" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">连接 · 容量 · 状态</text>
+</svg>

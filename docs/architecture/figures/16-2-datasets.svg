@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">16.2　去重索引与划分如何配合</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="196" width="1152" height="146" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="389" width="1152" height="58" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="196" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="389" width="923.38" height="58" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="949.38" y="389" width="111.31" height="58" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="1062.69" y="389" width="111.31" height="58" fill="#875204" stroke="none" stroke-width="1.6"/>
+<polyline points="370,118 427,118" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="427,118 416.25,123.33 416.25,112.67" fill="#405D78"/>
+<polyline points="773,118 830,118" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="830,118 819.25,123.33 819.25,112.67" fill="#405D78"/>
+<polyline points="1003,154 1003,196" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1003,196 997.67,185.25 1008.33,185.25" fill="#08765E"/>
+<rect x="24" y="82" width="346" height="72" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="427" y="82" width="346" height="72" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="830" y="82" width="346" height="72" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="42" y="259" width="104.4" height="60" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="154.4" y="259" width="104.4" height="60" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="266.8" y="259" width="104.4" height="60" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="379.2" y="259" width="104.4" height="60" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="491.6" y="259" width="104.4" height="60" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="604" y="259" width="104.4" height="60" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="716.4" y="259" width="104.4" height="60" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="828.8" y="259" width="104.4" height="60" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="941.2" y="259" width="104.4" height="60" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="1053.6" y="259" width="104.4" height="60" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="82" width="5" height="72" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="427" y="82" width="5" height="72" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="830" y="82" width="5" height="72" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="42" y="259" width="5" height="60" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="154.4" y="259" width="5" height="60" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="266.8" y="259" width="5" height="60" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="379.2" y="259" width="5" height="60" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="491.6" y="259" width="5" height="60" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="604" y="259" width="5" height="60" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="716.4" y="259" width="5" height="60" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="828.8" y="259" width="5" height="60" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="941.2" y="259" width="5" height="60" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="1053.6" y="259" width="5" height="60" fill="#875204" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">16.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">去重索引与划分如何配合</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">示例  /  中文问答 · 366 条有效记录</text>
+<text x="198" y="111.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">字段映射</text>
+<text x="198" y="138.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">prompt → text</text>
+<text x="601" y="111.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">清洗与去重</text>
+<text x="601" y="138.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">空值 · 重复数</text>
+<text x="1004" y="111.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">SQLite · samples</text>
+<text x="1004" y="138.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">content · fingerprint</text>
+<text x="40" y="225.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">行号索引</text>
+<text x="1160" y="224.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">不打乱 · 原顺序</text>
+<text x="95.2" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">1</text>
+<text x="207.6" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">2</text>
+<text x="320" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">…</text>
+<text x="432.4" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">294</text>
+<text x="544.8" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">295</text>
+<text x="657.2" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">…</text>
+<text x="769.6" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">330</text>
+<text x="882" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">331</text>
+<text x="994.4" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">…</text>
+<text x="1106.8" y="296.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">366</text>
+<text x="486.69" y="424.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">训练 294</text>
+<text x="1006.03" y="424.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">验证 36</text>
+<text x="1119.34" y="424.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">测试 36</text>
+<text x="24" y="495" text-anchor="start" font-size="20" font-weight="700" fill="#526B80">输出文件</text>
+<text x="1168" y="495.7" text-anchor="end" font-size="22" font-weight="700" fill="#142D46">train.jsonl     /     validation.jsonl     /     test.jsonl</text>
+</svg>

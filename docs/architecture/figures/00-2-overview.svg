@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">00.2　概念架构</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="336,123 444,123" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,123 433.25,128.33 433.25,117.67" fill="#405D78"/>
+<polyline points="180,162 180,236" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="180,236 174.67,225.25 185.33,225.25" fill="#405D78"/>
+<polyline points="600,162 600,236" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="600,236 594.67,225.25 605.33,225.25" fill="#405D78"/>
+<polyline points="756,275 864,275" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="864,275 853.25,280.33 853.25,269.67" fill="#405D78"/>
+<polyline points="1020,236 1020,162" stroke="#875204" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="1020,162 1025.33,172.75 1014.67,172.75" fill="#875204"/>
+<polyline points="600,314 600,388" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="600,388 594.67,377.25 605.33,377.25" fill="#405D78"/>
+<polyline points="180,314 180,388" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="180,388 174.67,377.25 185.33,377.25" fill="#405D78"/>
+<polyline points="444,427 336,427" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="336,427 346.75,421.67 346.75,432.33" fill="#08765E"/>
+<polyline points="756,427 864,427" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="864,427 853.25,432.33 853.25,421.67" fill="#08765E"/>
+<polyline points="1176,275 1188,275 1188,508 180,508 180,466" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="180,466 185.33,476.75 174.67,476.75" fill="#08765E"/>
+<polyline points="265,162 265,198 506,198 506,236" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="506,236 500.67,225.25 511.33,225.25" fill="#086AC1"/>
+<rect x="24" y="84" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="444" y="84" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="84" width="312" height="78" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="236" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="236" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="236" width="312" height="78" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="388" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="388" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="388" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="84" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="444" y="84" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="84" width="5" height="78" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="24" y="236" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="236" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="236" width="5" height="78" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="24" y="388" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="388" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="388" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="479" y="495.4" width="162" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="347" y="185.4" width="90" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="560" y="514.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">已锁定的版本引用</text>
+<text x="392" y="204.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">任务归属</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">00.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">概念架构</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">归属  /  引用  /  执行  /  派生</text>
+<text x="181" y="116.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">账号 / 个人租户</text>
+<text x="181" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">稳定的所有者 ID</text>
+<text x="601" y="116.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">实验</text>
+<text x="601" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">可选 · FIFO 位置</text>
+<text x="1021" y="116.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">上游任务</text>
+<text x="1021" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">指定产出</text>
+<text x="181" y="268.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">资产</text>
+<text x="181" y="295.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">数据集 · 模型 · 报告</text>
+<text x="601" y="268.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">任务</text>
+<text x="601" y="295.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">阶段 · 配置 · 资源</text>
+<text x="1021" y="268.7" text-anchor="middle" font-size="22" font-weight="700" fill="#875204">输入槽位</text>
+<text x="1021" y="295.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">模型 · 数据 · 基线等</text>
+<text x="181" y="420.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">资产版本</text>
+<text x="181" y="447.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">快照 · 最终模型 · 分集</text>
+<text x="601" y="420.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">一次执行</text>
+<text x="601" y="447.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">任务 ID × attempt</text>
+<text x="1021" y="420.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">用量记录</text>
+<text x="1021" y="447.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">费率快照 · 工作区间</text>
+<text x="390" y="110.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">拥有</text>
+<text x="193" y="205.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">拥有</text>
+<text x="613" y="205.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">含多项</text>
+<text x="810" y="262.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">声明</text>
+<text x="1033" y="205.3" text-anchor="start" font-size="18" font-weight="400" fill="#875204">待解析</text>
+<text x="613" y="357.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">可重试</text>
+<text x="193" y="357.3" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">含多版</text>
+<text x="390" y="414.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">发布</text>
+<text x="810" y="414.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">按次</text>
+</svg>

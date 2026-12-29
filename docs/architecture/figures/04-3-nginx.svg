@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">04.3　两套证书怎样共用一个站点</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="213" width="1152" height="135" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="404" width="1152" height="122" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="213" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="404" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="299,160 299,213" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="299,213 293.67,202.25 304.33,202.25" fill="#08765E"/>
+<polyline points="299,348 299,404" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="299,404 293.67,393.25 304.33,393.25" fill="#086AC1"/>
+<polyline points="901,160 901,213" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="901,213 895.67,202.25 906.33,202.25" fill="#08765E"/>
+<polyline points="901,348 901,404" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="901,404 895.67,393.25 906.33,393.25" fill="#086AC1"/>
+<rect x="24" y="86" width="549" height="74" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="627" y="86" width="549" height="74" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="42" y="269" width="513" height="60" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="645" y="269" width="513" height="60" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="42" y="459" width="390.28" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="447.28" y="459" width="305.44" height="50" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="767.72" y="459" width="390.28" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="86" width="5" height="74" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="627" y="86" width="5" height="74" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="42" y="269" width="5" height="60" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="645" y="269" width="5" height="60" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="42" y="459" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="767.72" y="459" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">04.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">两套证书怎样共用一个站点</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">主节点  /  线上配置与仓库模板有差异</text>
+<text x="299.5" y="116.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">IP 证书 · 独立定时器</text>
+<text x="299.5" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">Certbot · 短期 IP 证书</text>
+<text x="902.5" y="116.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">域名证书 · 独立定时器</text>
+<text x="902.5" y="143.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">Certbot · 根域名证书</text>
+<text x="40" y="242.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">Kubernetes Secret × 1</text>
+<text x="1160" y="241.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">分开更新 · 合并保留</text>
+<text x="299.5" y="306.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">默认证书链与私钥</text>
+<text x="902.5" y="306.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">域名证书链与私钥</text>
+<text x="40" y="433.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">Nginx × 1  /  主节点 Web Pod</text>
+<text x="1160" y="432.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">共用静态目录和 API 代理</text>
+<text x="238.14" y="491.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">默认站点 · IP</text>
+<text x="601" y="491.35" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">443   /   7443</text>
+<text x="963.86" y="491.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">SNI · 域名站点</text>
+<text x="600" y="193.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">校验证书与证书链</text>
+<text x="600" y="382.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">卷同步 · 检查配置 · 热加载</text>
+</svg>

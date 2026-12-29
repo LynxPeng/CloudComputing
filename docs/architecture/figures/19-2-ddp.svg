@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">19.2　完整恢复需要两份随机状态</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="184,160 184,217" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="184,217 178.67,206.25 189.33,206.25" fill="#08765E"/>
+<polyline points="600,160 600,217" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="600,217 594.67,206.25 605.33,206.25" fill="#08765E"/>
+<polyline points="1016,160 1016,217" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1016,217 1010.67,206.25 1021.33,206.25" fill="#08765E"/>
+<polyline points="267,285 267,341" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="267,341 261.67,330.25 272.33,330.25" fill="#086AC1"/>
+<polyline points="933,285 933,341" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="933,341 927.67,330.25 938.33,330.25" fill="#086AC1"/>
+<polyline points="511,377 689,377" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="689,377 678.25,382.33 678.25,371.67" fill="#086AC1"/>
+<polygon points="511,377 521.75,371.67 521.75,382.33" fill="#086AC1"/>
+<polyline points="267,414 267,463" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="267,463 261.67,452.25 272.33,452.25" fill="#08765E"/>
+<polyline points="933,414 933,463" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="933,463 927.67,452.25 938.33,452.25" fill="#08765E"/>
+<rect x="24" y="85" width="320" height="75" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="368" y="85" width="464" height="75" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="856" y="85" width="320" height="75" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="145" y="217" width="910" height="68" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="341" width="487" height="73" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="689" y="341" width="487" height="73" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="145" y="463" width="910" height="62" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="24" y="85" width="5" height="75" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="368" y="85" width="5" height="75" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="856" y="85" width="5" height="75" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="145" y="217" width="5" height="68" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="341" width="5" height="73" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="689" y="341" width="5" height="73" fill="#086AC1" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">19.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">完整恢复需要两份随机状态</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">训练到第 3 步后恢复  /  双机实测</text>
+<text x="185" y="115.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">rank 0</text>
+<text x="185" y="142.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">rng_state_0.pth</text>
+<text x="601" y="115.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">共享训练状态</text>
+<text x="601" y="142.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">权重 · 优化器 · 调度器 · step</text>
+<text x="1017" y="115.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">rank 1</text>
+<text x="1017" y="142.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">rng_state_1.pth</text>
+<text x="601" y="244.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">第 3 步完整检查点</text>
+<text x="601" y="271.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">双进程同步 · commit.json · 独立发布</text>
+<text x="268.5" y="370.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">恢复 rank 0</text>
+<text x="268.5" y="397.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">第 4 步 → 第 6 步</text>
+<text x="933.5" y="370.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">恢复 rank 1</text>
+<text x="933.5" y="397.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">第 4 步 → 第 6 步</text>
+<text x="600" y="361.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">同步梯度</text>
+<text x="601" y="501.7" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">2 个不同节点     ·     第 6 步一致     ·     参数摘要相同     ·     rank 0 发布</text>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">14.3　不同中断如何确定恢复起点</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="264.34" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="264.34" height="55.6" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="55.6" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="193.6" width="264.34" height="55.6" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="193.6" width="4" height="55.6" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="253.2" width="264.34" height="55.6" fill="#FFEAEB" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="253.2" width="4" height="55.6" fill="#B62F40" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="312.8" width="264.34" height="55.6" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="312.8" width="4" height="55.6" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="372.4" width="264.34" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="291.34" y="82" width="269.2" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="291.34" y="134" width="269.2" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="291.34" y="193.6" width="269.2" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="291.34" y="253.2" width="269.2" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="291.34" y="312.8" width="269.2" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="291.34" y="372.4" width="269.2" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="563.54" y="82" width="317.81" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="563.54" y="134" width="317.81" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="563.54" y="193.6" width="317.81" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="563.54" y="253.2" width="317.81" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="563.54" y="312.8" width="317.81" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="563.54" y="372.4" width="317.81" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="884.35" y="82" width="288.65" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="884.35" y="134" width="288.65" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="884.35" y="193.6" width="288.65" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="884.35" y="253.2" width="288.65" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="884.35" y="312.8" width="288.65" height="55.6" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="884.35" y="372.4" width="288.65" height="55.6" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="458" width="312.22" height="65" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="350.22" y="458" width="437.11" height="65" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="801.33" y="458" width="374.67" height="65" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">14.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">不同中断如何确定恢复起点</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">检查点 15 s  /  超时 60 s</text>
+<text x="157.67" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">中断位置</text>
+<text x="157.67" y="168.8" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">作业内异常</text>
+<text x="157.67" y="228.4" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">live Pod 替换</text>
+<text x="157.67" y="288" text-anchor="middle" font-size="20" font-weight="700" fill="#B62F40">超出保留范围</text>
+<text x="157.67" y="347.6" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">结果库暂不可写</text>
+<text x="157.67" y="407.2" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">网页连接中断</text>
+<text x="427.44" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">状态来源</text>
+<text x="427.44" y="168.8" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">最近的成功检查点</text>
+<text x="427.44" y="228.4" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Kafka 保留范围</text>
+<text x="427.44" y="288" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">数据库发件箱</text>
+<text x="427.44" y="347.6" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Kafka 与已有结果</text>
+<text x="427.44" y="407.2" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">已处理事件前缀</text>
+<text x="723.95" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">重启行为</text>
+<text x="723.95" y="168.8" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">恢复状态与位点</text>
+<text x="723.95" y="228.4" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">从最早可读记录重放</text>
+<text x="723.95" y="288" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">需专门重放</text>
+<text x="723.95" y="347.6" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">重试后按主键去重</text>
+<text x="723.95" y="407.2" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">按事件 ID 续读</text>
+<text x="1030.18" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">核查目标</text>
+<text x="1030.18" y="168.8" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">完成编号 · 失败数</text>
+<text x="1030.18" y="228.4" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">缺口补齐 · ID 唯一</text>
+<text x="1030.18" y="288" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">原事件是否仍保留</text>
+<text x="1030.18" y="347.6" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">等待结果的 ID 数</text>
+<text x="1030.18" y="407.2" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">保持同一 attempt</text>
+<text x="181.11" y="497.5" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">作业恢复看 HDFS</text>
+<text x="569.78" y="497.5" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">事件补齐看 Kafka 与发件箱</text>
+<text x="989.67" y="497.5" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">账单以 PostgreSQL 为准</text>
+</svg>

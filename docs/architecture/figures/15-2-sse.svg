@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">15.2　同一步的实时点与历史曲线</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="336,124 444,124" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="444,124 433.25,129.33 433.25,118.67" fill="#08765E"/>
+<polyline points="756,124 864,124" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="864,124 853.25,129.33 853.25,118.67" fill="#405D78"/>
+<polyline points="336,293.5 444,293.5" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="444,293.5 433.25,298.83 433.25,288.17" fill="#405D78"/>
+<polyline points="336,463 444,463" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="444,463 433.25,468.33 433.25,457.67" fill="#08765E"/>
+<polyline points="1020,332.5 1020,424" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="1020,424 1014.67,413.25 1025.33,413.25" fill="#405D78"/>
+<polyline points="864,463 756,463" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="756,463 766.75,457.67 766.75,468.33" fill="#08765E"/>
+<polyline points="499,163 499,198 180,198 180,254.5" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="180,254.5 174.67,243.75 185.33,243.75" fill="#08765E"/>
+<polyline points="690,163 690,198 1020,198 1020,254.5" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1020,254.5 1014.67,243.75 1025.33,243.75" fill="#08765E"/>
+<polyline points="498,332.5 498,374 180,374 180,424" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="180,424 174.67,413.25 185.33,413.25" fill="#086AC1"/>
+<rect x="24" y="85" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="444" y="85" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="864" y="85" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="254.5" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="444" y="254.5" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="864" y="254.5" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="424" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="444" y="424" width="312" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="864" y="424" width="312" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="85" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="444" y="85" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="864" y="85" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="254.5" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="444" y="254.5" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="864" y="254.5" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="424" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="444" y="424" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="864" y="424" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="311" y="185.4" width="54" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="828" y="185.4" width="90" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="318" y="361.4" width="48" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="338" y="204.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">追读</text>
+<text x="873" y="204.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">区间读取</text>
+<text x="342" y="380.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">SSE</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">15.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">同一步的实时点与历史曲线</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">训练进程  /  一个 attempt 一份日志</text>
+<text x="181" y="117.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">训练回调</text>
+<text x="181" y="144.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">step · timestamp</text>
+<text x="601" y="117.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">metrics.jsonl</text>
+<text x="601" y="144.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">完整行 · 一步可多行</text>
+<text x="1021" y="117.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">原始记录接口</text>
+<text x="1021" y="144.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">行游标 · next_cursor</text>
+<text x="181" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">增量采集</text>
+<text x="181" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">字节位置</text>
+<text x="601" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">流处理结果</text>
+<text x="601" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">全局事件 ID</text>
+<text x="1021" y="287.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">历史曲线</text>
+<text x="1021" y="313.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">分桶最小 / 最大值</text>
+<text x="181" y="456.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">实时尾部</text>
+<text x="181" y="483.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">每条曲线 600 点</text>
+<text x="601" y="456.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">任务视图</text>
+<text x="601" y="483.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">任务 ID × attempt</text>
+<text x="1021" y="456.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">历史统计</text>
+<text x="1021" y="483.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">极值 · 总量 · 异常步</text>
+<text x="390" y="111.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">写入</text>
+<text x="810" y="111.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">按行</text>
+<text x="390" y="280.8" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">事件</text>
+<text x="390" y="450.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">增量</text>
+<text x="1033" y="384.55" text-anchor="start" font-size="18" font-weight="400" fill="#405D78">分组</text>
+<text x="810" y="450.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">回读</text>
+</svg>

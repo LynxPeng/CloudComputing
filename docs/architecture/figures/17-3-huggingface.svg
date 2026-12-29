@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 568" width="1200" height="568" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">17.3　三种模型来源怎样进入训练</title>
+<rect x="0" y="0" width="1200" height="568" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="205,155 205,210" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="205,210 199.67,199.25 210.33,199.25" fill="#086AC1"/>
+<polyline points="205,288 205,345" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="205,345 199.67,334.25 210.33,334.25" fill="#08765E"/>
+<polyline points="600,155 600,210" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="600,210 594.67,199.25 605.33,199.25" fill="#086AC1"/>
+<polyline points="600,288 600,345" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="600,345 594.67,334.25 605.33,334.25" fill="#08765E"/>
+<polyline points="995,155 995,210" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="995,210 989.67,199.25 1000.33,199.25" fill="#086AC1"/>
+<polyline points="995,288 995,345" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="995,345 989.67,334.25 1000.33,334.25" fill="#08765E"/>
+<polyline points="401,417 401,470" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="401,470 395.67,459.25 406.33,459.25" fill="#086AC1"/>
+<polyline points="995,417 995,470" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="995,470 989.67,459.25 1000.33,459.25" fill="#086AC1"/>
+<rect x="24" y="85" width="361.33" height="70" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="419.33" y="85" width="361.33" height="70" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="814.67" y="85" width="361.33" height="70" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="210" width="361.33" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="419.33" y="210" width="361.33" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="814.67" y="210" width="361.33" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="345" width="756.77" height="72" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="814.77" y="345" width="361.23" height="72" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="470" width="756.77" height="71" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="814.77" y="470" width="361.23" height="71" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="24" y="85" width="5" height="70" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="419.33" y="85" width="5" height="70" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="814.67" y="85" width="5" height="70" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="210" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="419.33" y="210" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="814.67" y="210" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="345" width="5" height="72" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="814.77" y="345" width="5" height="72" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">17.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">三种模型来源怎样进入训练</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">主节点 API × 1  /  工作 Pod 按需</text>
+<text x="205.67" y="113.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">浏览器直传</text>
+<text x="205.67" y="140.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">tar.gz · 已有权重</text>
+<text x="601" y="113.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">公开 Hub</text>
+<text x="601" y="140.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">仓库 ID · revision</text>
+<text x="996.33" y="113.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">模型广场</text>
+<text x="996.33" y="140.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">架构 · 参数 · 文本分集</text>
+<text x="205.67" y="242.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">FastAPI · 主节点</text>
+<text x="205.67" y="269.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">文件与分片索引检查</text>
+<text x="601" y="242.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">import-model · 1 Pod</text>
+<text x="601" y="269.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">固定提交 · 下载并加载</text>
+<text x="996.33" y="242.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">prepare-model · 1 Pod</text>
+<text x="996.33" y="269.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">学习词表 · 构建配置</text>
+<text x="403.39" y="388.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">model · 已有权重、配置与分词器</text>
+<text x="996.39" y="388.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">model_config · 无权重</text>
+<text x="403.39" y="512.85" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">继续预训练  /  SFT  /  GRPO  /  评估</text>
+<text x="996.39" y="512.85" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">预训练 · 随机初始化</text>
+</svg>

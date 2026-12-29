@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 562" width="1200" height="562" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">29.1　一次提交会经过哪些隔离环境</title>
+<rect x="0" y="0" width="1200" height="562" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="182" width="276" height="244" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="316" y="182" width="276" height="244" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="608" y="182" width="276" height="244" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="900" y="182" width="276" height="244" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="182" width="276" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="316" y="182" width="276" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="608" y="182" width="276" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="900" y="182" width="276" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="162,137 162,182" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="162,182 156.67,171.25 167.33,171.25" fill="#086AC1"/>
+<polyline points="162,426 162,474" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="162,474 156.67,463.25 167.33,463.25" fill="#08765E"/>
+<polyline points="454,137 454,182" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="454,182 448.67,171.25 459.33,171.25" fill="#086AC1"/>
+<polyline points="454,426 454,474" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="454,474 448.67,463.25 459.33,463.25" fill="#08765E"/>
+<polyline points="746,137 746,182" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="746,182 740.67,171.25 751.33,171.25" fill="#086AC1"/>
+<polyline points="746,426 746,474" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="746,474 740.67,463.25 751.33,463.25" fill="#08765E"/>
+<polyline points="1038,137 1038,182" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="1038,182 1032.67,171.25 1043.33,171.25" fill="#086AC1"/>
+<polyline points="1038,426 1038,474" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="1038,474 1032.67,463.25 1043.33,463.25" fill="#08765E"/>
+<rect x="24" y="84" width="1152" height="53" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="36" y="240" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="36" y="301" width="252" height="50" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="36" y="362" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="328" y="240" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="328" y="301" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="328" y="362" width="252" height="50" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="620" y="240" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="620" y="301" width="252" height="50" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="620" y="362" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="912" y="240" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="912" y="301" width="252" height="50" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="912" y="362" width="252" height="50" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="474" width="1152" height="61" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="36" y="240" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="36" y="301" width="5" height="50" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="36" y="362" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="328" y="240" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="328" y="301" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="328" y="362" width="5" height="50" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="620" y="240" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="620" y="301" width="5" height="50" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="620" y="362" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="912" y="240" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="912" y="301" width="5" height="50" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="912" y="362" width="5" height="50" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="474" width="5" height="61" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">29.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">一次提交会经过哪些隔离环境</text>
+<text x="1174" y="37.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">GitHub Actions  /  main 的 4 项前置检查</text>
+<text x="601" y="117.85" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">同一 Git 提交     /     Ubuntu 24.04     ·     互相隔离的测试作业</text>
+<text x="40" y="211.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">后端</text>
+<text x="284" y="210.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">Python 3.11</text>
+<text x="163" y="271.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">unittest · 清单渲染</text>
+<text x="163" y="332.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">临时 PostgreSQL 16</text>
+<text x="163" y="393.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">CPU 七阶段 · 重载</text>
+<text x="332" y="211.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">前端</text>
+<text x="576" y="210.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">Node 24</text>
+<text x="455" y="271.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">ESLint · Vitest</text>
+<text x="455" y="332.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">TypeScript · Vite</text>
+<text x="455" y="393.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">版本化发布包</text>
+<text x="624" y="211.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">仓库接口</text>
+<text x="868" y="210.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">CLI</text>
+<text x="747" y="271.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">本地场景与断言</text>
+<text x="747" y="332.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">临时 PostgreSQL 16</text>
+<text x="747" y="393.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">隔离 FastAPI</text>
+<text x="916" y="211.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">团队场景</text>
+<text x="1160" y="210.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">CLI</text>
+<text x="1039" y="271.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">团队场景 × 8</text>
+<text x="1039" y="332.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">临时 PostgreSQL 16</text>
+<text x="1039" y="393.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">隔离 FastAPI</text>
+<text x="601" y="511.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">四项分别报告结果     /     进入部署前再校验 main 与发布包 SHA</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">25.2　同一提交的两条独立交付路径</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="197" width="554" height="332" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="622" y="197" width="554" height="332" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="197" width="554" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="622" y="197" width="554" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="301,151 301,197" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="301,197 295.67,186.25 306.33,186.25" fill="#405D78"/>
+<polyline points="301,333 301,362" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="301,362 295.67,351.25 306.33,351.25" fill="#405D78"/>
+<polyline points="301,439 301,465" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="301,465 295.67,454.25 306.33,454.25" fill="#405D78"/>
+<polyline points="899,151 899,197" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="899,197 893.67,186.25 904.33,186.25" fill="#405D78"/>
+<polyline points="899,333 899,362" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="899,362 893.67,351.25 904.33,351.25" fill="#405D78"/>
+<polyline points="899,439 899,465" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="899,465 893.67,454.25 904.33,454.25" fill="#405D78"/>
+<rect x="24" y="84" width="1152" height="67" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="42" y="256" width="518" height="77" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="42" y="362" width="518" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="42" y="465" width="518" height="48" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="640" y="256" width="518" height="77" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="640" y="362" width="518" height="77" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="640" y="465" width="518" height="48" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="42" y="256" width="5" height="77" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="42" y="362" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="42" y="465" width="5" height="48" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="640" y="256" width="5" height="77" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="640" y="362" width="5" height="77" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="640" y="465" width="5" height="48" fill="#875204" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">25.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">同一提交的两条独立交付路径</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">Apifox main  /  GitHub main</text>
+<text x="601" y="125.2" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">Git main   ·   同一个提交 SHA   /   应用源码 + SQL + OpenAPI + Markdown + 测试</text>
+<text x="40" y="226.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">文档路径</text>
+<text x="562" y="225.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">独立完成</text>
+<text x="302" y="288.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">Git Webhook</text>
+<text x="302" y="314.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">OpenAPI 规范与 Markdown</text>
+<text x="302" y="394.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Apifox 主分支</text>
+<text x="302" y="420.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">同步提交 · 接口定义</text>
+<text x="302" y="495.65" text-anchor="middle" font-size="19" font-weight="700" fill="#875204">分别核对接口与正文</text>
+<text x="638" y="226.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">应用路径</text>
+<text x="1160" y="225.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">独立完成</text>
+<text x="900" y="288.2" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">GitHub Actions</text>
+<text x="900" y="314.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">构建与隔离回归</text>
+<text x="900" y="394.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">主节点部署</text>
+<text x="900" y="420.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">网页 · API · 控制器</text>
+<text x="900" y="495.65" text-anchor="middle" font-size="19" font-weight="700" fill="#875204">分别核对版本与行为</text>
+</svg>

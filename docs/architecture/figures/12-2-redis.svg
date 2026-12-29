@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">12.2　哪些命中可以直接使用</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="240.04" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="240.04" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="190" width="240.04" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="190" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="246" width="240.04" height="52" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="246" width="4" height="52" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="302" width="240.04" height="52" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="302" width="4" height="52" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="358" width="240.04" height="52" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="358" width="4" height="52" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="414" width="240.04" height="52" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="414" width="4" height="52" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="470" width="240.04" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="82" width="346.97" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="134" width="346.97" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="190" width="346.97" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="246" width="346.97" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="302" width="346.97" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="358" width="346.97" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="414" width="346.97" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="267.04" y="470" width="346.97" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="82" width="259.48" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="134" width="259.48" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="190" width="259.48" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="246" width="259.48" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="302" width="259.48" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="358" width="259.48" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="414" width="259.48" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="617.01" y="470" width="259.48" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="82" width="293.51" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="134" width="293.51" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="190" width="293.51" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="246" width="293.51" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="302" width="293.51" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="358" width="293.51" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="414" width="293.51" height="52" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="879.49" y="470" width="293.51" height="52" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">12.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">哪些命中可以直接使用</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">可重建内容  /  单条上限 512 KiB</text>
+<text x="145.52" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">条目</text>
+<text x="145.52" y="167" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">历史曲线</text>
+<text x="145.52" y="223" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">SSE 前缀</text>
+<text x="145.52" y="279" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">集群与容量</text>
+<text x="145.52" y="335" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">登录拒绝</text>
+<text x="145.52" y="391" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">已用挑战</text>
+<text x="145.52" y="447" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">已注销</text>
+<text x="145.52" y="503" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">预留与结算</text>
+<text x="442.03" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">关键区分条件</text>
+<text x="442.03" y="167" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">执行 · 文件状态 · 参数</text>
+<text x="442.03" y="223" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">可见范围 · 执行 · 游标</text>
+<text x="442.03" y="279" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">集群快照 / 节点标签</text>
+<text x="442.03" y="335" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">邮箱 · 8 次窗口</text>
+<text x="442.03" y="391" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">nonce</text>
+<text x="442.03" y="447" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">会话摘要</text>
+<text x="442.03" y="503" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">执行次数 · 费率</text>
+<text x="748.25" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">保留时间</text>
+<text x="748.25" y="167" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">60 s</text>
+<text x="748.25" y="223" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">8 s</text>
+<text x="748.25" y="279" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">10 s</text>
+<text x="748.25" y="335" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">60 s 内剩余时间</text>
+<text x="748.25" y="391" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">至挑战到期</text>
+<text x="748.25" y="447" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">最多 8 h</text>
+<text x="748.25" y="503" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">不缓存</text>
+<text x="1027.75" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">未命中时读取</text>
+<text x="1027.75" y="167" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">metrics.jsonl</text>
+<text x="1027.75" y="223" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">已处理事件</text>
+<text x="1027.75" y="279" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">本地快照 / K8s</text>
+<text x="1027.75" y="335" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">登录窗口计数</text>
+<text x="1027.75" y="391" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">唯一消费记录</text>
+<text x="1027.75" y="447" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">会话与账号状态</text>
+<text x="1027.75" y="503" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">数据库事务</text>
+</svg>

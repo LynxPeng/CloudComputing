@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">05.2　模型分支图如何表达继承</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="254,264 320,264" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="320,264 309.25,269.33 309.25,258.67" fill="#08765E"/>
+<polyline points="568,264 632,264 632,124 839,124" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="839,124 828.25,129.33 828.25,118.67" fill="#086AC1"/>
+<polyline points="568,264 839,264" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="839,264 828.25,269.33 828.25,258.67" fill="#086AC1"/>
+<polyline points="568,264 632,264 632,404 839,404" stroke="#405D78" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="839,404 828.25,409.33 828.25,398.67" fill="#405D78"/>
+<rect x="24" y="220" width="230" height="88" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="320" y="220" width="248" height="88" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="839" y="84" width="337" height="80" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="839" y="224" width="337" height="80" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="839" y="364" width="337" height="80" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="466" width="374.67" height="58" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="412.67" y="466" width="374.67" height="58" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="801.33" y="466" width="374.67" height="58" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="220" width="5" height="88" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="320" y="220" width="5" height="88" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="839" y="84" width="5" height="80" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="839" y="224" width="5" height="80" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="839" y="364" width="5" height="80" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="466" width="5" height="58" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="412.67" y="466" width="5" height="58" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="801.33" y="466" width="5" height="58" fill="#405D78" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">05.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">模型分支图如何表达继承</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">示意  /  以第 300 步快照为起点</text>
+<text x="140" y="257.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">原训练</text>
+<text x="140" y="284.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">预训练 · 运行中</text>
+<text x="445" y="257.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">检查点 K</text>
+<text x="445" y="284.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">第 300 步 · 完整</text>
+<text x="1008.5" y="117.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">预训练继续</text>
+<text x="1008.5" y="144.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">从第 301 步开始</text>
+<text x="733" y="109.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">完整恢复</text>
+<text x="1008.5" y="257.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">指令微调</text>
+<text x="1008.5" y="284.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">从第 1 步开始</text>
+<text x="733" y="249.65" text-anchor="middle" font-size="19" font-weight="700" fill="#086AC1">仅加载权重</text>
+<text x="1008.5" y="397.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">命名模型</text>
+<text x="1008.5" y="424.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">仍指向快照 K</text>
+<text x="733" y="389.65" text-anchor="middle" font-size="19" font-weight="700" fill="#405D78">命名引用</text>
+<text x="212.33" y="502.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">横向 · 版本继承</text>
+<text x="601" y="502.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">纵向 · 分支轨道</text>
+<text x="989.67" y="502.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">虚线 · 原快照引用</text>
+</svg>

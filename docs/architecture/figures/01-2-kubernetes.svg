@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">01.2　一个 Job 对应几份计算</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="208,151 208,211" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="208,211 202.67,200.25 213.33,200.25" fill="#086AC1"/>
+<polyline points="797,151 797,180 600,180 600,211" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="600,211 594.67,200.25 605.33,200.25" fill="#086AC1"/>
+<polyline points="797,180 992,180 992,211" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="992,211 986.67,200.25 997.33,200.25" fill="#086AC1"/>
+<polyline points="208,287 208,342" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="208,342 202.67,331.25 213.33,331.25" fill="#08765E"/>
+<polygon points="208,287 213.33,297.75 202.67,297.75" fill="#08765E"/>
+<polyline points="600,287 600,342" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="600,342 594.67,331.25 605.33,331.25" fill="#08765E"/>
+<polygon points="600,287 605.33,297.75 594.67,297.75" fill="#08765E"/>
+<polyline points="992,287 992,342" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="992,342 986.67,331.25 997.33,331.25" fill="#08765E"/>
+<polygon points="992,287 997.33,297.75 986.67,297.75" fill="#08765E"/>
+<polyline points="208,459 208,405" stroke="#405D78" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="208,405 213.33,415.75 202.67,415.75" fill="#405D78"/>
+<polyline points="600,459 600,405" stroke="#405D78" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="600,405 605.33,415.75 594.67,415.75" fill="#405D78"/>
+<polyline points="992,459 992,405" stroke="#405D78" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="992,405 997.33,415.75 986.67,415.75" fill="#405D78"/>
+<rect x="24" y="84" width="369.74" height="67" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="421.74" y="84" width="754.26" height="67" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="211" width="368" height="76" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="416" y="211" width="368" height="76" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="808" y="211" width="368" height="76" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="342" width="369.74" height="63" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="421.74" y="342" width="754.26" height="63" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="459" width="368" height="64" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="416" y="459" width="368" height="64" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="808" y="459" width="368" height="64" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="84" width="5" height="67" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="421.74" y="84" width="5" height="67" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="211" width="5" height="76" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="416" y="211" width="5" height="76" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="808" y="211" width="5" height="76" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="24" y="342" width="5" height="63" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="421.74" y="342" width="5" height="63" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="459" width="5" height="64" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="416" y="459" width="5" height="64" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="808" y="459" width="5" height="64" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="753" y="167.4" width="88" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="742" y="304.4" width="108" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="797" y="186.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">并行度 2</text>
+<text x="796" y="323.3" text-anchor="middle" font-size="18" font-weight="400" fill="#875204">强制反亲和</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">01.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">一个 Job 对应几份计算</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">batch/v1  /  云端 CPU</text>
+<text x="209.87" y="110.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">任务 A · 单机</text>
+<text x="209.87" y="137.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">1 个普通 Job</text>
+<text x="799.87" y="110.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">任务 B · 双机</text>
+<text x="799.87" y="137.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">1 个 Indexed Job</text>
+<text x="209" y="242.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">Pod A</text>
+<text x="209" y="269.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">任一 CPU 工作节点</text>
+<text x="601" y="242.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">Pod B · index 0</text>
+<text x="601" y="269.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">独立进程 · rank 0</text>
+<text x="993" y="242.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">Pod B · index 1</text>
+<text x="993" y="269.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">独立进程 · rank 1</text>
+<text x="209.87" y="380.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">A 的工作容器 · 独立写入</text>
+<text x="799.87" y="380.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">B 的两个工作容器 · 共享本次执行的可写目录</text>
+<text x="209" y="498.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">A 只读版本</text>
+<text x="601" y="498.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">B 只读版本 · 模型与数据</text>
+<text x="993" y="498.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">B 恢复点 · 按需</text>
+</svg>

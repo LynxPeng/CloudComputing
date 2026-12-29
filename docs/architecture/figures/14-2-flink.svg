@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">14.2　乱序指标怎样进入 30 秒窗口</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="247" y="305" width="845" height="55" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="65" y="305" width="182" height="55" fill="#FFEAEB" stroke="none" stroke-width="1.6"/>
+<polyline points="66,360 1158,360" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="1158,360 1147.25,365.33 1147.25,354.67" fill="#405D78"/>
+<polyline points="247,354 247,369" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polyline points="528.67,354 528.67,369" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polyline points="810.33,354 810.33,369" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polyline points="1092,354 1092,369" stroke="#405D78" stroke-width="2.4" fill="none" />
+<rect x="181" y="84" width="301.33" height="69" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="525.33" y="84" width="301.33" height="69" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="869.67" y="84" width="301.33" height="69" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="181" y="184" width="301.33" height="68" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="525.33" y="184" width="301.33" height="68" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="869.67" y="184" width="301.33" height="68" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="438" width="368.67" height="83" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="415.67" y="438" width="368.67" height="83" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="807.33" y="438" width="368.67" height="83" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="181" y="84" width="5" height="69" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="525.33" y="84" width="5" height="69" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="869.67" y="84" width="5" height="69" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="181" y="184" width="5" height="68" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="525.33" y="184" width="5" height="68" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="869.67" y="184" width="5" height="68" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="438" width="5" height="83" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="415.67" y="438" width="5" height="83" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="807.33" y="438" width="5" height="83" fill="#405D78" stroke="none" stroke-width="0"/>
+<ellipse cx="528.67" cy="331" rx="8" ry="8" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="810.33" cy="331" rx="8" ry="8" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="1092" cy="331" rx="8" ry="8" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">14.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">乱序指标怎样进入 30 秒窗口</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">示意  /  按事件时间排序</text>
+<text x="27" y="119.35" text-anchor="start" font-size="21" font-weight="700" fill="#142D46">到达顺序</text>
+<text x="332.67" y="111.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">ID 41   ·   t = 10 s</text>
+<text x="332.67" y="138.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">loss 1</text>
+<text x="677" y="111.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">ID 42   ·   t = 30 s</text>
+<text x="677" y="138.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">loss 3</text>
+<text x="1021.33" y="111.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">ID 43   ·   t = 20 s</text>
+<text x="1021.33" y="138.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">loss 2</text>
+<text x="27" y="224.35" text-anchor="start" font-size="21" font-weight="700" fill="#142D46">时间重排</text>
+<text x="332.67" y="225.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">t = 10 s   ·   loss 1</text>
+<text x="677" y="225.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">t = 20 s   ·   loss 2</text>
+<text x="1021.33" y="225.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">t = 30 s   ·   loss 3</text>
+<text x="155" y="338.65" text-anchor="middle" font-size="19" font-weight="700" fill="#B62F40">过期 · late</text>
+<text x="389" y="338.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">保留 30 s</text>
+<text x="247" y="397.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">0 s</text>
+<text x="528.67" y="397.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">10 s</text>
+<text x="810.33" y="397.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">20 s</text>
+<text x="1092" y="397.3" text-anchor="middle" font-size="18" font-weight="400" fill="#405D78">30 s</text>
+<text x="209.33" y="472.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">窗口均值  2</text>
+<text x="209.33" y="499.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">仅统计有效值</text>
+<text x="601" y="472.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">loss_rising</text>
+<text x="601" y="499.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">1 &lt; 2 &lt; 3</text>
+<text x="992.67" y="472.85" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">仅用于提示</text>
+<text x="992.67" y="499.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">训练继续</text>
+</svg>

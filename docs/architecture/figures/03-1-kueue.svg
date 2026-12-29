@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">03.1　四层约束如何分工</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="210.8" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="210.8" height="52.8" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="52.8" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="190.8" width="210.8" height="52.8" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="190.8" width="4" height="52.8" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="247.6" width="210.8" height="52.8" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="247.6" width="4" height="52.8" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="304.4" width="210.8" height="52.8" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="304.4" width="4" height="52.8" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="361.2" width="210.8" height="52.8" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="361.2" width="4" height="52.8" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="237.8" y="82" width="301.35" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="237.8" y="134" width="301.35" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="237.8" y="190.8" width="301.35" height="52.8" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="237.8" y="247.6" width="301.35" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="237.8" y="304.4" width="301.35" height="52.8" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="237.8" y="361.2" width="301.35" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="542.15" y="82" width="329.02" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="542.15" y="134" width="329.02" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="542.15" y="190.8" width="329.02" height="52.8" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="542.15" y="247.6" width="329.02" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="542.15" y="304.4" width="329.02" height="52.8" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="542.15" y="361.2" width="329.02" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="874.17" y="82" width="298.83" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="874.17" y="134" width="298.83" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="874.17" y="190.8" width="298.83" height="52.8" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="874.17" y="247.6" width="298.83" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="874.17" y="304.4" width="298.83" height="52.8" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="874.17" y="361.2" width="298.83" height="52.8" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<polyline points="279,482 323,482" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="323,482 312.25,487.33 312.25,476.67" fill="#086AC1"/>
+<polyline points="578,482 622,482" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="622,482 611.25,487.33 611.25,476.67" fill="#086AC1"/>
+<polyline points="877,482 921,482" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="921,482 910.25,487.33 910.25,476.67" fill="#086AC1"/>
+<rect x="24" y="445" width="255" height="75" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="323" y="445" width="255" height="75" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="622" y="445" width="255" height="75" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="921" y="445" width="255" height="75" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="445" width="5" height="75" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="323" y="445" width="5" height="75" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="622" y="445" width="5" height="75" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="921" y="445" width="5" height="75" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">03.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">四层约束如何分工</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">Kueue v0.21.2  /  管理器 × 1</text>
+<text x="130.9" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">决策层</text>
+<text x="130.9" y="167.4" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">实验队列</text>
+<text x="130.9" y="224.2" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">租户预留</text>
+<text x="130.9" y="281" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">Kueue</text>
+<text x="130.9" y="337.8" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">节点调度</text>
+<text x="130.9" y="394.6" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">容器开始</text>
+<text x="389.97" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">检查对象</text>
+<text x="389.97" y="167.4" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">前序任务 · 输入版本</text>
+<text x="389.97" y="224.2" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">本人未结算的资源总量</text>
+<text x="389.97" y="281" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">ClusterQueue 可用量</text>
+<text x="389.97" y="337.8" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">逐 Pod 匹配与反亲和</text>
+<text x="389.97" y="394.6" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">worker 启动时间</text>
+<text x="708.16" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">等待时的证据</text>
+<text x="708.16" y="167.4" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">waiting / blocked</text>
+<text x="708.16" y="224.2" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">waiting · 无新 Job</text>
+<text x="708.16" y="281" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Job 挂起 · Workload 等待</text>
+<text x="708.16" y="337.8" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">PodScheduled=False</text>
+<text x="708.16" y="394.6" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">开始记录运行区间</text>
+<text x="1025.08" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">谁能推进</text>
+<text x="1025.08" y="167.4" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">前序结束或发布产物</text>
+<text x="1025.08" y="224.2" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">额度释放或调整</text>
+<text x="1025.08" y="281" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">准入并解除挂起</text>
+<text x="1025.08" y="337.8" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">工作节点有余量</text>
+<text x="1025.08" y="394.6" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">最终按区间结算</text>
+<text x="152.5" y="475.85" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">LocalQueue</text>
+<text x="152.5" y="502.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">training</text>
+<text x="451.5" y="475.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">ClusterQueue</text>
+<text x="451.5" y="502.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">traincloud-cpu</text>
+<text x="750.5" y="475.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">ResourceFlavor</text>
+<text x="750.5" y="502.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">worker = cpu</text>
+<text x="1049.5" y="475.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">工作节点 × 2</text>
+<text x="1049.5" y="502.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">worker-01 / 02</text>
+</svg>

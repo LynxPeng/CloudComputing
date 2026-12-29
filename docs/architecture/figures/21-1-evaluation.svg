@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">21.1　一个评估作业如何比较两个模型</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="213,161 213,214" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="213,214 207.67,203.25 218.33,203.25" fill="#086AC1"/>
+<polyline points="600,161 600,214" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="600,214 594.67,203.25 605.33,203.25" fill="#086AC1"/>
+<polyline points="987,161 987,214" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="987,214 981.67,203.25 992.33,203.25" fill="#086AC1"/>
+<polyline points="297,292 297,349" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="297,349 291.67,338.25 302.33,338.25" fill="#08765E"/>
+<polyline points="366,388 490,388" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="490,388 479.25,393.33 479.25,382.67" fill="#08765E"/>
+<polyline points="987,161 1091,161 1091,316 767,316 767,349" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="767,349 761.67,338.25 772.33,338.25" fill="#08765E"/>
+<polyline points="195,427 195,468" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="195,468 189.67,457.25 200.33,457.25" fill="#08765E"/>
+<polyline points="650,427 650,468" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="650,468 644.67,457.25 655.33,457.25" fill="#08765E"/>
+<polyline points="1060,427 1060,468" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="1060,468 1054.67,457.25 1065.33,457.25" fill="#405D78"/>
+<rect x="24" y="82" width="366.67" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="416.67" y="82" width="366.67" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="809.33" y="82" width="366.67" height="79" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="192" y="214" width="816" height="78" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="349" width="342" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="490" y="349" width="370" height="78" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="949" y="349" width="227" height="78" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="468" width="362.58" height="55" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="400.58" y="468" width="398.84" height="55" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="813.42" y="468" width="362.58" height="55" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="82" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="416.67" y="82" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="809.33" y="82" width="5" height="79" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="192" y="214" width="5" height="78" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="349" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="490" y="349" width="5" height="78" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="949" y="349" width="5" height="78" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="468" width="5" height="55" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="400.58" y="468" width="5" height="55" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="813.42" y="468" width="5" height="55" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="945" y="303.4" width="108" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="999" y="322.3" text-anchor="middle" font-size="18" font-weight="400" fill="#08765E">白名单文件</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">21.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">一个评估作业如何比较两个模型</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">阶段 07  /  1 Pod · 可选基线</text>
+<text x="208.33" y="114.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">基线版本</text>
+<text x="208.33" y="141.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">可选 · 单独加载</text>
+<text x="601" y="114.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">固定评估分集</text>
+<text x="601" y="141.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">同一测试条件</text>
+<text x="993.67" y="114.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">目标模型</text>
+<text x="993.67" y="141.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">权重 · 配置 · Tokenizer</text>
+<text x="601" y="246.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">同一个评估 Job</text>
+<text x="601" y="273.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">perplexity 或 exact_match · 离线加载</text>
+<text x="196" y="381.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">report.json</text>
+<text x="196" y="408.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">两个版本的可比结果</text>
+<text x="676" y="381.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">model.tar.gz</text>
+<text x="676" y="408.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">报告 + 目标模型目录</text>
+<text x="1063.5" y="381.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">原始检查点</text>
+<text x="1063.5" y="408.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">恢复训练状态</text>
+<text x="206.29" y="502.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">报告页 · 对比</text>
+<text x="601" y="502.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">下载包 · 离线重载</text>
+<text x="995.71" y="502.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">任务页 · 断点续训</text>
+</svg>

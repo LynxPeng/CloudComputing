@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">24.2　主节点按提交版本切换应用</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="165,131 165,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="455,131 455,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="745,131 745,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="1035,131 1035,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="165,172.91 455,172.91" stroke="#405D78" stroke-width="2.5" fill="none" />
+<polygon points="455,172.91 444.25,178.23 444.25,167.58" fill="#405D78"/>
+<polyline points="455,222.16 745,222.16" stroke="#875204" stroke-width="2.5" fill="none" />
+<polygon points="745,222.16 734.25,227.48 734.25,216.83" fill="#875204"/>
+<polyline points="455,271.41 745,271.41" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="745,271.41 734.25,276.73 734.25,266.08" fill="#08765E"/>
+<polyline points="455,320.66 745,320.66" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="745,320.66 734.25,325.98 734.25,315.33" fill="#08765E"/>
+<polyline points="455,369.91 1035,369.91" stroke="#405D78" stroke-width="2.5" fill="none" />
+<polygon points="1035,369.91 1024.25,375.23 1024.25,364.58" fill="#405D78"/>
+<polyline points="745,419.16 1035,419.16" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="1035,419.16 1024.25,424.48 1024.25,413.83" fill="#08765E"/>
+<polyline points="1035,468.41 455,468.41" stroke="#086AC1" stroke-width="2.5" fill="none" stroke-dasharray="7 6"/>
+<polygon points="455,468.41 465.75,463.08 465.75,473.73" fill="#086AC1"/>
+<polyline points="455,517.66 1035,517.66" stroke="#B62F40" stroke-width="2.5" fill="none" stroke-dasharray="7 6"/>
+<polygon points="1035,517.66 1024.25,522.98 1024.25,512.33" fill="#B62F40"/>
+<rect x="26" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="316" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="606" y="82" width="278" height="49" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="896" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="26" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="316" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="606" y="82" width="5" height="49" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="896" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="165" cy="172.91" rx="4.5" ry="4.5" fill="#405D78" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="222.16" rx="4.5" ry="4.5" fill="#875204" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="271.41" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="320.66" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="369.91" rx="4.5" ry="4.5" fill="#405D78" stroke="none" stroke-width="0"/>
+<ellipse cx="745" cy="419.16" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="1035" cy="468.41" rx="4.5" ry="4.5" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="517.66" rx="4.5" ry="4.5" fill="#B62F40" stroke="none" stroke-width="0"/>
+<rect x="211" y="143.61" width="198" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="467" y="192.86" width="266" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="480.5" y="242.11" width="239" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="497" y="291.36" width="206" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="609" y="340.61" width="272" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="793.5" y="389.86" width="193" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="651.5" y="439.11" width="187" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="618.01" y="488.36" width="253.98" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="310" y="163.56" text-anchor="middle" font-size="19" font-weight="400" fill="#405D78">发送同一 SHA 的 ZIP</text>
+<text x="600" y="212.81" text-anchor="middle" font-size="19" font-weight="400" fill="#875204">校验 REVISION 与 RUNTIME</text>
+<text x="600" y="262.06" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">写入只读代码 ConfigMap</text>
+<text x="600" y="311.31" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">网页写入独立版本目录</text>
+<text x="745" y="360.56" text-anchor="middle" font-size="19" font-weight="400" fill="#405D78">更新 API、控制器、Web 模板</text>
+<text x="890" y="409.81" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">新 Job 使用对应代码</text>
+<text x="745" y="459.06" text-anchor="middle" font-size="19" font-weight="400" fill="#086AC1">核验服务与静态产物</text>
+<text x="745" y="508.31" text-anchor="middle" font-size="19" font-weight="400" fill="#B62F40">失败时尝试恢复旧 Pod 模板</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">24.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">主节点按提交版本切换应用</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">ZIP 传输  /  不可变代码挂载</text>
+<text x="166" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">GitHub Actions</text>
+<text x="456" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">受限接收程序</text>
+<text x="746" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">版本存储</text>
+<text x="1036" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">应用 / 新 Job</text>
+</svg>

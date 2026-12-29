@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">25.1　仓库中的接口契约覆盖哪些业务</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="268.06" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="268.06" height="45.17" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="45.17" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="183.17" width="268.06" height="45.17" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="183.17" width="4" height="45.17" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="232.33" width="268.06" height="45.17" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="232.33" width="4" height="45.17" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="281.5" width="268.06" height="45.17" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="281.5" width="4" height="45.17" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="330.67" width="268.06" height="45.17" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="330.67" width="4" height="45.17" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="379.83" width="268.06" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="82" width="715.31" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="134" width="715.31" height="45.17" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="183.17" width="715.31" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="232.33" width="715.31" height="45.17" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="281.5" width="715.31" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="330.67" width="715.31" height="45.17" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="295.06" y="379.83" width="715.31" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="82" width="159.64" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="134" width="159.64" height="45.17" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="183.17" width="159.64" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="232.33" width="159.64" height="45.17" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="281.5" width="159.64" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="330.67" width="159.64" height="45.17" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="1013.36" y="379.83" width="159.64" height="45.17" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="462" width="1152" height="58" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="462" width="548.96" height="58" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="574.96" y="462" width="482.17" height="58" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="1059.13" y="462" width="114.87" height="58" fill="#405D78" stroke="none" stroke-width="1.6"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">25.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">仓库中的接口契约覆盖哪些业务</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">OpenAPI 3.1.0  /  版本 573da03</text>
+<text x="159.53" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">归类</text>
+<text x="159.53" y="163.58" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">登录与管理</text>
+<text x="159.53" y="212.75" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">资产与上传</text>
+<text x="159.53" y="261.92" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">实验与任务</text>
+<text x="159.53" y="311.08" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">训练扩展</text>
+<text x="159.53" y="360.25" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">观察与计费</text>
+<text x="159.53" y="409.42" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">其他入口</text>
+<text x="654.21" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">合并的规范标签</text>
+<text x="654.21" y="163.58" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">登录与会话 11 · 账号与集群管理 13</text>
+<text x="654.21" y="212.75" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">资产与版本 11 · 模型血缘 1 · 数据与模型上传 8</text>
+<text x="654.21" y="261.92" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">实验队列 4 · 训练任务 7</text>
+<text x="654.21" y="311.08" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Hugging Face 导入 3 · 训练配置 2 · 奖励插件 1</text>
+<text x="654.21" y="360.25" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">训练监测 4 · 租户与训练计费 2</text>
+<text x="654.21" y="409.42" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">工作台 1 · 服务健康检查 1</text>
+<text x="1094.68" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">操作数</text>
+<text x="1094.68" y="163.58" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">24</text>
+<text x="1094.68" y="212.75" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">20</text>
+<text x="1094.68" y="261.92" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">11</text>
+<text x="1094.68" y="311.08" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">6</text>
+<text x="1094.68" y="360.25" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">6</text>
+<text x="1094.68" y="409.42" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">2</text>
+<text x="299.48" y="497.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">GET  33</text>
+<text x="817.04" y="497.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">POST  29</text>
+<text x="1117.57" y="497.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">其余 7</text>
+</svg>

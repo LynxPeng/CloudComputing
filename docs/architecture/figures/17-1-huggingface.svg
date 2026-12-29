@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">17.1　导入任务与离线训练的边界</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="84" width="1152" height="110" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="232" width="556" height="234" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="620" y="232" width="556" height="234" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="84" width="1152" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="232" width="556" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="620" y="232" width="556" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="302,194 302,232" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="302,232 296.67,221.25 307.33,221.25" fill="#086AC1"/>
+<polyline points="302,466 302,487" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="302,487 296.67,476.25 307.33,476.25" fill="#08765E"/>
+<polyline points="898,194 898,232" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="898,232 892.67,221.25 903.33,221.25" fill="#086AC1"/>
+<polyline points="898,466 898,487" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="898,487 892.67,476.25 903.33,476.25" fill="#08765E"/>
+<rect x="40" y="288" width="524" height="46" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="40" y="344" width="524" height="46" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="40" y="400" width="524" height="46" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="636" y="288" width="524" height="46" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="636" y="344" width="524" height="46" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="636" y="400" width="524" height="46" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="487" width="1152" height="46" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="40" y="288" width="5" height="46" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="40" y="344" width="5" height="46" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="40" y="400" width="5" height="46" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="636" y="288" width="5" height="46" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="636" y="344" width="5" height="46" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="636" y="400" width="5" height="46" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">17.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">导入任务与离线训练的边界</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">2 类辅助任务  /  每次 1 个 CPU Pod</text>
+<text x="40" y="113.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">公开 Hugging Face Hub</text>
+<text x="1160" y="112.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">外部数据源</text>
+<text x="600" y="168.35" text-anchor="middle" font-size="21" font-weight="700" fill="#142D46">仓库 ID  +  请求 revision      →      固定 commit SHA</text>
+<text x="40" y="261.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">import-model</text>
+<text x="564" y="260.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">单个 CPU Job</text>
+<text x="303" y="318" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">safetensors · 受支持的配置</text>
+<text x="303" y="374" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">Tokenizer 与参数预算</text>
+<text x="303" y="430" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">model · 模型版本</text>
+<text x="636" y="261.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">import-dataset</text>
+<text x="1160" y="260.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">单个 CPU Job</text>
+<text x="899" y="318" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">subset · split · 字段映射</text>
+<text x="899" y="374" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">流式取样 · 行数与字节限制</text>
+<text x="899" y="430" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">prepared_dataset · 数据版本</text>
+<text x="601" y="516.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">版本登记     /     提交 SHA  +  文件摘要  +  来源配置     /     训练只读固定输入</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">03.3　后到的任务在什么条件下能先获准</title>
+<rect x="0" y="0" width="1200" height="560" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="425,137 425,161" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="425,223 425,246" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="425,308 425,331" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="425,393 425,422" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="613,137 613,161" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="613,223 613,246" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="613,308 613,331" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="613,393 613,422" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="801,137 801,161" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="801,223 801,246" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="801,308 801,331" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="801,393 801,422" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="989,137 989,161" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="989,223 989,246" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="989,308 989,331" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<polyline points="989,393 989,422" stroke="#B6CCDE" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<rect x="246" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="289" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="332" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="375" y="435" width="39" height="27" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="434" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="477" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="520" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="563" y="435" width="39" height="27" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="622" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="665" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="708" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="751" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="810" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="853" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="896" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="939" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="998" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="1041" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="1084" y="435" width="39" height="27" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="1127" y="435" width="39" height="27" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="85" width="209.8" height="52" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="239.8" y="85" width="182.44" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="428.24" y="85" width="182.44" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="616.68" y="85" width="182.44" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="805.12" y="85" width="182.44" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="993.56" y="85" width="182.44" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="24" y="161" width="209" height="62" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="246" width="209" height="62" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="24" y="331" width="209" height="62" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="240" y="161" width="558" height="62" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="428" y="246" width="370" height="62" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="804" y="246" width="370" height="62" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="616" y="331" width="370" height="62" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="424" width="209" height="86" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="24" y="85" width="5" height="52" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="239.8" y="85" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="428.24" y="85" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="616.68" y="85" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="805.12" y="85" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="993.56" y="85" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="24" y="161" width="5" height="62" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="246" width="5" height="62" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="24" y="331" width="5" height="62" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="240" y="161" width="5" height="62" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="428" y="246" width="5" height="62" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="804" y="246" width="5" height="62" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="616" y="331" width="5" height="62" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">03.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">后到的任务在什么条件下能先获准</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">队列示意  /  只比较 CPU 请求</text>
+<text x="129.9" y="118.35" text-anchor="middle" font-size="21" font-weight="700" fill="#405D78">作业请求</text>
+<text x="332.02" y="118.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">A 获准</text>
+<text x="520.46" y="118.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">B 到达</text>
+<text x="708.9" y="118.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">C 到达</text>
+<text x="897.34" y="118.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">A 释放</text>
+<text x="1085.78" y="118.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">C 释放</text>
+<text x="129.5" y="199.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">A · 3 核</text>
+<text x="129.5" y="284.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">B · 3 核</text>
+<text x="129.5" y="369.7" text-anchor="middle" font-size="22" font-weight="700" fill="#405D78">C · 1 核</text>
+<text x="520" y="199" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">worker-02   /   占用 3 核</text>
+<text x="614" y="284" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">等待 · 余量不足</text>
+<text x="990" y="284" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">worker-02   /   占用 3 核</text>
+<text x="802" y="369" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">worker-01   /   占用 1 核</text>
+<text x="129.5" y="460.7" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">队列已占</text>
+<text x="129.5" y="487.3" text-anchor="middle" font-size="18" font-weight="400" fill="#D4E9FA">总额 4 核</text>
+<text x="331" y="497" text-anchor="middle" font-size="20" font-weight="700" fill="#142D46">3 / 4</text>
+<text x="519" y="497" text-anchor="middle" font-size="20" font-weight="700" fill="#142D46">3 / 4</text>
+<text x="707" y="497" text-anchor="middle" font-size="20" font-weight="700" fill="#142D46">4 / 4</text>
+<text x="895" y="497" text-anchor="middle" font-size="20" font-weight="700" fill="#142D46">4 / 4</text>
+<text x="1083" y="497" text-anchor="middle" font-size="20" font-weight="700" fill="#142D46">3 / 4</text>
+</svg>

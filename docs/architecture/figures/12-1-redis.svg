@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 576" width="1200" height="576" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">12.1　三组缓存实例怎样分布</title>
+<rect x="0" y="0" width="1200" height="576" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="212" width="368" height="335" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="416" y="212" width="368" height="335" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="808" y="212" width="368" height="335" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="212" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="416" y="212" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="808" y="212" width="368" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="208,334 208,381" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="208,381 202.67,370.25 213.33,370.25" fill="#086AC1"/>
+<polyline points="208,144 208,212" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="208,212 202.67,201.25 213.33,201.25" fill="#086AC1"/>
+<polygon points="208,144 213.33,154.75 202.67,154.75" fill="#086AC1"/>
+<polyline points="600,334 600,381" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="600,381 594.67,370.25 605.33,370.25" fill="#086AC1"/>
+<polyline points="600,144 600,212" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="600,212 594.67,201.25 605.33,201.25" fill="#086AC1"/>
+<polygon points="600,144 605.33,154.75 594.67,154.75" fill="#086AC1"/>
+<polyline points="992,334 992,381" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="992,381 986.67,370.25 997.33,370.25" fill="#086AC1"/>
+<polyline points="992,144 992,212" stroke="#086AC1" stroke-width="2.4" fill="none" stroke-dasharray="7 6"/>
+<polygon points="992,212 986.67,201.25 997.33,201.25" fill="#086AC1"/>
+<polygon points="992,144 997.33,154.75 986.67,154.75" fill="#086AC1"/>
+<polyline points="700,144 700,180 789,180 789,355 705,355 705,381" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="705,381 699.67,370.25 710.33,370.25" fill="#08765E"/>
+<polygon points="700,144 705.33,154.75 694.67,154.75" fill="#08765E"/>
+<polyline points="446,421 362,421" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="362,421 372.75,415.67 372.75,426.33" fill="#08765E"/>
+<polyline points="754,421 838,421" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="838,421 827.25,426.33 827.25,415.67" fill="#08765E"/>
+<rect x="24" y="82" width="1152" height="62" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="54" y="276" width="308" height="58" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="54" y="381" width="308" height="81" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="54" y="480" width="308" height="48" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="446" y="276" width="308" height="58" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="446" y="381" width="308" height="81" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="446" y="480" width="308" height="48" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="838" y="276" width="308" height="58" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="838" y="381" width="308" height="81" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="838" y="480" width="308" height="48" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="54" y="276" width="5" height="58" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="54" y="381" width="5" height="81" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="54" y="480" width="5" height="48" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="446" y="276" width="5" height="58" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="446" y="381" width="5" height="81" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="446" y="480" width="5" height="48" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="838" y="276" width="5" height="58" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="838" y="381" width="5" height="81" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="838" y="480" width="5" height="48" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="181" y="164.4" width="54" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="965" y="164.4" width="54" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="573" y="165.4" width="54" height="25.2" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="208" y="183.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">询主</text>
+<text x="992" y="183.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">询主</text>
+<text x="600" y="184.3" text-anchor="middle" font-size="18" font-weight="400" fill="#086AC1">询主</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">12.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">三组缓存实例怎样分布</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">Redis 7.4.12  /  2026-12-27 16:33</text>
+<text x="601" y="120.7" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">FastAPI × 1   ·   主节点     /     Sentinel 发现主地址     /     redis-py 7.4.1</text>
+<text x="40" y="241.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">traincloud-master</text>
+<text x="376" y="240.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">PVC 1 GiB</text>
+<text x="209" y="312.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Sentinel · 26379</text>
+<text x="209" y="415.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">cache-1 · 副本</text>
+<text x="209" y="441.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">复制连接正常</text>
+<text x="209" y="510.65" text-anchor="middle" font-size="19" font-weight="700" fill="#405D78">RDB · AOF · 选主配置</text>
+<text x="432" y="241.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-01</text>
+<text x="768" y="240.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">PVC 1 GiB</text>
+<text x="601" y="312.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Sentinel · 26379</text>
+<text x="601" y="415.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">cache-0 · 主</text>
+<text x="601" y="441.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">已连接 2 个副本</text>
+<text x="601" y="510.65" text-anchor="middle" font-size="19" font-weight="700" fill="#405D78">RDB · AOF · 选主配置</text>
+<text x="824" y="241.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-02</text>
+<text x="1160" y="240.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">PVC 1 GiB</text>
+<text x="993" y="312.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Sentinel · 26379</text>
+<text x="993" y="415.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">cache-2 · 副本</text>
+<text x="993" y="441.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">复制连接正常</text>
+<text x="993" y="510.65" text-anchor="middle" font-size="19" font-weight="700" fill="#405D78">RDB · AOF · 选主配置</text>
+<text x="806" y="192.3" text-anchor="start" font-size="18" font-weight="700" fill="#08765E">6379 · 读写</text>
+<text x="404" y="408.3" text-anchor="middle" font-size="18" font-weight="700" fill="#08765E">复制</text>
+<text x="796" y="408.3" text-anchor="middle" font-size="18" font-weight="700" fill="#08765E">复制</text>
+</svg>

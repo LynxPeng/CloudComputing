@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">09.3　双机读取同一版本的两个分集</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<polyline points="165,131 165,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="455,131 455,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="745,131 745,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="1035,131 1035,528" stroke="#9CB3C5" stroke-width="1.7" fill="none" stroke-dasharray="7 6"/>
+<polyline points="165,172.91 455,172.91" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="455,172.91 444.25,178.23 444.25,167.58" fill="#08765E"/>
+<polyline points="455,222.16 745,222.16" stroke="#405D78" stroke-width="2.5" fill="none" />
+<polygon points="745,222.16 734.25,227.48 734.25,216.83" fill="#405D78"/>
+<polyline points="455,271.41 745,271.41" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="745,271.41 734.25,276.73 734.25,266.08" fill="#08765E"/>
+<polyline points="455,320.66 1035,320.66" stroke="#086AC1" stroke-width="2.5" fill="none" />
+<polygon points="1035,320.66 1024.25,325.98 1024.25,315.33" fill="#086AC1"/>
+<polyline points="745,369.91 455,369.91" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="455,369.91 465.75,364.58 465.75,375.23" fill="#08765E"/>
+<polyline points="745,419.16 1035,419.16" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="1035,419.16 1024.25,424.48 1024.25,413.83" fill="#08765E"/>
+<polyline points="455,468.41 1035,468.41" stroke="#08765E" stroke-width="2.5" fill="none" />
+<polygon points="1035,468.41 1024.25,473.73 1024.25,463.08" fill="#08765E"/>
+<polygon points="455,468.41 465.75,463.08 465.75,473.73" fill="#08765E"/>
+<polyline points="455,517.66 1035,517.66" stroke="#086AC1" stroke-width="2.5" fill="none" />
+<polygon points="1035,517.66 1024.25,522.98 1024.25,512.33" fill="#086AC1"/>
+<polygon points="455,517.66 465.75,512.33 465.75,522.98" fill="#086AC1"/>
+<rect x="26" y="82" width="278" height="49" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="316" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="606" y="82" width="278" height="49" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="896" y="82" width="278" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="26" y="82" width="5" height="49" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="316" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="606" y="82" width="5" height="49" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="896" y="82" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="165" cy="172.91" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="222.16" rx="4.5" ry="4.5" fill="#405D78" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="271.41" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="320.66" rx="4.5" ry="4.5" fill="#086AC1" stroke="none" stroke-width="0"/>
+<ellipse cx="745" cy="369.91" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="745" cy="419.16" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="468.41" rx="4.5" ry="4.5" fill="#08765E" stroke="none" stroke-width="0"/>
+<ellipse cx="455" cy="517.66" rx="4.5" ry="4.5" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="217.5" y="143.61" width="185" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="506.5" y="192.86" width="187" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="516" y="242.11" width="168" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="583" y="291.36" width="324" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="513" y="340.61" width="174" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="803" y="389.86" width="174" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="651.5" y="439.11" width="187" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<rect x="593.01" y="488.36" width="303.98" height="26.6" fill="#FFFFFF" stroke="none" stroke-width="1.6"/>
+<text x="310" y="163.56" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">两个分集 · 计算摘要</text>
+<text x="600" y="212.81" text-anchor="middle" font-size="19" font-weight="400" fill="#405D78">检查版本路径与长度</text>
+<text x="600" y="262.06" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">缺失时发布并改名</text>
+<text x="745" y="311.31" text-anchor="middle" font-size="19" font-weight="400" fill="#086AC1">广播清单 · 路径 / 字节数 / SHA-256</text>
+<text x="600" y="360.56" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">train + validation</text>
+<text x="890" y="409.81" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">train + validation</text>
+<text x="745" y="459.06" text-anchor="middle" font-size="19" font-weight="400" fill="#08765E">各自校验并构建样本</text>
+<text x="745" y="508.31" text-anchor="middle" font-size="19" font-weight="400" fill="#086AC1">Trainer 分配批次 · Gloo 同步梯度</text>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">09.3</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">双机读取同一版本的两个分集</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">可选 HDFS  /  默认共享卷</text>
+<text x="166" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">共享输入</text>
+<text x="456" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">rank 0</text>
+<text x="746" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">HDFS · 双副本</text>
+<text x="1036" y="113.5" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">rank 1</text>
+</svg>

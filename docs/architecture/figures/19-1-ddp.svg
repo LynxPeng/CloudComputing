@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 583" width="1200" height="583" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">19.1　一个训练任务如何用两台主机</title>
+<rect x="0" y="0" width="1200" height="583" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="206" width="405" height="245" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="771" y="206" width="405" height="245" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="206" width="405" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="771" y="206" width="405" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="226,148 226,206" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="226,206 220.67,195.25 231.33,195.25" fill="#086AC1"/>
+<polyline points="226,339 226,360" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="226,360 220.67,349.25 231.33,349.25" fill="#086AC1"/>
+<polygon points="226,339 231.33,349.75 220.67,349.75" fill="#086AC1"/>
+<polyline points="973,148 973,206" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="973,206 967.67,195.25 978.33,195.25" fill="#086AC1"/>
+<polyline points="973,339 973,360" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="973,360 967.67,349.25 978.33,349.25" fill="#086AC1"/>
+<polygon points="973,339 978.33,349.75 967.67,349.75" fill="#086AC1"/>
+<polyline points="412,302 788,302" stroke="#086AC1" stroke-width="3" fill="none" />
+<polygon points="788,302 777.25,307.33 777.25,296.67" fill="#086AC1"/>
+<polygon points="412,302 422.75,296.67 422.75,307.33" fill="#086AC1"/>
+<polyline points="226,451 226,525 255,525" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="255,525 244.25,530.33 244.25,519.67" fill="#08765E"/>
+<polyline points="945,525 974,525 974,451" stroke="#08765E" stroke-width="2.4" fill="none" />
+<polygon points="974,451 979.33,461.75 968.67,461.75" fill="#08765E"/>
+<rect x="24" y="83" width="1152" height="65" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="41" y="269" width="371" height="70" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="41" y="360" width="371" height="67" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="788" y="269" width="371" height="70" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="788" y="360" width="371" height="67" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="255" y="492" width="690" height="66" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="41" y="269" width="5" height="70" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="41" y="360" width="5" height="67" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="788" y="269" width="5" height="70" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="788" y="360" width="5" height="67" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="255" y="492" width="5" height="66" fill="#08765E" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">19.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">一个训练任务如何用两台主机</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">CPU DDP  /  1 Job · 2 Pod · 2 rank</text>
+<text x="601" y="122.85" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">Indexed Job     /     parallelism = 2     ·     completions = 2     ·     WORLD_SIZE = 2</text>
+<text x="40" y="235.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-01  /  示例</text>
+<text x="413" y="234.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">index 0</text>
+<text x="227.5" y="297.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">rank 0 · CPU</text>
+<text x="227.5" y="324.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">模型副本 · 优化器</text>
+<text x="227.5" y="387.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">本地批次 A</text>
+<text x="227.5" y="413.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">前向 · 反向 · 更新</text>
+<text x="787" y="235.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">worker-02  /  示例</text>
+<text x="1160" y="234.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">index 1</text>
+<text x="974.5" y="297.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">rank 1 · CPU</text>
+<text x="974.5" y="324.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">模型副本 · 优化器</text>
+<text x="974.5" y="387.2" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">本地批次 B</text>
+<text x="974.5" y="413.8" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">前向 · 反向 · 更新</text>
+<text x="600" y="271.7" text-anchor="middle" font-size="22" font-weight="700" fill="#086AC1">Gloo · 梯度同步</text>
+<text x="600" y="335.65" text-anchor="middle" font-size="19" font-weight="400" fill="#526B80">29500 + 动态端口</text>
+<text x="601" y="518.7" text-anchor="middle" font-size="22" font-weight="700" fill="#08765E">共享执行目录</text>
+<text x="601" y="545.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">rendezvous.json · rank 0 的 Pod 地址</text>
+<text x="144" y="497.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">发布</text>
+<text x="1053" y="497.65" text-anchor="middle" font-size="19" font-weight="700" fill="#08765E">读取</text>
+</svg>

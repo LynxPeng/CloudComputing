@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 602" width="1200" height="602" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">00.1　功能架构</title>
+<rect x="0" y="0" width="1200" height="602" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="172" width="264" height="255" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="306" y="172" width="588" height="255" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="912" y="172" width="264" height="255" fill="#F4F8FB" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="24" y="451" width="1152" height="2" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="172" width="264" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="306" y="172" width="588" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<rect x="912" y="172" width="264" height="44" fill="#EBF2F7" stroke="#CBDCE8" stroke-width="1.6"/>
+<polyline points="156,150 156,172" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="156,172 150.67,161.25 161.33,161.25" fill="#086AC1"/>
+<polyline points="443,150 443,172" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="443,172 437.67,161.25 448.33,161.25" fill="#086AC1"/>
+<polyline points="757,150 757,172" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="757,172 751.67,161.25 762.33,161.25" fill="#086AC1"/>
+<polyline points="1044,150 1044,172" stroke="#086AC1" stroke-width="2.4" fill="none" />
+<polygon points="1044,172 1038.67,161.25 1049.33,161.25" fill="#086AC1"/>
+<polyline points="156,427 156,467" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="156,467 150.67,456.25 161.33,456.25" fill="#405D78"/>
+<polyline points="600,427 600,467" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="600,467 594.67,456.25 605.33,456.25" fill="#405D78"/>
+<polyline points="1044,427 1044,467" stroke="#405D78" stroke-width="2.4" fill="none" />
+<polygon points="1044,467 1038.67,456.25 1049.33,456.25" fill="#405D78"/>
+<rect x="24" y="82" width="296.86" height="68" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="334.86" y="82" width="258.14" height="68" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="607" y="82" width="258.14" height="68" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="879.14" y="82" width="296.86" height="68" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="40" y="231" width="232" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="40" y="293" width="232" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="40" y="355" width="232" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="928" y="231" width="232" height="52" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="928" y="293" width="232" height="52" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="928" y="355" width="232" height="52" fill="#EBF2F7" stroke="#A3BACE" stroke-width="1.5"/>
+<rect x="322" y="231" width="236.52" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="570.52" y="231" width="307.48" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="322" y="293" width="154.65" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="488.65" y="293" width="201.05" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="701.7" y="293" width="176.3" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="322" y="355" width="236.52" height="52" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="570.52" y="355" width="307.48" height="52" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="24" y="467" width="219.2" height="49" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="257.2" y="467" width="219.2" height="49" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="490.4" y="467" width="219.2" height="49" fill="#E5F4FF" stroke="#78B9E9" stroke-width="1.5"/>
+<rect x="723.6" y="467" width="219.2" height="49" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="956.8" y="467" width="219.2" height="49" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="530" width="1152" height="48" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="334.86" y="82" width="5" height="68" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="607" y="82" width="5" height="68" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="40" y="231" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="40" y="293" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="40" y="355" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="928" y="231" width="5" height="52" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="928" y="293" width="5" height="52" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="928" y="355" width="5" height="52" fill="#405D78" stroke="none" stroke-width="0"/>
+<rect x="322" y="231" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="570.52" y="231" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="322" y="293" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="488.65" y="293" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="701.7" y="293" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="322" y="355" width="5" height="52" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="570.52" y="355" width="5" height="52" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="24" y="467" width="5" height="49" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="257.2" y="467" width="5" height="49" fill="#875204" stroke="none" stroke-width="0"/>
+<rect x="490.4" y="467" width="5" height="49" fill="#086AC1" stroke="none" stroke-width="0"/>
+<rect x="723.6" y="467" width="5" height="49" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="956.8" y="467" width="5" height="49" fill="#875204" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">00.1</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">功能架构</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">2 类入口  /  7 个阶段  /  2 类导入</text>
+<text x="173.43" y="109.35" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">训练工作台</text>
+<text x="173.43" y="136.3" text-anchor="middle" font-size="18" font-weight="400" fill="#D4E9FA">普通用户 · 首页</text>
+<text x="464.93" y="109.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">独立任务</text>
+<text x="464.93" y="136.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">直接引用版本</text>
+<text x="737.07" y="109.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">实验队列</text>
+<text x="737.07" y="136.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">批量提交 · FIFO</text>
+<text x="1028.57" y="109.35" text-anchor="middle" font-size="21" font-weight="700" fill="#FFFFFF">管理控制台</text>
+<text x="1028.57" y="136.3" text-anchor="middle" font-size="18" font-weight="400" fill="#D4E9FA">管理员  /admin</text>
+<text x="40" y="201.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">资产供给</text>
+<text x="272" y="200.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">按需选用</text>
+<text x="322" y="201.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">训练与交付</text>
+<text x="878" y="200.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">可按阶段复用</text>
+<text x="928" y="201.35" text-anchor="start" font-size="21" font-weight="700" fill="#405D78">平台治理</text>
+<text x="1160" y="200.3" text-anchor="end" font-size="18" font-weight="400" fill="#526B80">按角色授权</text>
+<text x="157" y="264" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">个人上传 · 离线示例</text>
+<text x="157" y="326" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">模型广场 · 数据广场</text>
+<text x="157" y="388" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">Hub 模型 / 数据导入</text>
+<text x="1045" y="264" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">账号 · 租户 · 费率</text>
+<text x="1045" y="326" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">广场上架与版本</text>
+<text x="1045" y="388" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">集群监测 · 组件维护</text>
+<text x="441.26" y="264.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">01  数据准备</text>
+<text x="725.26" y="264.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">02  分词与模型准备</text>
+<text x="400.33" y="326" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">03  预训练</text>
+<text x="590.17" y="326" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">04  继续预训练</text>
+<text x="790.85" y="326" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">05  指令微调</text>
+<text x="441.26" y="388.35" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">06  GRPO 对齐</text>
+<text x="725.26" y="388.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">07  评估与模型交付</text>
+<text x="134.6" y="498.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">版本与血缘</text>
+<text x="367.8" y="498.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">配额与队列</text>
+<text x="601" y="498.85" text-anchor="middle" font-size="21" font-weight="700" fill="#086AC1">指标与告警</text>
+<text x="834.2" y="498.85" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">检查点与恢复</text>
+<text x="1067.4" y="498.85" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">模拟积分</text>
+<text x="601" y="561" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">统一执行基础     /     Kubernetes Job         ·         共享存储与 HDFS         ·         PostgreSQL 事务</text>
+</svg>

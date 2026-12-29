@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">03.2　双机请求如何装入队列</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="164" y="93" width="842" height="48" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="164" y="180" width="842" height="48" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="164" y="267" width="842" height="48" fill="#E5EBF1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="342" width="1152" height="2" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="164" y="93" width="419" height="48" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="585" y="93" width="419" height="48" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="164" y="180" width="292.7" height="48" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="458.7" y="180" width="545.3" height="48" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="164" y="267" width="278.67" height="48" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="444.67" y="267" width="559.33" height="48" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="408" width="369.33" height="90" fill="#FFEAEB" stroke="#F19599" stroke-width="1.5"/>
+<rect x="415.33" y="408" width="369.33" height="90" fill="#DFF8EF" stroke="#69C9B1" stroke-width="1.5"/>
+<rect x="806.67" y="408" width="369.33" height="90" fill="#FFF2D9" stroke="#E6B65B" stroke-width="1.5"/>
+<rect x="24" y="408" width="5" height="90" fill="#B62F40" stroke="none" stroke-width="0"/>
+<rect x="415.33" y="408" width="5" height="90" fill="#08765E" stroke="none" stroke-width="0"/>
+<rect x="806.67" y="408" width="5" height="90" fill="#875204" stroke="none" stroke-width="0"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">03.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">双机请求如何装入队列</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">默认训练规格  /  2 个容器</text>
+<text x="29" y="124.7" text-anchor="start" font-size="22" font-weight="700" fill="#142D46">CPU</text>
+<text x="374.5" y="123.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">请求  2 核</text>
+<text x="795.5" y="123.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">余量  2 核</text>
+<text x="1170" y="124.7" text-anchor="end" font-size="22" font-weight="700" fill="#526B80">4 核</text>
+<text x="29" y="211.7" text-anchor="start" font-size="22" font-weight="700" fill="#142D46">内存</text>
+<text x="311.35" y="210.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">请求  3.5 GiB</text>
+<text x="732.35" y="210.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">余量  6.5 GiB</text>
+<text x="1170" y="211.7" text-anchor="end" font-size="22" font-weight="700" fill="#526B80">10 GiB</text>
+<text x="29" y="298.7" text-anchor="start" font-size="22" font-weight="700" fill="#142D46">临时盘</text>
+<text x="304.33" y="297.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">请求  8 GiB</text>
+<text x="725.33" y="297.65" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">余量  16 GiB</text>
+<text x="1170" y="298.7" text-anchor="end" font-size="22" font-weight="700" fill="#526B80">24 GiB</text>
+<text x="24" y="384.35" text-anchor="start" font-size="21" font-weight="700" fill="#142D46">逐节点 CPU 可分配总量</text>
+<text x="1174" y="383.65" text-anchor="end" font-size="19" font-weight="700" fill="#B62F40">反例  /  每台申请 2 核</text>
+<text x="209.67" y="446.35" text-anchor="middle" font-size="21" font-weight="700" fill="#B62F40">worker-01   ·   1 650m</text>
+<text x="209.67" y="473.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">不足 2 核</text>
+<text x="601" y="446.35" text-anchor="middle" font-size="21" font-weight="700" fill="#08765E">worker-02   ·   3 650m</text>
+<text x="601" y="473.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">总量可容纳 2 核</text>
+<text x="992.33" y="446.35" text-anchor="middle" font-size="21" font-weight="700" fill="#875204">双机要求   ·   2 台</text>
+<text x="992.33" y="473.3" text-anchor="middle" font-size="18" font-weight="400" fill="#364F65">只有 1 台满足</text>
+</svg>

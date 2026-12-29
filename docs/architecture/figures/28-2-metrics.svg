@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-labelledby="title" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+<title id="title">28.2　容量、请求与实测值如何对照</title>
+<rect x="0" y="0" width="1200" height="548" fill="#FFFFFF" stroke="#CBDCE8" stroke-width="1.5"/>
+<rect x="0" y="0" width="8" height="62" fill="#29A2FF" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="62" width="1200" height="1.5" fill="#CBDCE8" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="82" width="258.22" height="48" fill="#142D46" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="258.22" height="50" fill="#E5F4FF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="134" width="4" height="50" fill="#086AC1" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="188" width="258.22" height="50" fill="#FFF2D9" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="188" width="4" height="50" fill="#875204" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="242" width="258.22" height="50" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="242" width="4" height="50" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="296" width="258.22" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="350" width="258.22" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="404" width="258.22" height="50" fill="#DFF8EF" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="404" width="4" height="50" fill="#08765E" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="82" width="286.96" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="134" width="286.96" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="188" width="286.96" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="242" width="286.96" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="296" width="286.96" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="350" width="286.96" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="285.22" y="404" width="286.96" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="82" width="331.37" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="134" width="331.37" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="188" width="331.37" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="242" width="331.37" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="296" width="331.37" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="350" width="331.37" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="575.18" y="404" width="331.37" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="82" width="263.45" height="48" fill="#284A68" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="134" width="263.45" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="188" width="263.45" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="242" width="263.45" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="296" width="263.45" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="350" width="263.45" height="50" fill="#F4F8FB" stroke="none" stroke-width="1.6"/>
+<rect x="909.55" y="404" width="263.45" height="50" fill="#EBF2F7" stroke="none" stroke-width="1.6"/>
+<rect x="24" y="480" width="373.33" height="47" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="413.33" y="480" width="373.33" height="47" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<rect x="802.67" y="480" width="373.33" height="47" fill="#142D46" stroke="#142D46" stroke-width="1.5"/>
+<text x="26" y="39.05" text-anchor="start" font-size="23" font-weight="700" fill="#086AC1">28.2</text>
+<text x="100" y="40.1" text-anchor="start" font-size="26" font-weight="700" fill="#142D46">容量、请求与实测值如何对照</text>
+<text x="1174" y="37.65" text-anchor="end" font-size="19" font-weight="400" fill="#526B80">云端 CPU  /  本机 GPU 单列</text>
+<text x="154.61" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">观察对象</text>
+<text x="154.61" y="166" text-anchor="middle" font-size="20" font-weight="700" fill="#086AC1">节点可分配量</text>
+<text x="154.61" y="220" text-anchor="middle" font-size="20" font-weight="700" fill="#875204">容器请求</text>
+<text x="154.61" y="274" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">实时用量</text>
+<text x="154.61" y="328" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">本机物理显卡</text>
+<text x="154.61" y="382" text-anchor="middle" font-size="20" font-weight="700" fill="#405D78">本机共享额度</text>
+<text x="154.61" y="436" text-anchor="middle" font-size="20" font-weight="700" fill="#08765E">训练进程</text>
+<text x="430.2" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">数据来源</text>
+<text x="430.2" y="166" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Node · allocatable</text>
+<text x="430.2" y="220" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Pod · requests</text>
+<text x="430.2" y="274" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">Metrics API</text>
+<text x="430.2" y="328" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">硬件快照</text>
+<text x="430.2" y="382" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">设备插件与 Pod</text>
+<text x="430.2" y="436" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">训练回调</text>
+<text x="742.37" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">单位或范围</text>
+<text x="742.37" y="166" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">1 650m / 3 650m</text>
+<text x="742.37" y="220" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">每容器 CPU / 内存</text>
+<text x="742.37" y="274" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">节点或 Pod · 带时间戳</text>
+<text x="742.37" y="328" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">1 卡 · 占用与温度</text>
+<text x="742.37" y="382" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">2 份 · 已申请数</text>
+<text x="742.37" y="436" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">各步显存与吞吐</text>
+<text x="1042.78" y="113" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">用于判断</text>
+<text x="1042.78" y="166" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">单容器能否放下</text>
+<text x="1042.78" y="220" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">资源预留与调度</text>
+<text x="1042.78" y="274" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">当前负载</text>
+<text x="1042.78" y="328" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">整卡压力</text>
+<text x="1042.78" y="382" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">能否并发调度</text>
+<text x="1042.78" y="436" text-anchor="middle" font-size="20" font-weight="400" fill="#364F65">任务自身表现</text>
+<text x="211.67" y="510.5" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">主机规格 ≠ 可分配总量</text>
+<text x="601" y="510.5" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">资源请求 ≠ 实时用量</text>
+<text x="990.33" y="510.5" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">整卡显存 ≠ 单任务显存</text>
+</svg>
