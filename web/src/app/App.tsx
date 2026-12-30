@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Spin } from 'antd';
 import { ApiError, subscribeUnauthorized } from '@/shared/api/client';
@@ -7,18 +7,75 @@ import type { Account, AssetKind, AssetVersion, LaunchPreset } from '@/shared/do
 import { broadcastSessionEvent, subscribeSessionEvents } from '@/shared/lib/sessionChannel';
 import { fetchCurrentAccount, LoginPage, logoutAccount, ProfilePage } from '@/features/auth';
 
-const ConsoleLayout = lazy(() => import('./ConsoleLayout'));
-const WorkspaceHome = lazy(() => import('@/features/workspace').then((m) => ({ default: m.WorkspaceHome })));
-const InfrastructureConsole = lazy(() =>
-  import('@/features/cluster').then((m) => ({ default: m.InfrastructureConsole })),
-);
-const AdminConsole = lazy(() => import('@/features/admin').then((m) => ({ default: m.AdminConsole })));
-const Billing = lazy(() => import('@/features/billing'));
-const AssetsView = lazy(() => import('@/features/assets').then((m) => ({ default: m.AssetsView })));
-const Gallery = lazy(() => import('@/features/gallery/Gallery'));
-const GalleryAdmin = lazy(() => import('@/features/gallery/GalleryAdmin'));
-const TaskLauncher = lazy(() => import('@/features/launcher').then((m) => ({ default: m.TaskLauncher })));
-const TasksWorkbench = lazy(() => import('@/features/tasks').then((m) => ({ default: m.TasksWorkbench })));
+const loadConsoleLayout = () => import('./ConsoleLayout');
+const loadWorkspaceHome = () => import('@/features/workspace').then((m) => ({ default: m.WorkspaceHome }));
+const loadInfrastructureConsole = () =>
+  import('@/features/cluster').then((m) => ({ default: m.InfrastructureConsole }));
+const loadAdminConsole = () => import('@/features/admin').then((m) => ({ default: m.AdminConsole }));
+const loadBilling = () => import('@/features/billing');
+const loadAssetsView = () => import('@/features/assets').then((m) => ({ default: m.AssetsView }));
+const loadGallery = () => import('@/features/gallery/Gallery');
+const loadGalleryAdmin = () => import('@/features/gallery/GalleryAdmin');
+const loadTaskLauncher = () => import('@/features/launcher').then((m) => ({ default: m.TaskLauncher }));
+const loadTasksWorkbench = () => import('@/features/tasks').then((m) => ({ default: m.TasksWorkbench }));
+
+const ConsoleLayout = lazy(loadConsoleLayout);
+const WorkspaceHome = lazy(loadWorkspaceHome);
+const InfrastructureConsole = lazy(loadInfrastructureConsole);
+const AdminConsole = lazy(loadAdminConsole);
+const Billing = lazy(loadBilling);
+const AssetsView = lazy(loadAssetsView);
+const Gallery = lazy(loadGallery);
+const GalleryAdmin = lazy(loadGalleryAdmin);
+const TaskLauncher = lazy(loadTaskLauncher);
+const TasksWorkbench = lazy(loadTasksWorkbench);
+
+const prefetched = new Set<string>();
+function warmChunk(key: string, loader: () => Promise<unknown>) {
+  if (prefetched.has(key)) return;
+  prefetched.add(key);
+  void loader().catch(() => {
+    prefetched.delete(key);
+  });
+}
+
+function prefetchTabChunk(tab: AppTab) {
+  switch (tab) {
+    case 'home':
+      warmChunk('home', loadWorkspaceHome);
+      break;
+    case 'cluster':
+      warmChunk('cluster', loadInfrastructureConsole);
+      break;
+    case 'admin':
+      warmChunk('admin', loadAdminConsole);
+      break;
+    case 'galleryAdmin':
+      warmChunk('galleryAdmin', loadGalleryAdmin);
+      break;
+    case 'architectures':
+    case 'corpora':
+      warmChunk('gallery', loadGallery);
+      break;
+    case 'billing':
+      warmChunk('billing', loadBilling);
+      break;
+    case 'tasks':
+      warmChunk('tasks', loadTasksWorkbench);
+      break;
+    case 'models':
+    case 'datasets':
+    case 'reports':
+      warmChunk('assets', loadAssetsView);
+      break;
+    default:
+      break;
+  }
+}
+
+function prefetchLauncherChunk() {
+  warmChunk('launcher', loadTaskLauncher);
+}
 
 type AuthSession =
   | { status: 'checking' }
@@ -31,7 +88,32 @@ const { portal } = initial;
 const isAdmin = portal === 'admin';
 
 function PageLoading() {
-  return <div className="auth-checking" role="status" aria-label="正在加载页面"><Spin size="large" /></div>;
+  return (
+    <div className="auth-checking" role="status" aria-label="正在加载页面">
+      <Spin size="large" />
+    </div>
+  );
+}
+
+function RouteSkeleton() {
+  return (
+    <div className="route-skeleton" role="status" aria-label="正在加载页面">
+      <div className="route-skeleton-head">
+        <div className="tc-skel tc-skel-title" />
+        <div className="tc-skel tc-skel-btn" />
+      </div>
+      <div className="route-skeleton-kpis">
+        <div className="tc-skel tc-skel-kpi" />
+        <div className="tc-skel tc-skel-kpi" />
+        <div className="tc-skel tc-skel-kpi" />
+        <div className="tc-skel tc-skel-kpi" />
+      </div>
+      <div className="route-skeleton-body">
+        <div className="tc-skel tc-skel-panel" />
+        <div className="tc-skel tc-skel-panel" />
+      </div>
+    </div>
+  );
 }
 
 export function App() {
@@ -40,16 +122,10 @@ export function App() {
   const [session, setSession] = useState<AuthSession>(() =>
     parseMailLink(window.location.hash, portal) ? { status: 'signed-out', notice: '' } : { status: 'checking' },
   );
-  const [requestedTab, setTab] = useState<AppTab>(initial.tab);
+  const [tab, setTab] = useState<AppTab>(initial.tab);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [launchPreset, setLaunchPreset] = useState<LaunchPreset | null>(null);
-
-  // Update the navigation immediately. Keep the previous page mounted until the
-  // entire destination (including the lazy task launcher) is ready to render.
-  const destination = useMemo(() => ({ tab: requestedTab, preset: launchPreset }), [requestedTab, launchPreset]);
-  const current = useDeferredValue(destination);
-  const { tab, preset } = current;
   const [focusAsset, setFocusAsset] = useState<{ kind: AssetKind; assetId: string; versionId?: string } | null>(null);
   const [focusTask, setFocusTask] = useState<{ taskId?: string; experimentId?: string; queue?: boolean } | null>(null);
 
@@ -62,11 +138,34 @@ export function App() {
     setTab(next);
   }, []);
 
+  // Warm the primary workspace chunks during browser idle time after sign-in so
+  // clicking navigation tabs or "发起任务" opens with zero lazy-chunk wait.
   useEffect(() => {
     if (session.status !== 'signed-in') return;
-    const pageName = preset ? '发起任务' : pages[portal].find((item) => item.tab === tab)?.label;
+    const warmAll = () => {
+      const priority: AppTab[] = isAdmin
+        ? ['cluster', 'tasks', 'admin', 'galleryAdmin', 'billing', 'models']
+        : ['home', 'tasks', 'models', 'architectures', 'billing'];
+      for (const item of priority) prefetchTabChunk(item);
+      prefetchLauncherChunk();
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(warmAll, { timeout: 1200 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmAll, 180);
+    return () => window.clearTimeout(timer);
+  }, [session.status]);
+
+  useEffect(() => {
+    if (session.status !== 'signed-in') return;
+    const pageName = launchPreset ? '发起任务' : pages[portal].find((item) => item.tab === tab)?.label;
     document.title = pageName + ' · ' + (isAdmin ? 'TrainCloud 管理端' : 'TrainCloud 工作台');
-  }, [session.status, tab, preset]);
+  }, [session.status, tab, launchPreset]);
 
   useEffect(() => {
     if (mailLink) window.history.replaceState(null, '', initial.path);
@@ -220,6 +319,7 @@ export function App() {
     selectTab(next);
   }
 
+  const preset = launchPreset;
   const assetKind: AssetKind = tab === 'datasets' ? 'dataset' : tab === 'reports' ? 'report' : 'model';
   const matchedAssetFocus = focusAsset?.kind === assetKind ? focusAsset : undefined;
 
@@ -228,21 +328,17 @@ export function App() {
       <ConsoleLayout
         account={account}
         tab={tab}
-        requestedTab={requestedTab}
-        pending={destination !== current}
+        requestedTab={tab}
+        pending={false}
         launching={!!launchPreset}
         loggingOut={loggingOut}
         navigate={navigate}
+        prefetchTab={prefetchTabChunk}
+        prefetchLauncher={prefetchLauncherChunk}
         openLauncher={openLauncher}
         handleLogout={handleLogout}
       >
-        <Suspense
-          fallback={
-            <div className="auth-checking" style={{ minHeight: 'calc(100dvh - var(--bar-height))' }}>
-              <Spin size="large" />
-            </div>
-          }
-        >
+        <Suspense fallback={<RouteSkeleton />}>
           {preset ? (
             <main className="admin-shell">
               <TaskLauncher

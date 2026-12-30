@@ -41,7 +41,28 @@ export default function Gallery({ models, onLaunch }: { models: boolean; onLaunc
   });
   if (gallery.isError) return <main className="overview-page"><div role="alert">无法读取广场资源。
     <button className="btn-link" onClick={() => void gallery.refetch()}>重新加载</button></div></main>;
-  if (!gallery.data) return <main className="overview-page" role="status">正在加载广场资源…</main>;
+  if (!gallery.data) {
+    return (
+      <main className="overview-page gallery" role="status" aria-label="正在加载广场资源">
+        <header>
+          <div className="tc-skel tc-skel-title" />
+          <div className="tc-skel tc-skel-line short" style={{ marginTop: 10 }} />
+        </header>
+        {models ? (
+          <div className="architecture-list">
+            <div className="tc-skel tc-skel-panel" style={{ minHeight: 280 }} />
+            <div className="tc-skel tc-skel-panel" style={{ minHeight: 280 }} />
+            <div className="tc-skel tc-skel-panel" style={{ minHeight: 280 }} />
+          </div>
+        ) : (
+          <div className="corpus-layout">
+            <div className="tc-skel tc-skel-panel" style={{ minHeight: 260 }} />
+            <div className="tc-skel tc-skel-panel" style={{ minHeight: 360 }} />
+          </div>
+        )}
+      </main>
+    );
+  }
   const { architectures, sources, storage } = gallery.data;
   const source = sources.find(s => s.id === selected) ?? sources[0];
   const meta = source?.metadata;

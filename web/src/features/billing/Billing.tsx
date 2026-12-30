@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Form, InputNumber, Modal, Select, Space, Spin, Switch, Table, Tag } from 'antd';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, App, Button, Form, InputNumber, Modal, Select, Space, Switch, Table, Tag } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { api, post } from '@/shared/api/client';
 import { stageMeta } from '@/shared/domain/stages';
@@ -88,6 +88,7 @@ export default function Billing({ account, onTask }: { account: Account; onTask:
   const [page, setPage] = useState(1);
   const { data: bill, error, isFetching, refetch } = useQuery({
     queryKey: ['billing', tenant.id, page],
+    placeholderData: keepPreviousData,
     queryFn: ({ signal }) => api<Bill>(`/billing?tenant_id=${tenant.id}&offset=${(page - 1) * 20}`, { signal }),
     refetchInterval: 15000,
   });
@@ -101,7 +102,13 @@ export default function Billing({ account, onTask }: { account: Account; onTask:
       </Space>
     </header>
     {error && <Alert type="error" title={error.message} />}
-    {!bill && !error && <Spin />}
+    {!bill && !error && (
+      <div className="tc-skel-stack" role="status" aria-label="正在加载账单">
+        <div className="tc-skel tc-skel-panel" style={{ minHeight: 148 }} />
+        <div className="tc-skel tc-skel-panel" style={{ minHeight: 162 }} />
+        <div className="tc-skel tc-skel-panel" style={{ minHeight: 240 }} />
+      </div>
+    )}
     {bill && <>
       {editing && admin && <TenantEditor bill={bill} admin={tenant.role === 'admin'} close={() => setEditing(false)} />}
       <section>

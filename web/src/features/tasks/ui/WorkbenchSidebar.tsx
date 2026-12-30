@@ -24,6 +24,8 @@ export function WorkbenchSidebar({
   onSearchChange,
   onSelectExperiment,
   onSelectTask,
+  onPrefetchExperiment,
+  onPrefetchTask,
   onCreateQueue,
 }: {
   isAdmin: boolean;
@@ -41,6 +43,8 @@ export function WorkbenchSidebar({
   onSearchChange: (value: string) => void;
   onSelectExperiment: (id: string) => void;
   onSelectTask: (id: string) => void;
+  onPrefetchExperiment?: (id: string) => void;
+  onPrefetchTask?: (id: string) => void;
   onCreateQueue: (name: string) => Promise<void>;
 }) {
   const [showNewQueue, setShowNewQueue] = useState(false);
@@ -115,6 +119,9 @@ export function WorkbenchSidebar({
                 key={item.id}
                 type="button"
                 className={`experiment-item ${item.id === selectedExpId ? 'selected' : ''}`}
+                onMouseEnter={() => {
+                  if (item.id !== selectedExpId) onPrefetchExperiment?.(item.id);
+                }}
                 onClick={() => onSelectExperiment(item.id)}
               >
                 <strong className="experiment-name">{item.name}</strong>
@@ -137,6 +144,9 @@ export function WorkbenchSidebar({
                 key={item.id}
                 type="button"
                 className={`experiment-item ${item.id === selectedTaskId ? 'selected' : ''}`}
+                onMouseEnter={() => {
+                  if (item.id !== selectedTaskId) onPrefetchTask?.(item.id);
+                }}
                 onClick={() => onSelectTask(item.id)}
               >
                 <div className="asset-item-top">

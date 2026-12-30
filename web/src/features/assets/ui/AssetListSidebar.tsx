@@ -22,6 +22,7 @@ export function AssetListSidebar({
   loading,
   onSearchChange,
   onSelectAsset,
+  onPrefetchAsset,
   onOpenTree,
   onOpenUpload,
   onSelectExample,
@@ -35,6 +36,7 @@ export function AssetListSidebar({
   loading: boolean;
   onSearchChange: (value: string) => void;
   onSelectAsset: (assetId: string) => void;
+  onPrefetchAsset?: (assetId: string) => void;
   onOpenTree: () => void;
   onOpenUpload: () => void;
   onSelectExample: (version: ExampleVersion) => void | Promise<void>;
@@ -51,21 +53,21 @@ export function AssetListSidebar({
 
       {kind === 'model' && <ModelViewSwitch tree={false} onChange={onOpenTree} />}
 
-      {kind !== 'report' && <OfficialExamples key={kind} kind={kind} onSelect={onSelectExample} />}
-
       {kind !== 'report' && (
-        <Button icon={<UploadOutlined />} block onClick={onOpenUpload}>
-          {kind === 'dataset' ? '上传数据集' : '导入模型 (.tar.gz)'}
-        </Button>
-      )}
-
-      {kind !== 'report' && (
-        <Button
-          block
-          onClick={() => onLaunch({ mode: 'task', stage: kind === 'model' ? 'import-model' : 'import-dataset' })}
-        >
-          从 Hugging Face 导入
-        </Button>
+        <div className="sidebar-action-group">
+          <Button type="primary" icon={<UploadOutlined />} block onClick={onOpenUpload}>
+            {kind === 'dataset' ? '上传数据集' : '导入模型 (.tar.gz)'}
+          </Button>
+          <div className="sidebar-action-row">
+            <OfficialExamples key={kind} kind={kind} onSelect={onSelectExample} />
+            <Button
+              block
+              onClick={() => onLaunch({ mode: 'task', stage: kind === 'model' ? 'import-model' : 'import-dataset' })}
+            >
+              从 Hugging Face 导入
+            </Button>
+          </div>
+        </div>
       )}
 
       {assets.length > 2 && (
@@ -80,8 +82,10 @@ export function AssetListSidebar({
 
       <div className="experiment-list">
         {loading && assets.length === 0 ? (
-          <div className="sidebar-empty">
-            <Text type="secondary">正在加载…</Text>
+          <div className="tc-skel-stack" style={{ padding: '4px 2px' }} role="status" aria-label="正在加载列表">
+            <div className="tc-skel tc-skel-item" />
+            <div className="tc-skel tc-skel-item" />
+            <div className="tc-skel tc-skel-item" />
           </div>
         ) : assets.length === 0 ? (
           <div className="sidebar-empty">暂无{ASSET_KIND_LABELS[kind]}</div>
@@ -95,6 +99,9 @@ export function AssetListSidebar({
               key={item.id}
               type="button"
               className={`experiment-item ${item.id === selectedId ? 'selected' : ''}`}
+              onMouseEnter={() => {
+                if (item.id !== selectedId) onPrefetchAsset?.(item.id);
+              }}
               onClick={() => onSelectAsset(item.id)}
             >
               <div className="asset-item-top">

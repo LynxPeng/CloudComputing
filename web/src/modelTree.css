@@ -88,8 +88,9 @@
 .mt-drawing,
 .mt-details {
   border: 1px solid var(--border-subtle);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 .mt-drawing {
@@ -109,11 +110,17 @@
   cursor: pointer;
   border: none;
   background: transparent;
-  padding: 0 4px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   min-width: 48px;
   color: var(--ink-secondary);
   font: 12px var(--font-sans);
   font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-hover) var(--ease-smooth), color var(--dur-hover) var(--ease-smooth);
+}
+.mt-zoom .mt-percent:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
 }
 .mt-key {
   gap: 16px;
@@ -144,7 +151,7 @@
   overflow: auto;
   cursor: grab;
   overscroll-behavior: contain;
-  background-color: var(--bg-surface);
+  background: radial-gradient(circle, rgba(138, 164, 189, 0.28) 1px, transparent 1px) 0 0 / 18px 18px, #FAFCFE;
 }
 .mt-viewport:active {
   cursor: grabbing;
@@ -233,32 +240,42 @@
   line-height: 22px;
   background: var(--pale);
   letter-spacing: -0.15px;
-  padding: 0 3px;
-  border-radius: 0;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
   font-weight: 600;
+  transition: transform 200ms var(--ease-spring), background-color var(--dur-hover) var(--ease-smooth);
+}
+.mt-node:hover .mt-node-mode {
+  transform: translateY(-2px);
 }
 .mt-marker {
   display: block;
   width: 16px;
   height: 16px;
-  border-radius: 0;
+  border-radius: 50%;
   background: #fff;
   border: 3px solid var(--branch);
-  box-shadow: 0 0 0 3px var(--bg-surface);
+  box-shadow: 0 0 0 3px #FAFCFE;
   transition:
-    box-shadow 0.12s,
-    transform 0.12s;
+    box-shadow 220ms var(--ease-smooth),
+    transform 220ms var(--ease-spring);
 }
 .mt-node-model .mt-marker {
   width: 20px;
   height: 20px;
   background: var(--branch);
-  border-radius: 0;
+  border-radius: 5px;
 }
 .mt-node-model_config .mt-marker {
   transform: rotate(45deg);
-  border-radius: 0;
+  border-radius: 4px;
   background: var(--branch);
+}
+.mt-node:hover .mt-marker {
+  transform: scale(1.14);
+}
+.mt-node-model_config:hover .mt-marker {
+  transform: rotate(45deg) scale(1.14);
 }
 .mt-node.mt-on-path .mt-marker {
   box-shadow: 0 0 0 3px var(--pale);
@@ -268,7 +285,7 @@
   box-shadow:
     0 0 0 3px white,
     0 0 0 5px var(--branch),
-    0 0 0 9px var(--pale);
+    0 0 0 10px var(--pale);
 }
 .mt-node-label {
   position: absolute;
@@ -277,7 +294,9 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 18px;
-  padding: 1px 3px;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  transition: background-color var(--dur-hover) var(--ease-smooth), color var(--dur-hover) var(--ease-smooth);
 }
 .mt-node-model .mt-node-label,
 .mt-node-model_config .mt-node-label {
@@ -285,7 +304,7 @@
 }
 .mt-node-time {
   position: absolute;
-  top: calc(50% + 37px);
+  top: calc(50% + 39px);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
@@ -297,11 +316,12 @@
 .mt-node[aria-pressed='true'] .mt-node-label {
   color: white;
   background: var(--branch);
-  border-radius: 0;
+  border-radius: var(--radius-xs);
   font-weight: 600;
 }
 .mt-canvas .mt-fold {
   border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
   color: var(--ink-secondary);
   font-size: 13px;
   background: #fff;
@@ -309,6 +329,13 @@
   width: 78px;
   display: block;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--dur-hover) var(--ease-smooth), color var(--dur-hover) var(--ease-smooth), background-color var(--dur-hover) var(--ease-smooth);
+}
+.mt-canvas .mt-fold:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .mt-fold > span:last-child {
   position: absolute;
@@ -334,8 +361,9 @@
 .mt-name .mt-version {
   font: 12px var(--font-sans);
   background: var(--bg-subtle);
-  border-radius: 0;
-  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  font-weight: 600;
 }
 .mt-checkpoint-info {
   color: var(--ink-secondary);

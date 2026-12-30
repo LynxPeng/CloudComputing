@@ -14,6 +14,7 @@ import {
   assetKeys,
   useAssetDetail,
   useAssetsList,
+  usePrefetchAssetDetail,
   usePromoteCheckpoint,
   useRenameAsset,
   useUploadAsset,
@@ -91,6 +92,7 @@ export function AssetsView({
   const uploadMutation = useUploadAsset();
   const pending = useDatasetUploads(kind === 'dataset');
   const promoteMutation = usePromoteCheckpoint();
+  const prefetchAsset = usePrefetchAssetDetail();
 
   useEffect(() => {
     if (expandedVersionId && detail && !showTree) {
@@ -173,7 +175,17 @@ export function AssetsView({
   return (
     <div className="workspace">
       {showTree ? (
-        <Suspense fallback={<div role="status" className="detail-loading muted">正在加载模型分支图…</div>}>
+        <Suspense
+          fallback={
+            <div role="status" className="route-skeleton" aria-label="正在加载模型分支图">
+              <div className="route-skeleton-head">
+                <div className="tc-skel tc-skel-title" />
+                <div className="tc-skel tc-skel-btn" />
+              </div>
+              <div className="tc-skel tc-skel-panel" style={{ minHeight: 360 }} />
+            </div>
+          }
+        >
           <ModelTreeView
             key={`${initialAssetId ?? ''}:${treeFocus ?? ''}`}
             currentUserId={currentUserId}
@@ -212,6 +224,7 @@ export function AssetsView({
               setExpandedVersionId(undefined);
               setRenameDraft(null);
             }}
+            onPrefetchAsset={prefetchAsset}
             onOpenTree={() => {
               setTreeFocus(expandedVersionId ?? detail?.versions[0]?.id);
               setTreeView(true);
@@ -227,7 +240,7 @@ export function AssetsView({
           />
 
           <main className="main-content">
-            <div key={detail?.id} className="experiment-view asset-detail">
+            <div className="experiment-view asset-detail">
               {error && <Alert type="error" showIcon title={error} />}
               {kind === 'dataset' && !!pending.data?.uploads?.length && <Alert showIcon type="info"
                 title={`有 ${pending.data.uploads.length} 个未完成的数据集上传`}
@@ -333,8 +346,15 @@ export function AssetsView({
                   </section>
                 </>
               ) : loading ? (
-                <Card style={{ minHeight: 240 }}>
-                  <Text type="secondary">正在加载{ASSET_KIND_LABELS[kind]}详情…</Text>
+                <Card className="detail-skeleton-card" role="status" aria-label={`正在加载${ASSET_KIND_LABELS[kind]}详情`}>
+                  <div className="tc-skel-stack">
+                    <div className="tc-skel-row">
+                      <div className="tc-skel tc-skel-title" />
+                      <div className="tc-skel tc-skel-pill" />
+                    </div>
+                    <div className="tc-skel tc-skel-line short" />
+                    <div className="tc-skel tc-skel-block" />
+                  </div>
                 </Card>
               ) : (
                 <Card className="hero-empty-card" style={{ margin: '24px auto' }}>

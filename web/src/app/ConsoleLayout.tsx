@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useIsFetching } from '@tanstack/react-query';
 import { App as AntdApp, Button, Dropdown, Layout } from 'antd';
 import { DownOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { pages, type AppTab } from '@/shared/domain/portal';
@@ -8,7 +9,18 @@ import { useNavIndicator } from '@/shared/lib/motion';
 const { Header } = Layout;
 
 export default function ConsoleLayout({
-  account, requestedTab, tab, launching, pending, loggingOut, navigate, openLauncher, handleLogout, children,
+  account,
+  requestedTab,
+  tab,
+  launching,
+  pending,
+  loggingOut,
+  navigate,
+  prefetchTab,
+  prefetchLauncher,
+  openLauncher,
+  handleLogout,
+  children,
 }: {
   account: Account;
   requestedTab: AppTab;
@@ -17,6 +29,8 @@ export default function ConsoleLayout({
   pending: boolean;
   loggingOut: boolean;
   navigate: (tab: AppTab) => void;
+  prefetchTab: (tab: AppTab) => void;
+  prefetchLauncher: () => void;
   openLauncher: () => void;
   handleLogout: () => void;
   children: ReactNode;
@@ -25,12 +39,18 @@ export default function ConsoleLayout({
   const isAdmin = portal === 'admin';
   const navItems = pages[portal].filter((item) => item.tab !== 'profile');
   const nav = useNavIndicator(launching ? null : requestedTab);
+  const fetchingCount = useIsFetching();
+  const busy = pending || fetchingCount > 0;
 
   return (
     <AntdApp>
       <Layout className="app-shell">
         <Header className="console-bar">
-          <button className="console-brand" onClick={() => navigate(navItems[0].tab)}>
+          <button
+            className="console-brand"
+            onClick={() => navigate(navItems[0].tab)}
+            onMouseEnter={() => prefetchTab(navItems[0].tab)}
+          >
             <picture>
               <source media="(max-width: 540px)" srcSet="/assets/traincloud-icon.svg" />
               <img src="/assets/traincloud.svg" alt="TrainCloud" height="32" />
@@ -55,13 +75,15 @@ export default function ConsoleLayout({
                 href={path}
                 key={key}
                 aria-current={!launching && key === requestedTab ? 'page' : undefined}
+                onMouseEnter={() => prefetchTab(key)}
+                onFocus={() => prefetchTab(key)}
                 onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                   event.preventDefault();
                   navigate(key);
                 }}
               >
-                {label}
+                <span className="nav-label">{label}</span>
                 <span aria-hidden="true" className="nav-indicator" />
               </a>
             ))}
@@ -73,6 +95,8 @@ export default function ConsoleLayout({
                 type="primary"
                 aria-label="发起任务"
                 icon={<PlusOutlined />}
+                onMouseEnter={prefetchLauncher}
+                onFocus={prefetchLauncher}
                 onClick={() => openLauncher()}
               >
                 发起任务
@@ -106,6 +130,7 @@ export default function ConsoleLayout({
               </Button>
             </Dropdown>
           </div>
+          <div className={`route-progress${busy ? ' active' : ''}`} aria-hidden="true" />
         </Header>
         {children}
       </Layout>

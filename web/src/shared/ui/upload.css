@@ -1,13 +1,28 @@
 .upload-meter { flex:2 1 240px; min-width:0; }
 .upload-meter div { display:flex; justify-content:space-between; font-size:13px; gap:8px; }
 .upload-meter div:last-child { color:var(--ink-secondary); font-variant-numeric:tabular-nums; }
-.upload-meter progress { display:block; width:100%; height:9px; margin:7px 0; accent-color:#086ac1; }
+.upload-meter progress {
+  appearance:none;
+  -webkit-appearance:none;
+  display:block;
+  width:100%;
+  height:8px;
+  margin:7px 0;
+  border:none;
+  border-radius:var(--radius-pill);
+  background:#DCE8F2;
+  overflow:hidden;
+  accent-color:#086ac1;
+}
+.upload-meter progress::-webkit-progress-bar { background:#DCE8F2; border-radius:var(--radius-pill); }
+.upload-meter progress::-webkit-progress-value { background:linear-gradient(90deg, #086AC1 0%, #29A2FF 100%); border-radius:var(--radius-pill); }
+.upload-meter progress::-moz-progress-bar { background:linear-gradient(90deg, #086AC1 0%, #29A2FF 100%); border-radius:var(--radius-pill); }
 .upload-meter b { color:#086ac1; }
 .personal-upload { display:grid; gap:16px; margin-top:18px; overflow-wrap:anywhere; }
 .personal-upload p { margin:0; font-size:13px; color:var(--ink-secondary); }
 .personal-upload .form-field { margin:0; min-width:0; }
 .personal-upload input[type=file] { height:auto; padding:10px; width:100%; }
-.personal-upload section { padding:14px 16px; border:1px solid var(--border-subtle); background:#f7fafe; display:grid; gap:10px; }
+.personal-upload section { padding:14px 16px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:#f7fafe; display:grid; gap:10px; }
 .personal-upload footer { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
 .personal-upload footer span:first-child { margin-right:auto; }
 .personal-upload footer > button:first-child:last-child { margin-left:auto; }

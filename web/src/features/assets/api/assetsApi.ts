@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, patch, post } from '@/shared/api/client';
 import { fetchAllPages } from '@/shared/api/pagination';
 import type {
@@ -34,6 +34,7 @@ export function useAssetDetail(assetId: string | undefined, focusId: string | un
   return useQuery({
     queryKey: assetKeys.detail(assetId ?? '', focusId),
     enabled: enabled && Boolean(assetId),
+    placeholderData: assetId ? keepPreviousData : undefined,
     queryFn: async ({ signal }) => {
       const data = await api<AssetDetail>(`/assets/${assetId}?limit=100`, { signal });
       if (focusId && !data.versions.some((v) => v.id === focusId)) {
@@ -47,6 +48,17 @@ export function useAssetDetail(assetId: string | undefined, focusId: string | un
   });
 }
 
+export function usePrefetchAssetDetail() {
+  const queryClient = useQueryClient();
+  return (assetId: string) => {
+    void queryClient.prefetchQuery({
+      queryKey: assetKeys.detail(assetId, undefined),
+      queryFn: ({ signal }) => api<AssetDetail>(`/assets/${assetId}?limit=100`, { signal }),
+      staleTime: 15_000,
+    });
+  };
+}
+
 export function useAssetVersionDetail(versionId: string) {
   return useQuery({
     queryKey: assetKeys.versionDetail(versionId),
@@ -57,6 +69,7 @@ export function useAssetVersionDetail(versionId: string) {
 export function useModelLineage(targetVersionId: string | undefined, initialAssetId: string | undefined) {
   return useQuery({
     queryKey: assetKeys.lineage(targetVersionId, initialAssetId),
+    placeholderData: keepPreviousData,
     refetchInterval: 20_000,
     queryFn: async ({ signal }) => {
       let pinned = targetVersionId;

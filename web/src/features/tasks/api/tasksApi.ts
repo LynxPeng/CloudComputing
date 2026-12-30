@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchAllPages } from '@/shared/api/pagination';
 import { api, post } from '@/shared/api/client';
 import {
@@ -44,6 +44,7 @@ export function useExperimentDetail(experimentId: string | undefined, enabled: b
   return useQuery({
     queryKey: taskKeys.experiment(experimentId ?? ''),
     enabled: enabled && Boolean(experimentId),
+    placeholderData: experimentId ? keepPreviousData : undefined,
     queryFn: ({ signal }) => api<ExperimentDetail>(`/experiments/${experimentId}`, { signal }),
     refetchInterval: (query) => {
       const tasks = query.state.data?.tasks;
@@ -58,6 +59,7 @@ export function useTaskDetail(taskId: string | undefined, draftRevision?: number
   return useQuery({
     queryKey: [...taskKeys.detail(taskId ?? ''), draftRevision],
     enabled: Boolean(taskId),
+    placeholderData: taskId ? keepPreviousData : undefined,
     queryFn: ({ signal }) => api<TaskDetail>(`/tasks/${taskId}`, { signal }),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
@@ -65,6 +67,26 @@ export function useTaskDetail(taskId: string | undefined, draftRevision?: number
       return !status || isLiveJobState(status) ? 2_500 : false;
     },
   });
+}
+
+export function usePrefetchWorkbenchItem() {
+  const queryClient = useQueryClient();
+  return {
+    prefetchTask(taskId: string) {
+      void queryClient.prefetchQuery({
+        queryKey: [...taskKeys.detail(taskId), undefined],
+        queryFn: ({ signal }) => api<TaskDetail>(`/tasks/${taskId}`, { signal }),
+        staleTime: 15_000,
+      });
+    },
+    prefetchExperiment(experimentId: string) {
+      void queryClient.prefetchQuery({
+        queryKey: taskKeys.experiment(experimentId),
+        queryFn: ({ signal }) => api<ExperimentDetail>(`/experiments/${experimentId}`, { signal }),
+        staleTime: 15_000,
+      });
+    },
+  };
 }
 
 export function useTaskMetricSeries(taskId: string | undefined, attempt: number, live: boolean) {

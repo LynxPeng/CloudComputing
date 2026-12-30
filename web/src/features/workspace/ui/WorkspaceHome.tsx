@@ -113,9 +113,15 @@ export function WorkspaceHome({
                 </button>
               );
             })
+          ) : data ? (
+            <div className="empty-card">暂无任务，可从「发起任务」开始。</div>
+          ) : error ? (
+            <div className="empty-card">暂无数据</div>
           ) : (
-            <div className="empty-card">
-              {data ? '暂无任务，可从「发起任务」开始。' : error ? '暂无数据' : '正在加载…'}
+            <div className="tc-skel-stack" style={{ paddingTop: 6 }} role="status" aria-label="正在加载最近任务">
+              <div className="tc-skel tc-skel-item" />
+              <div className="tc-skel tc-skel-item" />
+              <div className="tc-skel tc-skel-item" />
             </div>
           )}
         </section>
@@ -141,8 +147,12 @@ export function WorkspaceHome({
                   </div>
                 ))}
               </div>
+            ) : data ? (
+              <div className="empty-card">暂无提交记录</div>
+            ) : error ? (
+              <div className="empty-card">暂无数据</div>
             ) : (
-              <div className="empty-card">{data ? '暂无提交记录' : error ? '暂无数据' : '正在加载…'}</div>
+              <div className="tc-skel tc-skel-block" style={{ height: 146 }} role="status" aria-label="正在加载提交记录" />
             )}
           </section>
           <section className="panel">
@@ -165,7 +175,14 @@ export function WorkspaceHome({
                   <time dateTime={asset.created_at}>{formatDateTime(asset.created_at)}</time>
                 </button>
               ))}
-              {!data && <div className="empty-card">{error ? '暂无数据' : '正在加载…'}</div>}
+              {!data && (error ? (
+                <div className="empty-card">暂无数据</div>
+              ) : (
+                <div className="tc-skel-stack" role="status" aria-label="正在加载最近资产">
+                  <div className="tc-skel tc-skel-item" />
+                  <div className="tc-skel tc-skel-item" />
+                </div>
+              ))}
               {data && !data.recent_assets.length && (
                 <div className="empty-card">
                   暂无资产

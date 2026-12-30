@@ -60,7 +60,7 @@
   font-variant-numeric: tabular-nums;
 }
 .range-field .range-row input:only-child { width: 100%; }
-.split-ratio { display: flex; width: 100%; height: 8px; }
+.split-ratio { display: flex; width: 100%; height: 8px; border-radius: var(--radius-pill); overflow: hidden; }
 .split-ratio i:first-child { background: var(--accent); }
 .split-ratio i:nth-child(2) { background: var(--green); }
 .split-ratio i:last-child { background: var(--yellow); }

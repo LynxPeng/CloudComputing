@@ -22,6 +22,7 @@ import {
   useCreateExperimentQueue,
   useExperimentDetail,
   useExperimentsList,
+  usePrefetchWorkbenchItem,
   useTaskAction,
   useTaskDetail,
   useTasksList,
@@ -116,6 +117,7 @@ export function TasksWorkbench({
 
   const createQueueMutation = useCreateExperimentQueue();
   const taskActionMutation = useTaskAction();
+  const { prefetchTask, prefetchExperiment } = usePrefetchWorkbenchItem();
 
   const filteredExperiments = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -258,6 +260,8 @@ export function TasksWorkbench({
           setSelectedTaskId(id);
           setActionError('');
         }}
+        onPrefetchTask={prefetchTask}
+        onPrefetchExperiment={prefetchExperiment}
         onCreateQueue={handleCreateQueue}
       />
 
@@ -288,7 +292,10 @@ export function TasksWorkbench({
                     <Title level={3} style={{ margin: 0 }}>
                       {stageMeta(taskDetail.stage).label}
                     </Title>
-                    <Tag color={TONE_TO_TAG[STATUS_META[taskDetail.status].tone] ?? 'default'}>
+                    <Tag
+                      className={taskDetail.status === 'running' ? 'status-tag-live' : undefined}
+                      color={TONE_TO_TAG[STATUS_META[taskDetail.status].tone] ?? 'default'}
+                    >
                       {STATUS_META[taskDetail.status].label}
                     </Tag>
                     {!draft && <Tag>第 {taskDetail.attempt} 次尝试</Tag>}
@@ -401,9 +408,21 @@ export function TasksWorkbench({
               />
             </Card>
           ) : effectiveTaskId && !error ? (
-            <div className="detail-loading muted" role="status">
-              正在加载任务…
-            </div>
+            <Card className="detail-skeleton-card" role="status" aria-label="正在加载任务">
+              <div className="tc-skel-stack">
+                <div className="tc-skel-row">
+                  <div className="tc-skel tc-skel-title" />
+                  <div className="tc-skel tc-skel-pill" />
+                </div>
+                <div className="tc-skel tc-skel-line short" />
+                <div className="tc-skel-grid">
+                  <div className="tc-skel tc-skel-kpi" />
+                  <div className="tc-skel tc-skel-kpi" />
+                  <div className="tc-skel tc-skel-kpi" />
+                </div>
+                <div className="tc-skel tc-skel-block" />
+              </div>
+            </Card>
           ) : error || listError || (sidebarMode === 'experiments' && expDetail) ? null : (
             <Card className="hero-empty-card" style={{ margin: '24px auto' }}>
               <Empty description={sidebarMode === 'tasks' ? '还没有选中任务' : '请选择实验队列'}>
