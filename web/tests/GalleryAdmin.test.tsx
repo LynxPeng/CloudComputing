@@ -28,9 +28,11 @@ test('saves a template as a draft and confirms publication with the latest versi
   const editor = within(await screen.findByRole('dialog'));
   await user.type(editor.getByLabelText('名称'),'小型模型');
   await user.type(editor.getByLabelText('说明'),'试验配置');
-  await user.selectOptions(editor.getByLabelText('架构实现'),'bert_mlm');
+  await user.click(editor.getByLabelText('架构实现'));
+  await user.click(screen.getByRole('option', { name: /BertForMaskedLM/ }));
   expect(editor.getByLabelText('词表大小')).toHaveAttribute('min','263');
-  await user.selectOptions(editor.getByLabelText('架构实现'),'qwen2');
+  await user.click(editor.getByLabelText('架构实现'));
+  await user.click(screen.getByRole('option', { name: /Qwen2ForCausalLM/ }));
   expect(editor.getByLabelText('词表大小')).toHaveAttribute('min','260');
   await user.click(editor.getByText('保存草稿'));
   await screen.findByText('未上架',{selector:'span'});

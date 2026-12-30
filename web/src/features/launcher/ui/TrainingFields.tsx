@@ -1,4 +1,5 @@
 import { ChoiceField, RangeField, ToggleField } from '@/shared/ui/ParameterFields';
+import { SelectField } from '@/shared/ui/SelectField';
 import { FIELD_LABELS, methodLabels } from '@/shared/domain/fieldLabels';
 import { useTrainingConfigSchema } from '../api/launcherApi';
 
@@ -179,10 +180,10 @@ export function TrainingFields({
       <label className="form-field" key={key} title={key}>
         <span>{label}</span>
         {options ? (
-          <select value={value} onChange={e => update(key, e.target.value || undefined)}>
+          <SelectField value={value} onChange={nextVal => update(key, nextVal || undefined)}>
             <option value="">默认 · {fallback}</option>
             {options.map(v => <option key={v} value={v}>{v}</option>)}
-          </select>
+          </SelectField>
         ) : key === 'lora_targets' ? (
           <input value={value} placeholder="全部投影层，或填写 q_proj,v_proj"
             onChange={e => update(key, e.target.value ? e.target.value.split(/[,，]/).map(name => name.trim()) : undefined)} />

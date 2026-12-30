@@ -27,6 +27,7 @@ import {
   type Stage,
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
+import { SelectField } from '@/shared/ui/SelectField';
 import {
   useLauncherCatalog,
   useQueueTasks,
@@ -416,14 +417,14 @@ export function SingleTaskForm({
           {targetQueueMode === 'existing' && (
             <label className="form-field">
               <span>选择实验队列</span>
-              <select disabled={!!preset?.experimentId} value={selectedExperimentId} onChange={(e) => handleExperimentChange(e.target.value)}>
+              <SelectField disabled={!!preset?.experimentId} value={selectedExperimentId} onChange={handleExperimentChange}>
                 <option value="">请选择实验队列…</option>
                 {experiments.map((exp) => (
                   <option key={exp.id} value={exp.id}>
                     {exp.name} ({shortId(exp.id, 6)})
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </label>
           )}
 
@@ -442,14 +443,14 @@ export function SingleTaskForm({
 
           <label className="form-field">
             <span>产出资产归档（可选）</span>
-            <select value={outputAssetId} onChange={(e) => setOutputAssetId(e.target.value)}>
+            <SelectField value={outputAssetId} onChange={setOutputAssetId}>
               <option value="">自动创建新资产</option>
               {matchingOutputAssets.map((a) => (
                 <option key={a.id} value={a.id}>
                   追加到「{a.name}」(当前 v{a.version_count})
                 </option>
               ))}
-            </select>
+            </SelectField>
           </label>
         </div>
       </section>
@@ -459,14 +460,14 @@ export function SingleTaskForm({
           <h2 className="panel-title">3. 选择检查点与容器配置</h2>
           <label className="form-field">
             <span>已登记的检查点版本</span>
-            <select value={resumeCheckpointId} onChange={(e) => setResumeCheckpointId(e.target.value)}>
+            <SelectField value={resumeCheckpointId} onChange={setResumeCheckpointId}>
               <option value="">{loadingCatalog ? '正在加载检查点列表…' : '请选择检查点版本…'}</option>
               {checkpointVersions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {versionLabel(v)}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </label>
 
           {resumeSourceTask && selectedCheckpoint && (
@@ -542,9 +543,9 @@ export function SingleTaskForm({
                       {SLOT_LABELS[spec.slot] ?? spec.slot}
                       {spec.required ? ' *' : '（可选）'}
                     </span>
-                    <select
+                    <SelectField
                       value={inputs[spec.slot] ?? ''}
-                      onChange={(e) => setInputs((prev) => ({ ...prev, [spec.slot]: e.target.value }))}
+                      onChange={(nextVal) => setInputs((prev) => ({ ...prev, [spec.slot]: nextVal }))}
                     >
                       <option value="">
                         {loadingCatalog
@@ -579,14 +580,16 @@ export function SingleTaskForm({
                           ))}
                         </optgroup>
                       )}
-                      <optgroup label="已登记资产版本">
-                        {compatibleVersions.map((v) => (
-                          <option key={v.id} value={`ver:${v.id}`}>
-                            {versionLabel(v)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
+                      {compatibleVersions.length > 0 && (
+                        <optgroup label="已登记资产版本">
+                          {compatibleVersions.map((v) => (
+                            <option key={v.id} value={`ver:${v.id}`}>
+                              {versionLabel(v)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </SelectField>
                     {selected && <span className="field-hint muted">{selected.description}</span>}
                     {!options.length && !compatibleVersions.length && !compatibleQueueTasks.length && !loadingCatalog && (
                       <span className="field-hint muted">

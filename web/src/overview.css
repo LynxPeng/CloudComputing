@@ -46,7 +46,7 @@
   color: var(--ink-secondary);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #FFFFFF 0%, #FAFCFF 100%);
+  background: var(--bg-surface);
   box-shadow: var(--shadow-card);
   transition:
     background-color var(--dur-hover) var(--ease-smooth),
@@ -75,7 +75,7 @@ button.overview-total:focus-visible {
   outline-offset: -3px;
 }
 button.overview-total:hover {
-  background: linear-gradient(135deg, #FFFFFF 0%, #EDF6FF 100%);
+  background: var(--bg-hover);
   border-color: #96C8F4;
   box-shadow: var(--shadow-card-hover);
 }
@@ -157,7 +157,7 @@ button.overview-total:active {
   flex-wrap: wrap;
   gap: 12px;
   padding: 14px 18px;
-  background: linear-gradient(135deg, #F5F9FD 0%, #EEF5FC 100%);
+  background: var(--bg-canvas);
   border: 1px solid #E2ECF5;
   border-radius: var(--radius-md);
   margin-bottom: 10px;
@@ -255,13 +255,12 @@ button.overview-total:active {
   transform-origin: bottom;
   width: 54%;
   max-width: 30px;
-  background: linear-gradient(180deg, #35AEFF 0%, #086AC1 100%);
+  background: var(--blue);
   border-radius: 6px 6px 0 0;
-  transition: filter var(--dur-hover) var(--ease-smooth), box-shadow var(--dur-hover) var(--ease-smooth), transform 260ms var(--ease-smooth);
+  transition: background-color var(--dur-hover) var(--ease-smooth), transform 260ms var(--ease-smooth);
 }
 .activity-column:hover .activity-bar {
-  filter: brightness(1.1);
-  box-shadow: 0 -2px 12px rgba(41, 162, 255, 0.35);
+  background: var(--accent);
 }
 .recent-assets {
   display: grid;

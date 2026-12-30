@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { formatBytes, formatDateTime, formatNumber } from '@/shared/domain/types';
 import { useNavIndicator } from '@/shared/lib/motion';
+import { SelectField } from '@/shared/ui/SelectField';
 import { useClusterSnapshot, type ClusterIdentity } from '../api/clusterApi';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -370,12 +371,12 @@ export function InfrastructureConsole() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <select aria-label="命名空间" value={namespace} onChange={(e) => setNamespace(e.target.value)}>
+              <SelectField aria-label="命名空间" className="inventory-namespace-select" value={namespace} onChange={setNamespace}>
                 <option value="">全部命名空间</option>
                 {namespaces.map((n) => (
-                  <option key={n}>{n}</option>
+                  <option key={n} value={n}>{n}</option>
                 ))}
-              </select>
+              </SelectField>
             </div>
           )}
           {section === 'workloads' && (

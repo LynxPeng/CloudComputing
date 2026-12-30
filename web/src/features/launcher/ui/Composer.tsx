@@ -24,6 +24,7 @@ import {
 } from '@/shared/domain/types';
 import { ContainerProfiles } from '@/shared/ui/ContainerProfiles';
 import { DatasetUpload } from '@/shared/ui/DatasetUpload';
+import { SelectField } from '@/shared/ui/SelectField';
 import { uploadComposerAsset, useCreateExperimentBatch, useLauncherCatalog, useQueueTasks, useTrainingConfigSchema } from '../api/launcherApi';
 import { grpoBudgetError, invalidSplit, missingMappedFields, objectiveError, validatePromptTemplate } from '../validation';
 import { TaskStageParams } from './TaskStageParams';
@@ -511,9 +512,9 @@ export function Composer({
                           {SLOT_LABELS[spec.slot] ?? spec.slot}
                           {spec.required ? ' *' : '（可选）'}
                         </span>
-                        <select
+                        <SelectField
                           value={selected}
-                          onChange={(e) => updateStageInput(step.stage, spec.slot, e.target.value)}
+                          onChange={(nextVal) => updateStageInput(step.stage, spec.slot, nextVal)}
                         >
                           <option value="">
                             {spec.required ? `请选择${SLOT_LABELS[spec.slot] ?? spec.slot}…` : '不选择'}
@@ -553,7 +554,7 @@ export function Composer({
                               ))}
                             </optgroup>
                           )}
-                        </select>
+                        </SelectField>
                       </label>
                     );
                   })}

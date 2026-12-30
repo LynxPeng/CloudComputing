@@ -6,6 +6,7 @@ import { useOfficialExamples } from '@/shared/api/examplesApi';
 import { useGallery, type Source } from '@/shared/api/gallery';
 import { fetchAllPages } from '@/shared/api/pagination';
 import { formatBytes, type LaunchPreset, type AssetVersion } from '@/shared/domain/types';
+import { SelectField } from '@/shared/ui/SelectField';
 import './gallery.css';
 
 const traits = {
@@ -93,13 +94,13 @@ export default function Gallery({ models, onLaunch }: { models: boolean; onLaunc
         <div><h2>{model.name} 预训练</h2>
           <p>初始配置为 {model.n_layer} 层、{model.n_head} 个注意力头、{model.n_embd} 维隐藏层，可在下一步修改。</p></div>
         <label className="form-field"><span>训练数据</span>
-          <select value={choice} disabled={busy} onChange={e => {setInput(e.target.value); useRaw.reset();}}>
+          <SelectField value={choice} disabled={busy} onChange={nextVal => {setInput(nextVal); useRaw.reset();}}>
             {!choice && <option value="">暂无可用数据集</option>}
             <optgroup label="数据广场 · 先清洗再训练">{sources.map(s =>
               <option key={s.id} value={'raw:' + s.id}>{s.name} · {s.metadata.language}</option>)}</optgroup>
             <optgroup label="已有数据集 · 直接训练">{datasets.data?.map(d =>
               <option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</optgroup>
-          </select>
+          </SelectField>
         </label>
         <button className="btn-primary" disabled={busy || (!raw && !datasets.data?.some(d => d.id === choice))}
           onClick={() => raw ? useRaw.mutate(raw)

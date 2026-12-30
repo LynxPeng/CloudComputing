@@ -49,7 +49,7 @@
   position:absolute;
   inset:0 0 auto;
   height:3px;
-  background:linear-gradient(90deg, #086AC1 0%, #29A2FF 100%);
+  background:#086AC1;
   opacity:0;
   transform:scaleX(0.35);
   transition: opacity var(--dur-hover) var(--ease-smooth), transform 260ms var(--ease-smooth);
@@ -64,7 +64,7 @@
 }
 .architecture:hover {
   border-color:#7FBAF0;
-  background:linear-gradient(180deg, #FFFFFF 0%, #F7FBFF 100%);
+  background:#F8FBFF;
   box-shadow:var(--shadow-card-hover);
 }
 .architecture:hover .gallery-title {
@@ -76,8 +76,8 @@
 }
 .architecture[aria-pressed=true] {
   border-color:#086ac1;
-  background:linear-gradient(180deg, #FFFFFF 0%, #EFF7FF 100%);
-  box-shadow:0 6px 20px rgba(8, 106, 193, 0.12);
+  background:#F3F9FF;
+  box-shadow:0 4px 16px rgba(8, 106, 193, 0.1);
 }
 .architecture[aria-pressed=true]::before {
   opacity:1;
@@ -136,10 +136,10 @@
   color:var(--accent);
 }
 .corpus-layout aside button[aria-pressed=true] {
-  background:linear-gradient(90deg, #E6F3FF 0%, #F2F8FF 100%);
+  background:var(--accent-soft);
   border-color:var(--accent-border);
   color:#086ac1;
-  box-shadow:0 2px 8px rgba(8, 106, 193, 0.08);
+  box-shadow:var(--shadow-xs);
 }
 .corpus-layout aside button[aria-pressed=true]::before {
   opacity:1;
@@ -155,7 +155,7 @@
   margin:22px 0;
   padding:14px 18px;
   flex-wrap:wrap;
-  background:linear-gradient(135deg, #F5F9FD 0%, #EEF5FC 100%);
+  background:var(--bg-canvas);
   border:1px solid #E2ECF5;
   border-radius:var(--radius-md);
   justify-content:flex-start;

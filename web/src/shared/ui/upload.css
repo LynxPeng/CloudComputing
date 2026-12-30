@@ -15,8 +15,8 @@
   accent-color:#086ac1;
 }
 .upload-meter progress::-webkit-progress-bar { background:#DCE8F2; border-radius:var(--radius-pill); }
-.upload-meter progress::-webkit-progress-value { background:linear-gradient(90deg, #086AC1 0%, #29A2FF 100%); border-radius:var(--radius-pill); }
-.upload-meter progress::-moz-progress-bar { background:linear-gradient(90deg, #086AC1 0%, #29A2FF 100%); border-radius:var(--radius-pill); }
+.upload-meter progress::-webkit-progress-value { background:var(--accent); border-radius:var(--radius-pill); }
+.upload-meter progress::-moz-progress-bar { background:var(--accent); border-radius:var(--radius-pill); }
 .upload-meter b { color:#086ac1; }
 .personal-upload { display:grid; gap:16px; margin-top:18px; overflow-wrap:anywhere; }
 .personal-upload p { margin:0; font-size:13px; color:var(--ink-secondary); }

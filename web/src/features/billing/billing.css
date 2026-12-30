@@ -38,7 +38,7 @@
 }
 .bill-grid small { font-size: 13px; color: var(--ink-muted); font-weight: 400; }
 .bill-page section:first-of-type .bill-grid > div:first-child {
-  background: linear-gradient(135deg, #E8F4FF 0%, #F4F9FF 100%);
+  background: var(--accent-soft);
   border-color: var(--accent-border);
 }
 .bill-page section:first-of-type .bill-grid > div:first-child strong { color: var(--accent); }
@@ -60,12 +60,12 @@
   border-radius: var(--radius-pill);
 }
 .bill-grid progress::-webkit-progress-value {
-  background: linear-gradient(90deg, #08765E 0%, #22BC96 100%);
+  background: var(--teal);
   border-radius: var(--radius-pill);
   transition: width 320ms var(--ease-smooth);
 }
 .bill-grid progress::-moz-progress-bar {
-  background: linear-gradient(90deg, #08765E 0%, #22BC96 100%);
+  background: var(--teal);
   border-radius: var(--radius-pill);
 }
 .bill-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin-top: 12px; }

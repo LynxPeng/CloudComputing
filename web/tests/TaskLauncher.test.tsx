@@ -146,6 +146,12 @@ function mockLauncherFetch(billing = true) {
   });
 }
 
+function choose(control: HTMLElement, optionName: string | RegExp) {
+  fireEvent.click(control);
+  const option = screen.getByRole('option', { name: optionName });
+  fireEvent.mouseDown(option);
+}
+
 describe('TaskLauncher & Composer interaction', () => {
   test('rejects duplicates, invalid values and oversized products before submitting a grid', () => {
     expect(combinations([{key:'learning_rate',values:'1e-4,0.0001'}]).error).toContain('重复');
@@ -164,8 +170,12 @@ describe('TaskLauncher & Composer interaction', () => {
     renderWithProviders(<TaskLauncher isAdmin={false} onClose={vi.fn()} onTaskCreated={created}
       onPipelineCreated={vi.fn()} preset={{stage:'sft', experimentId:'q',
         inputTasks:{model:'base'}, inputs:{dataset:'ver-ds-1'}}} />);
-    await screen.findByRole('option', {name:/#1 · 预训练/});
+    const modelCombo = await screen.findByLabelText(/基础模型 \/ 检查点/);
+    await waitFor(() => expect(modelCombo).toHaveTextContent(/#1 · 预训练/));
+    fireEvent.click(modelCombo);
+    expect(screen.getByRole('option', {name:/#1 · 预训练/})).toBeInTheDocument();
     expect(screen.queryByRole('option', {name:/#2 · 预训练|已运行/})).toBeNull();
+    fireEvent.click(modelCombo);
     fireEvent.click(screen.getByText('添加搜索参数'));
     fireEvent.change(screen.getByLabelText('学习率候选值'), {target:{value:'1e-4，2e-4'}});
     fireEvent.click(screen.getByText('添加搜索参数'));
@@ -189,8 +199,12 @@ describe('TaskLauncher & Composer interaction', () => {
     renderWithProviders(<TaskLauncher isAdmin={false} onClose={vi.fn()} onTaskCreated={created}
       onPipelineCreated={vi.fn()} preset={{stage:'sft', experimentId:'q',editTaskId:'edit',queueRevision:2,
         resources:{cpu_cores:3,memory_mib:2560,disk_mib:2048}, inputTasks:{model:'base'},inputs:{dataset:'ver-ds-1'}}} />);
-    await screen.findByRole('option', {name:/#1 · 预训练/});
+    const modelCombo = await screen.findByLabelText(/基础模型 \/ 检查点/);
+    await waitFor(() => expect(modelCombo).toHaveTextContent(/#1 · 预训练/));
+    fireEvent.click(modelCombo);
+    expect(screen.getByRole('option', {name:/#1 · 预训练/})).toBeInTheDocument();
     expect(screen.queryByRole('option', {name:/#4 ·/})).toBeNull();
+    fireEvent.click(modelCombo);
     expect(screen.queryByText('添加搜索参数')).toBeNull();
     fireEvent.click(screen.getByText('保存修改'));
     await waitFor(() => expect(created).toHaveBeenCalledWith('edit','q'));
@@ -280,10 +294,11 @@ describe('TaskLauncher & Composer interaction', () => {
     renderWithProviders(<TaskLauncher isAdmin={false} onClose={vi.fn()}
       onTaskCreated={vi.fn()} onPipelineCreated={vi.fn()} />);
     fireEvent.click(screen.getByText('七阶段模板'));
-    await screen.findByText(/tiny-raw-corpus/);
+    const source = await screen.findByLabelText(/原始数据集/);
+    fireEvent.click(source);
+    const opt = await screen.findByRole('option', { name: /tiny-raw-corpus/ });
+    fireEvent.mouseDown(opt);
     fireEvent.change(screen.getByLabelText('实验名称'), {target:{value:'Seven stages'}});
-    const source = screen.getByLabelText(/原始数据集/);
-    fireEvent.change(source, {target:{value:'ver:ver-raw-1'}});
     fireEvent.click(screen.getByText('全部七阶段'));
     await screen.findByLabelText('最大提示词长度');
     return { source, fetchMock };
@@ -293,14 +308,14 @@ describe('TaskLauncher & Composer interaction', () => {
     mockLauncherFetch();
     renderWithProviders(<TaskLauncher isAdmin={false} preset={{mode:'pipeline'}} onClose={vi.fn()}
       onTaskCreated={vi.fn()} onPipelineCreated={vi.fn()} />);
-    await screen.findByText(/tiny-raw-corpus/);
+    await screen.findByLabelText(/原始数据集/);
     expect(screen.getByText('保存草稿队列（共 7 个任务）')).toBeInTheDocument();
   });
 
   test('review reflects the resolved stage dependencies, dataset override, baseline and edited training steps', async () => {
     await openPipeline();
-    fireEvent.change(screen.getByLabelText(/对比基线模型/),{target:{value:'step:2'}});
-    fireEvent.change(screen.getAllByLabelText(/训练\/评估数据集/).at(-1)!, {target:{value:'ver:ver-ds-1'}});
+    choose(screen.getByLabelText(/对比基线模型/), /阶段 #3/);
+    choose(screen.getAllByLabelText(/训练\/评估数据集/).at(-1)!, /tiny-sft-data/);
     fireEvent.change(screen.getAllByLabelText('训练总步数')[0], {target:{value:'37'}});
     const rows = within(screen.getByRole('table', {name:'流水线核对'})).getAllByRole('row');
     expect(rows).toHaveLength(8);
@@ -318,7 +333,7 @@ describe('TaskLauncher & Composer interaction', () => {
   test('exact match evaluates the same plain prompts used for training without stale perplexity settings', async () => {
     const { fetchMock } = await openPipeline();
     fireEvent.click(screen.getByText('保留全部字段'));
-    fireEvent.change(screen.getByLabelText('评估指标'), {target:{value:'exact_match'}});
+    choose(screen.getByLabelText('评估指标'), /精确匹配/);
     fireEvent.change(screen.getByLabelText('评估提示模板'), {target:{value:'{prompt}'}});
     fireEvent.change(screen.getByLabelText('参考答案字段'), {target:{value:'target'}});
     fireEvent.change(screen.getByLabelText('最大生成 Token 数'), {target:{value:'4'}});
@@ -335,7 +350,7 @@ describe('TaskLauncher & Composer interaction', () => {
   test('invalid prompt templates cannot start a long queue before failing at evaluation', async () => {
     await openPipeline();
     fireEvent.click(screen.getByText('保留全部字段'));
-    fireEvent.change(screen.getByLabelText('评估指标'), {target:{value:'exact_match'}});
+    choose(screen.getByLabelText('评估指标'), /精确匹配/);
     fireEvent.change(screen.getByLabelText('评估提示模板'), {target:{value:'{prompt} {prompt}'}});
     fireEvent.click(screen.getByText(/保存草稿队列/));
     expect(await screen.findByRole('alert')).toHaveTextContent(/评估与交付.*\{prompt\}/);
@@ -345,10 +360,11 @@ describe('TaskLauncher & Composer interaction', () => {
     const { fetchMock } = await openPipeline();
     fireEvent.click(screen.getByText('保留全部字段'));
     const metric = screen.getByLabelText('评估指标');
+    fireEvent.click(metric);
     expect(screen.queryByRole('option',{name:/Python 评测/})).toBeNull();
-    fireEvent.change(metric, {target:{value:'f1'}});
-    fireEvent.change(screen.getByLabelText('F1 平均方式'), {target:{value:'macro'}});
-    fireEvent.change(metric, {target:{value:'bleu'}});
+    fireEvent.mouseDown(screen.getByRole('option', { name: /F1/ }));
+    choose(screen.getByLabelText('F1 平均方式'), /宏平均/);
+    choose(metric, /BLEU/);
     fireEvent.change(screen.getByLabelText('最高 n-gram 阶数'), {target:{value:'2'}});
     fireEvent.change(screen.getByLabelText('最多评估样本数'), {target:{value:'7'}});
     fireEvent.click(screen.getByText(/保存草稿队列/));
@@ -364,9 +380,9 @@ describe('TaskLauncher & Composer interaction', () => {
     await openPipeline();
     fireEvent.click(screen.getByText('保留全部字段'));
     const metric = screen.getByLabelText('评估指标');
-    fireEvent.change(metric, {target:{value:'gsm8k'}});
+    choose(metric, /GSM8K/);
     fireEvent.change(screen.getByLabelText('最大生成 Token 数'), {target:{value:'64'}});
-    fireEvent.change(metric, {target:{value:'ceval'}});
+    choose(metric, /C-Eval/);
     expect(screen.getByRole('radio',{name:'验证集'})).toBeChecked();
     expect(screen.getByLabelText('示例题数')).toBeVisible();
     expect(screen.queryByLabelText('最大生成 Token 数')).toBeNull();
@@ -376,8 +392,8 @@ describe('TaskLauncher & Composer interaction', () => {
 
   test('expanding a draft preserves the chosen source and leaves optional baseline unset', async () => {
     const { source, fetchMock } = await openPipeline();
-    expect(source).toHaveValue('ver:ver-raw-1');
-    expect(screen.getByLabelText(/对比基线模型/)).toHaveValue('');
+    expect(source).toHaveAttribute('data-value', 'ver:ver-raw-1');
+    expect(screen.getByLabelText(/对比基线模型/)).toHaveAttribute('data-value', '');
     fireEvent.click(screen.getByText('保留全部字段'));
     fireEvent.click(screen.getByText(/保存草稿队列/));
     const submit = await waitFor(() => {
@@ -393,13 +409,13 @@ describe('TaskLauncher & Composer interaction', () => {
     await openPipeline();
     const baseline = screen.getByLabelText(/对比基线模型/);
     const evaluationData = screen.getAllByLabelText(/训练\/评估数据集/).at(-1)!;
-    fireEvent.change(baseline,{target:{value:'step:3'}});
-    fireEvent.change(evaluationData,{target:{value:'ver:ver-ds-1'}});
+    choose(baseline, /阶段 #4/);
+    choose(evaluationData, /tiny-sft-data/);
     fireEvent.click(screen.getByRole('checkbox',{name:/分词与模型/}));
-    expect(baseline).toHaveValue('step:2');
-    expect(evaluationData).toHaveValue('ver:ver-ds-1');
+    expect(baseline).toHaveAttribute('data-value', 'step:2');
+    expect(evaluationData).toHaveAttribute('data-value', 'ver:ver-ds-1');
     fireEvent.click(screen.getByRole('checkbox',{name:/继续预训练/}));
-    expect(baseline).toHaveValue('');
+    expect(baseline).toHaveAttribute('data-value', '');
   });
 
   test('keeps GRPO defaults within the deployment budget and blocks excessive combined lengths', async () => {
@@ -424,13 +440,13 @@ describe('TaskLauncher & Composer interaction', () => {
     });
     expect(screen.getByText(/提示词.*生成.*128/)).toBeInTheDocument();
     expect(screen.getByText(/保存草稿队列/)).toBeDisabled();
-    fireEvent.change(screen.getAllByLabelText(/基础模型 \/ 检查点/)[3], {target:{value:'ver:ver-m-1'}});
+    choose(screen.getAllByLabelText(/基础模型 \/ 检查点/)[3], /tiny-gpt2/);
     expect(screen.getByText(/保存草稿队列/)).toBeEnabled();
   });
 
   test('does not silently submit a text-only mapping to a dependent instruction stage', async () => {
     const {source} = await openPipeline();
-    fireEvent.change(source,{target:{value:'ver:ver-raw-1'}});
+    expect(source).toHaveAttribute('data-value', 'ver:ver-raw-1');
     fireEvent.click(screen.getByText('纯文本 (text)'));
     fireEvent.click(screen.getByText(/保存草稿队列/));
     expect(await screen.findByRole('alert')).toHaveTextContent(/指令微调.*prompt.*completion/);
@@ -517,20 +533,37 @@ describe('TaskLauncher & Composer interaction', () => {
     renderWithProviders(<TaskLauncher isAdmin={false} preset={{stage:'evaluate'}} onClose={vi.fn()}
       onTaskCreated={vi.fn()} onPipelineCreated={vi.fn()} />);
     const metric = await screen.findByLabelText('评估指标');
-    await waitFor(() => expect(screen.getAllByRole('option',{name:/tiny-gpt2/})).toHaveLength(2));
+    const modelInput = screen.getByLabelText(/基础模型 \/ 检查点/);
+    const baselineInput = screen.getByLabelText(/对比基线模型/);
+    fireEvent.click(modelInput);
+    await screen.findByRole('option', { name: /tiny-gpt2/ });
     expect(screen.queryByRole('option',{name:/my-masked-bert/})).toBeNull();
-    fireEvent.change(metric, {target:{value:'masked_lm'}});
-    expect(screen.getAllByRole('option',{name:/my-masked-bert/})).toHaveLength(2);
-    expect(screen.queryByRole('option',{name:/tiny-gpt2/})).toBeNull();
-    fireEvent.change(metric, {target:{value:'gsm8k'}});
+    fireEvent.click(modelInput);
+    fireEvent.click(baselineInput);
+    expect(screen.getByRole('option',{name:/tiny-gpt2/})).toBeInTheDocument();
+    expect(screen.queryByRole('option',{name:/my-masked-bert/})).toBeNull();
+    fireEvent.click(baselineInput);
+    choose(metric, /掩码/);
+    for (const input of [modelInput, baselineInput]) {
+      fireEvent.click(input);
+      expect(screen.getByRole('option',{name:/my-masked-bert/})).toBeInTheDocument();
+      expect(screen.queryByRole('option',{name:/tiny-gpt2/})).toBeNull();
+      fireEvent.click(input);
+    }
+    choose(metric, /GSM8K/);
+    const datasetInput = screen.getByLabelText(/训练\/评估数据集/);
+    fireEvent.click(datasetInput);
     expect(screen.getByRole('option',{name:'GSM8K'})).toBeVisible();
+    fireEvent.click(datasetInput);
+    fireEvent.click(modelInput);
     expect(screen.queryByRole('option',{name:/my-masked-bert/})).toBeNull();
+    fireEvent.click(modelInput);
   });
 
   test('rejects incompatible objectives before starting a training queue', async () => {
     const {fetchMock} = await openPipeline();
     fireEvent.click(screen.getByText('保留全部字段'));
-    fireEvent.change(screen.getByLabelText('评估指标'),{target:{value:'masked_lm'}});
+    choose(screen.getByLabelText('评估指标'), /掩码/);
     fireEvent.click(screen.getByText(/保存草稿队列/));
     expect(await screen.findByRole('alert')).toHaveTextContent(/评估与交付.*双向/);
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/api/experiments'))).toBe(false);
@@ -553,12 +586,9 @@ describe('TaskLauncher & Composer interaction', () => {
     const datasetSelect = await screen.findByLabelText(/训练\/评估数据集/);
     const modelSelect = await screen.findByLabelText(/基础模型 \/ 检查点/);
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /tiny-sft-data/ })).toBeInTheDocument();
-    });
-
-    await user.selectOptions(datasetSelect, 'ver:ver-ds-1');
-    await user.selectOptions(modelSelect, 'ver:ver-m-1');
+    fireEvent.click(datasetSelect);
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /tiny-sft-data/ }));
+    choose(modelSelect, /tiny-gpt2/);
     const method = within(await screen.findByRole('radiogroup',{name:'训练方式'}));
     expect(screen.queryByLabelText('LoRA 秩')).not.toBeInTheDocument();
     await user.click(method.getByText('LoRA'));
@@ -615,14 +645,14 @@ describe('TaskLauncher & Composer interaction', () => {
       onPipelineCreated={vi.fn()} preset={{experimentId:'q'}}/>);
     fireEvent.click(screen.getByText('七阶段模板'));
     const input = await screen.findByLabelText(/原始数据集/);
-    await screen.findByText(/tiny-raw-corpus/);
-    fireEvent.change(input, {target:{value:'ver:ver-raw-1'}});
+    fireEvent.click(input);
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /tiny-raw-corpus/ }));
     const baseline = screen.getByLabelText(/对比基线模型/);
-    await waitFor(() => expect(within(baseline).getByRole('option',{name:/队列 #1/})).toBeInTheDocument());
     expect(screen.getByLabelText('当前队列')).toHaveAttribute('readonly');
     expect(screen.getByLabelText('当前队列')).toHaveValue('搜索');
     fireEvent.click(screen.getByText('保留全部字段'));
-    fireEvent.change(baseline,{target:{value:'task:base'}});
+    fireEvent.click(baseline);
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /队列 #1/ }));
     fireEvent.click(screen.getByText('加入当前队列（7 个任务）'));
     await waitFor(() => expect(created).toHaveBeenCalledWith('first','q'));
     const request = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/q/batch'));
@@ -649,10 +679,8 @@ describe('TaskLauncher & Composer interaction', () => {
 
     await user.type(await screen.findByLabelText('实验名称'), 'My E2E Pipeline');
     const sourceSelect = await screen.findByLabelText(/原始数据集/);
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /tiny-raw-corpus/ })).toBeInTheDocument();
-    });
-    await user.selectOptions(sourceSelect, 'ver:ver-raw-1');
+    fireEvent.click(sourceSelect);
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /tiny-raw-corpus/ }));
     await user.click(screen.getByText('保留全部字段'));
 
     const submitBtn = screen.getByRole('button', { name: /保存草稿队列/ });

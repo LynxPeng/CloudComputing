@@ -1,4 +1,5 @@
 import { RangeField, ToggleField } from '@/shared/ui/ParameterFields';
+import { SelectField } from '@/shared/ui/SelectField';
 import { estimateGptParameters, isImportStage } from '@/shared/domain/stages';
 import { formatParameters, isRecord, type Stage } from '@/shared/domain/types';
 import { HubFields, Rewards } from './HubFields';
@@ -90,15 +91,15 @@ export function TaskStageParams({
         {columns.length > 0 && <div className="form-grid-3">
           {Object.entries(fields).map(([key, value]) =>
             <label key={key} className="form-field"><span>输出 {key} 的来源</span>
-              <select required value={columns.includes(value) ? value : ''} onChange={event => {
-                const next = { ...fields, [key]:event.target.value };
-                if (!event.target.value) delete next[key];
+              <SelectField required value={columns.includes(value) ? value : ''} onChange={nextVal => {
+                const next = { ...fields, [key]:nextVal };
+                if (!nextVal) delete next[key];
                 onUpdate({fields:next});
               }}>
                 {!columns.includes(value) && <option value="" disabled>请选择原始字段</option>}
                 {columns.map(field => <option key={field} value={field}>{field}</option>)}
                 {Object.keys(fields).length > 1 && <option value="">移除此字段</option>}
-              </select>
+              </SelectField>
             </label>)}
         </div>}
       </div>
@@ -123,15 +124,15 @@ export function TaskStageParams({
         <div className="form-grid-4">
           <label className="form-field">
             <span>模型架构</span>
-            <select required value={current?.id ?? (custom ? 'custom' : '')}
-              onChange={e => {
-                const model = gallery.data?.architectures.find(m => m.id === e.target.value);
+            <SelectField required value={current?.id ?? (custom ? 'custom' : '')}
+              onChange={nextVal => {
+                const model = gallery.data?.architectures.find(m => m.id === nextVal);
                 if (model) onUpdate(modelSettings(model));
               }}>
               <option value="" disabled>请选择已上架架构</option>
               {custom && <option value="custom">{custom.family} · 自定义</option>}
               {models.map(m => <option value={m.id} key={m.id}>{m.name} · {m.family}</option>)}
-            </select>
+            </SelectField>
           </label>
           <RangeField label="注意力头数" min={1} max={16} step={1} value={heads}
             onChange={v => onUpdate({ shape: { ...shape, n_head: Number(v) } })} />

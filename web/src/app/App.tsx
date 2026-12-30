@@ -123,6 +123,7 @@ export function App() {
     parseMailLink(window.location.hash, portal) ? { status: 'signed-out', notice: '' } : { status: 'checking' },
   );
   const [tab, setTab] = useState<AppTab>(initial.tab);
+  const [navDir, setNavDir] = useState<-1 | 0 | 1>(0);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [launchPreset, setLaunchPreset] = useState<LaunchPreset | null>(null);
@@ -130,12 +131,22 @@ export function App() {
   const [focusTask, setFocusTask] = useState<{ taskId?: string; experimentId?: string; queue?: boolean } | null>(null);
 
   const selectTab = useCallback((next: AppTab) => {
-    const page = pages[portal].find((item) => item.tab === next);
-    if (!page) return;
+    const list = pages[portal];
+    const nextIdx = list.findIndex((item) => item.tab === next);
+    if (nextIdx < 0) return;
+    const page = list[nextIdx];
     if (window.location.pathname !== page.path) {
       window.history.pushState(null, '', page.path);
     }
-    setTab(next);
+    setTab((prev) => {
+      const prevIdx = list.findIndex((item) => item.tab === prev);
+      if (prevIdx >= 0 && nextIdx !== prevIdx) {
+        setNavDir(nextIdx > prevIdx ? 1 : -1);
+      } else {
+        setNavDir(0);
+      }
+      return next;
+    });
   }, []);
 
   // Warm the primary workspace chunks during browser idle time after sign-in so
@@ -291,8 +302,17 @@ export function App() {
 
   const openLauncher = useCallback((nextPreset: LaunchPreset = { mode: 'task' }, origin?: AssetVersion) => {
     if (origin?.kind) setFocusAsset({ kind: origin.kind, assetId: origin.asset_id, versionId: origin.id });
+    setNavDir(0);
     setLaunchPreset(nextPreset);
   }, []);
+
+  const closeLauncher = useCallback(() => {
+    setNavDir(0);
+    if (launchPreset?.experimentId) {
+      setFocusTask({ experimentId: launchPreset.experimentId, taskId: launchPreset.editTaskId });
+    }
+    setLaunchPreset(null);
+  }, [launchPreset]);
 
   if (session.status === 'checking') {
     return (
@@ -320,6 +340,13 @@ export function App() {
   }
 
   const preset = launchPreset;
+  const launchTitle = preset?.mode === 'pipeline'
+    ? '七阶段队列模板'
+    : preset?.editTaskId
+      ? '编辑草稿任务'
+      : preset?.experimentId
+        ? '添加队列任务'
+        : '发起任务';
   const assetKind: AssetKind = tab === 'datasets' ? 'dataset' : tab === 'reports' ? 'report' : 'model';
   const matchedAssetFocus = focusAsset?.kind === assetKind ? focusAsset : undefined;
 
@@ -329,13 +356,16 @@ export function App() {
         account={account}
         tab={tab}
         requestedTab={tab}
+        navDir={navDir}
         pending={false}
         launching={!!launchPreset}
+        launchTitle={launchTitle}
         loggingOut={loggingOut}
         navigate={navigate}
         prefetchTab={prefetchTabChunk}
         prefetchLauncher={prefetchLauncherChunk}
         openLauncher={openLauncher}
+        closeLauncher={closeLauncher}
         handleLogout={handleLogout}
       >
         <Suspense fallback={<RouteSkeleton />}>
@@ -345,10 +375,7 @@ export function App() {
                 currentUserId={account.id}
                 isAdmin={isAdmin}
                 preset={preset}
-                onClose={() => {
-                  if (preset.experimentId) setFocusTask({ experimentId: preset.experimentId, taskId: preset.editTaskId });
-                  setLaunchPreset(null);
-                }}
+                onClose={closeLauncher}
                 onTaskCreated={(taskId, expId) => openTask(taskId, expId)}
                 onPipelineCreated={(created) => {
                   setLaunchPreset(null);

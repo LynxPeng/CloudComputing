@@ -50,7 +50,7 @@ export function TaskLauncher({
             </button>
           </div>}
           <button type="button" className="btn-secondary" onClick={onClose}>
-            返回
+            取消并返回
           </button>
         </div>
       </div>

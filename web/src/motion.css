@@ -4,7 +4,7 @@
   inset: auto 8px 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: linear-gradient(90deg, #086AC1 0%, #29A2FF 100%);
+  background: var(--blue);
   transform-origin: left;
   pointer-events: none;
   visibility: hidden;
@@ -17,20 +17,36 @@
 }
 .detail-loading { padding: 24px; text-align: center; }
 
-@keyframes content-in {
-  from {
-    opacity: 0.72;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@keyframes soft-fade {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-from-right {
+  from {
+    opacity: 0.35;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-from-left {
+  from {
+    opacity: 0.35;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes bars-in {
@@ -72,12 +88,6 @@
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
-@keyframes heading-settle {
-  0% { opacity: 0.4; transform: translateY(4px); }
-  65% { opacity: 1; transform: translateY(-1px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   :root {
     --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
@@ -93,23 +103,25 @@
     animation: route-progress-slide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
-  /* Crisp page & card entrance */
-  .app-shell > :is(.overview-page, .admin-shell, .profile-page, .workspace),
+  /* Synchronized horizontal page switch matching the sliding top nav indicator */
+  .app-shell[data-nav-dir="1"] > :is(.overview-page, .admin-shell, .profile-page, .workspace) {
+    animation: slide-from-right 200ms var(--ease-enter);
+  }
+
+  .app-shell[data-nav-dir="-1"] > :is(.overview-page, .admin-shell, .profile-page, .workspace) {
+    animation: slide-from-left 200ms var(--ease-enter);
+  }
+
+  .app-shell[data-nav-dir="0"] > :is(.overview-page, .admin-shell, .profile-page, .workspace),
   .login-surface {
-    animation: content-in 210ms var(--ease-enter);
+    animation: soft-fade 160ms ease-out;
   }
 
   .auth-checking, .detail-loading, .hero-empty-card {
     animation: fade-in 120ms ease-out;
   }
 
-  .overview-page h1,
-  .gallery h1,
-  .bill-page h1,
-  .launcher-page h1 {
-    animation: heading-settle 280ms var(--ease-enter);
-  }
-
+  /* In-page detail & sub-tab transitions: crisp cross-fade without vertical floating */
   .login-surface > :is(.ant-form, .auth-instruction, .ant-alert),
   .profile-page :is(.ant-form-item, .ant-alert),
   .stage-pills-bar + .form-grid-2 > .form-field,
@@ -118,15 +130,12 @@
   .infrastructure-page > .section-tabs ~ :is(.panel, .overview-columns),
   .task-detail,
   .asset-detail:not(:empty),
-  .mt-info {
-    animation: content-in 180ms var(--ease-enter);
-  }
-
+  .mt-info,
   .login-header p,
   .task-details-tabs .ant-tabs-tabpane-active,
   .lineage-panel,
   .provenance-details[open] > :not(summary) {
-    animation: fade-in 180ms ease-out;
+    animation: soft-fade 160ms ease-out;
   }
 
   /* Live running indicator pulse */
@@ -227,7 +236,7 @@
   /* Staggered bar reveal */
   .activity-bar {
     animation: bars-in 380ms var(--ease-enter);
-    transition: transform 260ms var(--ease-enter), filter 220ms ease, box-shadow 220ms ease;
+    transition: transform 260ms var(--ease-enter), background-color 220ms ease;
   }
 
   .meter-track > span {

@@ -1,4 +1,5 @@
 import { ChoiceField, RangeField, ToggleField } from '@/shared/ui/ParameterFields';
+import { SelectField } from '@/shared/ui/SelectField';
 import { useEffect, useRef, useState } from 'react';
 import { api, post } from '@/shared/api/client';
 import { benchmarkFields, defaultWeights, metricLabels, scoreLabels, usesGeneration } from '@/shared/domain/evaluation';
@@ -88,10 +89,10 @@ export function EvaluationFields({config, isAdmin, onUpdate}: Props) {
       options={{test:'测试集', validation:'验证集', ...(!benchmark && {train:'训练集'})}}
       onChange={split => onUpdate({split})} />
     <label className="form-field"><span>评估指标</span>
-      <select value={metric} onChange={e => changeMetric(e.target.value)}>
+      <SelectField value={metric} onChange={changeMetric}>
         {Object.entries(metricLabels).map(([key,label]) => (key !== 'python' || isAdmin) &&
           <option key={key} value={key}>{label}</option>)}
-      </select>
+      </SelectField>
     </label>
     {numberField('max_samples','最多评估样本数',1,1000000)}
     {benchmark && <>
@@ -101,10 +102,10 @@ export function EvaluationFields({config, isAdmin, onUpdate}: Props) {
       {metric === 'gsm8k' && <>
         {numberField('max_new_tokens','最大生成 Token 数',1,4095,64)}
         <label className="form-field"><span>最终答案提取</span>
-          <select value={String(config.answer_extraction ?? 'strict')} onChange={e => onUpdate({answer_extraction:e.target.value})}>
+          <SelectField value={String(config.answer_extraction ?? 'strict')} onChange={v => onUpdate({answer_extraction:v})}>
             <option value="strict">#### 后的数值或单独数值</option>
             <option value="last_number">无 #### 时取最后一个数值</option>
-          </select>
+          </SelectField>
         </label>
       </>}
       <p className="muted text-xs">需要 {benchmark.join('、')} 字段。
@@ -135,18 +136,18 @@ export function EvaluationFields({config, isAdmin, onUpdate}: Props) {
       <p className="muted text-xs">模板须包含一个 <code>{'{prompt}'}</code>。请与训练时的提问格式保持一致，包括换行。</p>
     </>}
     {metric === 'f1' && <label className="form-field"><span>F1 平均方式</span>
-      <select value={String(config.f1_average ?? 'token')}
-        onChange={e => onUpdate({f1_average:e.target.value, lowercase:undefined, tokenization:undefined})}>
+      <SelectField value={String(config.f1_average ?? 'token')}
+        onChange={v => onUpdate({f1_average:v, lowercase:undefined, tokenization:undefined})}>
         <option value="token">问答 · 词元重叠</option><option value="macro">分类 · 宏平均</option>
         <option value="micro">分类 · 微平均</option><option value="weighted">分类 · 按类别样本数加权</option>
-      </select>
+      </SelectField>
     </label>}
     {metric === 'bleu' && numberField('bleu_order','最高 n-gram 阶数',1,4,4)}
     {(['bleu','rouge'].includes(metric) || (metric === 'f1' && (config.f1_average ?? 'token') === 'token')) && <>
       <label className="form-field"><span>评测分词</span>
-        <select value={String(config.tokenization ?? 'auto')} onChange={e => onUpdate({tokenization:e.target.value})}>
+        <SelectField value={String(config.tokenization ?? 'auto')} onChange={v => onUpdate({tokenization:v})}>
           <option value="auto">中英文自动切分</option><option value="char">逐字符</option><option value="whitespace">按空白切分</option>
-        </select>
+        </SelectField>
       </label>
       <ToggleField label="忽略大小写" checked={config.lowercase === true}
         onChange={lowercase => onUpdate({lowercase})} />

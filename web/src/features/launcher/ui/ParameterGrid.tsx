@@ -1,5 +1,6 @@
 import { Button } from 'antd';
 import { credits, type ResourcePlan } from '@/shared/domain/resources';
+import { SelectField } from '@/shared/ui/SelectField';
 
 const fields = {
   learning_rate: ['学习率', 0, 1, '1e-5, 3e-5, 1e-4'],
@@ -50,9 +51,9 @@ export function ParameterGrid({ axes, onChange, variants }: {
         <div key={i} className="grid-axis">
           <label className="form-field">
             <span>搜索参数 {i + 1}</span>
-            <select value={key} onChange={e => onChange(axes.map((a,j) => i === j ? {key:e.target.value as Field, values:''} : a))}>
+            <SelectField value={key} onChange={nextKey => onChange(axes.map((a,j) => i === j ? {key:nextKey as Field, values:''} : a))}>
               {keys.map(k => <option key={k} disabled={k !== key && axes.some(a => a.key === k)} value={k}>{fields[k][0]}</option>)}
-            </select>
+            </SelectField>
           </label>
           <label className="form-field">
             <span>{fields[key][0]}候选值</span>

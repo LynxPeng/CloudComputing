@@ -8,6 +8,7 @@ import type { Source } from '@/shared/api/gallery';
 import { uploadFile, uploads, type Upload } from '@/shared/api/chunkUpload';
 import type { Progress } from '@/shared/api/chunkUpload';
 import { UploadMeter as Meter } from '@/shared/ui/UploadMeter';
+import { SelectField } from '@/shared/ui/SelectField';
 import './admin.css';
 
 type Entry = {
@@ -78,11 +79,12 @@ function Editor({draft,catalog,close,done}: {
       </label>
       {model ? <>
         <div className="gallery-inputs">
+          <input type="hidden" name="engine" value={engine} />
           <label className="form-field"><span>架构实现</span>
-            <select name="engine" value={engine} onChange={event => setEngine(event.target.value)}>
+            <SelectField value={engine} onChange={setEngine}>
               {Object.entries(catalog.engines).map(([key,value]) =>
                 <option key={key} value={key}>{value}{key === 'bert' && ' · 因果解码'}{key === 'bert_mlm' && ' · 双向掩码'}</option>)}
-            </select>
+            </SelectField>
           </label>
           {sizes.map(([key,label,min,max]) => <label key={key} className="form-field"><span>{label}</span>
             <input type="number" name={key} min={key === 'vocab_size' && engine === 'bert_mlm' ? 263 : min}
@@ -199,9 +201,9 @@ export default function GalleryAdmin() {
           <div className="gallery-controls">
             <label><SearchOutlined /><input type="search" aria-label="搜索广场条目" placeholder="搜索名称或说明" value={search}
               onChange={e => setSearch(e.target.value)} /></label>
-            <select value={filter} aria-label="上架状态" onChange={e => setFilter(e.target.value)}>
+            <SelectField value={filter} aria-label="上架状态" className="gallery-filter-select" onChange={setFilter}>
               <option value="all">全部状态</option><option value="published">已上架</option><option value="hidden">未上架</option>
-            </select>
+            </SelectField>
           </div>
         </div>
         <div className="table-wrap"><table className="data-table">
