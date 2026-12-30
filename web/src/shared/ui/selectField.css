@@ -41,7 +41,7 @@
 
 .tc-select-trigger:hover:not(:disabled) {
   border-color: #6AA7DF;
-  background: #FCFDFE;
+  background: #FAFAFB;
 }
 
 .tc-select.is-open .tc-select-trigger,
@@ -127,7 +127,7 @@
 .tc-select-section + .tc-select-section {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px solid #ECF2F7;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .tc-select-group-label {

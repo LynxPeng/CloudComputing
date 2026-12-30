@@ -151,7 +151,7 @@
   overflow: auto;
   cursor: grab;
   overscroll-behavior: contain;
-  background: radial-gradient(circle, rgba(138, 164, 189, 0.28) 1px, transparent 1px) 0 0 / 18px 18px, #FAFCFE;
+  background: radial-gradient(circle, rgba(156, 163, 175, 0.3) 1px, transparent 1px) 0 0 / 18px 18px, #FAFAFB;
 }
 .mt-viewport:active {
   cursor: grabbing;
@@ -255,7 +255,7 @@
   border-radius: 50%;
   background: #fff;
   border: 3px solid var(--branch);
-  box-shadow: 0 0 0 3px #FAFCFE;
+  box-shadow: 0 0 0 3px #FAFAFB;
   transition:
     box-shadow 220ms var(--ease-smooth),
     transform 220ms var(--ease-spring);

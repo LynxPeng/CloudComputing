@@ -17,7 +17,7 @@
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--bg-canvas);
-  border: 1px solid rgba(220, 230, 240, 0.75);
+  border: 1px solid var(--border-subtle);
   transition: background-color var(--dur-hover) var(--ease-smooth), border-color var(--dur-hover) var(--ease-smooth);
 }
 .bill-grid > div:hover {
@@ -51,12 +51,12 @@
   margin-top: 10px;
   border: none;
   border-radius: var(--radius-pill);
-  background: #DFEAEE;
+  background: var(--bg-subtle);
   overflow: hidden;
   accent-color: var(--teal);
 }
 .bill-grid progress::-webkit-progress-bar {
-  background: #DCE8F2;
+  background: var(--bg-subtle);
   border-radius: var(--radius-pill);
 }
 .bill-grid progress::-webkit-progress-value {

@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -3 623 116" role="img" aria-label="TrainCloud">
   <title>TrainCloud</title>
   <g transform="translate(0 5)">
-    <path fill="#29A2FF" d="M3 27Q3 17 13 17C49 17 36 58 69 58H95V65Q95 77 83 77H69C24 77 34 36 3 36Z"/>
+    <path fill="#1884DF" d="M3 27Q3 17 13 17C49 17 36 58 69 58H95V65Q95 77 83 77H69C24 77 34 36 3 36Z"/>
     <path fill="#086AC1" d="M3 45C29 48 19 78 57 84H27C13 84 3 74 3 60Z"/>
-    <circle cx="77" cy="31" r="16" fill="#FF686D"/>
+    <circle cx="77" cy="31" r="16" fill="#E03D4A"/>
   </g>
   <g transform="translate(-46 0)" fill="#142D46">
     <path d="M177.67 31.46V20.61H232.68V31.46H211.68V89.0H198.72V31.46Z"/>

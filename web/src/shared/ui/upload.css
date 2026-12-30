@@ -10,11 +10,11 @@
   margin:7px 0;
   border:none;
   border-radius:var(--radius-pill);
-  background:#DCE8F2;
+  background:var(--bg-subtle);
   overflow:hidden;
   accent-color:#086ac1;
 }
-.upload-meter progress::-webkit-progress-bar { background:#DCE8F2; border-radius:var(--radius-pill); }
+.upload-meter progress::-webkit-progress-bar { background:var(--bg-subtle); border-radius:var(--radius-pill); }
 .upload-meter progress::-webkit-progress-value { background:var(--accent); border-radius:var(--radius-pill); }
 .upload-meter progress::-moz-progress-bar { background:var(--accent); border-radius:var(--radius-pill); }
 .upload-meter b { color:#086ac1; }
@@ -22,7 +22,7 @@
 .personal-upload p { margin:0; font-size:13px; color:var(--ink-secondary); }
 .personal-upload .form-field { margin:0; min-width:0; }
 .personal-upload input[type=file] { height:auto; padding:10px; width:100%; }
-.personal-upload section { padding:14px 16px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:#f7fafe; display:grid; gap:10px; }
+.personal-upload section { padding:14px 16px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--bg-canvas); display:grid; gap:10px; }
 .personal-upload footer { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
 .personal-upload footer span:first-child { margin-right:auto; }
 .personal-upload footer > button:first-child:last-child { margin-left:auto; }

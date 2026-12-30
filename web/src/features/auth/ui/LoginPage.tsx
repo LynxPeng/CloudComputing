@@ -9,6 +9,7 @@ import { accountError, EmailField, NewPasswordFields, UsernameField } from '@/sh
 import { activateAccount, confirmEmailChange, loginAccount, registerAccount } from '../api/authApi';
 import { readPendingRegistration, savePendingRegistration } from '../model/pendingRegistration';
 import { ActivationSent } from './ActivationSent';
+import { LoginGridCanvas } from './LoginGridCanvas';
 
 const RegistrationCaptcha = lazy(() =>
   import('./RegistrationCaptcha').then((module) => ({ default: module.RegistrationCaptcha })),
@@ -169,6 +170,7 @@ export function LoginPage({
 
   return (
     <main className="login-stage">
+      <LoginGridCanvas />
       <section ref={panel} className="login-surface" aria-labelledby="login-title">
         <div className="login-backdrop" aria-hidden="true" />
         <header className="login-header">
