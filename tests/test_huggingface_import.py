@@ -46,5 +46,12 @@ class HubImportTests(unittest.TestCase):
             self.assertEqual(load.call_args.kwargs['revision'], 'a'*40)
             self.assertEqual(result['counts']['train'], 2)
             self.assertTrue(result['source']['truncated']['train'])
+            from traincloud.output_validation import commit_output, verify_output
+            args = root, output, 'import-dataset', {}, result, {}
+            commit_output(*args)
+            verify_output(*args)
+            (output / "dataset" / "source.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                verify_output(*args)
             self.assertEqual((output/'dataset'/'validation.jsonl').read_text(), '')
             self.assertIn('"text": "one"',(output/'dataset'/'train.jsonl').read_text())

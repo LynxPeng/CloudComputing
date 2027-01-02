@@ -18,9 +18,9 @@ from traincloud import catalog, infrastructure, model_lineage, tenancy
 from traincloud.database import task_graph, virtual_output
 from traincloud.auth_api import DownloadAccount, SignedIn
 from traincloud.artifacts import artifact_path
-from traincloud.model_import import MODEL_FILE
+from traincloud.model_import import model_files
 from traincloud.jobs import ContainerResources, GPU_STAGES, TaskResources, default_resources
-from traincloud.workflow import STAGES, StageRequest, uses_python_reward
+from traincloud.workflow import STAGES, StageRequest
 
 
 router = APIRouter(prefix="/api")
@@ -229,10 +229,18 @@ def list_versions(request: Request, account: SignedIn, kind: Literal["dataset", 
 
 @router.get("/asset-versions/{version_id}")
 def version_detail(version_id: UUID, request: Request, account: SignedIn):
-    with request.app.state.database.connect() as connection:
-        row = catalog.version(connection, version_id, account.owner_scope)
+    db = request.app.state.database
+    with db.connect() as connection:
+        row = catalog.version(connection, version_id, account.owner_scope, internal=True)
         if row is None:
             raise HTTPException(404, "Asset version not found")
+        if row["can_full_resume"]:
+            source = db._scoped_run(connection, row["source_run_id"], account.owner_scope)
+            try:
+                catalog.require_resume(row, source)
+            except ValueError:
+                row["can_full_resume"] = False
+        row.pop("storage_path")
         snapshot = row["metadata"].get("input_versions", {})
         row["producer_inputs"] = {slot: item for slot, ref in snapshot.items()
                                   if (item := catalog.version(connection, UUID(ref), account.owner_scope)) is not None}
@@ -300,12 +308,10 @@ def download_version(version_id: UUID, request: Request, account: DownloadAccoun
         return FileResponse(path, media_type="application/json", filename=f"report-{version_id}.json")
     if not path.is_dir():
         raise HTTPException(409, "Model directory is unavailable")
-    files = sorted(item for item in path.iterdir()
-                   if item.is_file() and not item.is_symlink() and MODEL_FILE.fullmatch(item.name))
-    names = {item.name for item in files}
-    if ("config.json" not in names or not any(name.endswith(".safetensors") for name in names)
-            or not names & {"tokenizer.json", "tokenizer.model", "vocab.json"}):
-        raise HTTPException(409, "Model weights, configuration or tokenizer files are unavailable")
+    try:
+        files = model_files(path)
+    except (OSError, ValueError) as error:
+        raise HTTPException(409, "Model weights, configuration or tokenizer files are unavailable") from error
     temporary = TemporaryDirectory(prefix="traincloud-download-")
     try:
         archive_path = Path(temporary.name) / "model.tar.gz"
@@ -324,9 +330,7 @@ def create_experiment(payload: CreateExperimentRequest, request: Request, accoun
     db = request.app.state.database
     with db.connect() as connection:
         experiment = db.create_experiment_row(connection, payload.name, account.id)
-        created = []
-        for item in payload.tasks:
-            created.append(_insert_validated_task(connection, db, item, account, experiment["id"], prior_tasks=created))
+        created = _insert_batch(connection, db, payload.tasks, account, experiment["id"])
         return {**experiment, "revision": len(created), "tasks": created}
 
 
@@ -358,6 +362,7 @@ def list_tasks(request: Request, account: SignedIn, limit: int = Query(50, ge=1,
 
 @router.get("/tasks/{task_id}")
 def task_detail(task_id: UUID, request: Request, account: SignedIn):
+    """失败或取消的训练任务返回 can_retry_resume，表示最新登记快照当前是否能完整恢复。"""
     db = request.app.state.database
     with db.connect() as connection:
         row = db._scoped_run(connection, task_id, account.owner_scope)
@@ -366,6 +371,12 @@ def task_detail(task_id: UUID, request: Request, account: SignedIn):
         row["experiment_id"] = row.pop("pipeline_id")
         row["inputs"] = catalog.task_inputs(connection, task_id)
         row["outputs"] = catalog.task_outputs(connection, task_id)
+        if row["status"] in {"failed", "canceled"} and row["stage"] in catalog.TRAINING_STAGES:
+            try:
+                catalog.retry_checkpoint(connection, row)
+                row["can_retry_resume"] = True
+            except ValueError:
+                row["can_retry_resume"] = False
         row["virtual_output"] = virtual_output(row, next((
             out["id"] for out in row["outputs"] if row["status"] == "succeeded"
             and out["source_attempt"] == row["attempt"] and out["format"] == catalog.OUTPUTS[row["stage"]][1]
@@ -420,10 +431,19 @@ def append_batch(experiment_id: UUID, payload: QueueBatch, request: Request, acc
     db = request.app.state.database
     with db.connect() as conn:
         lock_draft(conn, db, experiment_id, account)
-        created = []
-        for item in payload.tasks:
+        return {"tasks": _insert_batch(conn, db, payload.tasks, account, experiment_id)}
+
+
+def _insert_batch(conn, db, tasks, account, experiment_id):
+    created = []
+    for index, item in enumerate(tasks):
+        try:
             created.append(_insert_validated_task(conn, db, item, account, experiment_id, prior_tasks=created))
-        return {"tasks": created}
+        except HTTPException as error:
+            if error.status_code == 422:
+                raise HTTPException(422, f"tasks[{index}]: {error.detail}") from error
+            raise
+    return created
 
 
 def draft_task(conn, db, experiment_id, task_id, account, revision):
@@ -508,8 +528,16 @@ def _insert_validated_task(connection, db, payload, account, experiment_id=None,
             raise HTTPException(422, "Output asset kind does not match the stage")
     if not payload.resume_checkpoint_id:
         inputs, upstream = resolve_inputs(connection, db, payload, account.owner_scope, experiment_id, prior_tasks)
-    if account.role != "admin" and uses_python_reward(StageRequest(stage=payload.stage, config=config)):
-        raise HTTPException(403, "Python reward execution requires administrator access")
+    if payload.stage == "grpo" and any(item["type"] == "python" for item in config["rewards"]):
+        if account.role != "admin" or os.getenv("ALLOW_PYTHON_REWARDS") != "true":
+            raise HTTPException(403, "Python reward execution requires administrator access and an enabled deployment")
+        from traincloud.rewards import plugin_entry
+        for index, item in enumerate(config["rewards"]):
+            if item["type"] == "python":
+                try:
+                    plugin_entry(Path(os.getenv("ARTIFACT_ROOT", "/artifacts")), item)
+                except (ValueError, SyntaxError, OSError) as exc:
+                    raise HTTPException(422, f"rewards[{index}]: invalid plugin_id or function") from exc
     if payload.stage == "evaluate" and config.get("metric") == "python":
         if account.role != "admin" or os.getenv("ALLOW_PYTHON_METRICS") != "true":
             raise HTTPException(403, "Python evaluation requires an enabled deployment and administrator access")
@@ -574,14 +602,16 @@ def resolve_inputs(connection, db, payload, owner_id, experiment_id, prior_tasks
 def resume_inputs(connection, db, payload, account):
     if payload.inputs or payload.config:
         raise HTTPException(422, "Full resume reuses the saved training inputs and configuration")
-    checkpoint = catalog.version(connection, payload.resume_checkpoint_id, account.owner_scope)
+    checkpoint = catalog.version(connection, payload.resume_checkpoint_id, account.owner_scope, internal=True)
     if checkpoint is None:
         raise HTTPException(404, "Checkpoint not found")
     if checkpoint["format"] != "checkpoint":
         raise HTTPException(422, "Full resume requires a checkpoint version")
-    if not checkpoint["can_full_resume"]:
-        raise HTTPException(422, "Checkpoint cannot resume: original training inputs or remaining steps are unavailable")
     source = db._scoped_run(connection, checkpoint["source_run_id"], account.owner_scope)
+    try:
+        catalog.require_resume(checkpoint, source)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     if source["stage"] != payload.stage:
         raise HTTPException(422, "Full resume requires the original training stage")
     snapshot = checkpoint["metadata"]["input_versions"]

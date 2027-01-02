@@ -6,12 +6,14 @@ import os
 import signal
 import time
 from pathlib import Path
+from urllib3.exceptions import HTTPError
 
 from kubernetes import client, config
 from kubernetes.client.exceptions import ApiException
 from psycopg.types.json import Jsonb
 
 from traincloud.artifacts import run_directory, write_json
+from traincloud.output_validation import verify_output
 from traincloud import catalog, tenancy
 from traincloud.database import Database
 from traincloud.jobs import (CPU_STAGES, GPU_STAGES, JobSettings, TaskResources,
@@ -35,6 +37,8 @@ class Controller:
             runs = connection.execute(
                 """SELECT id FROM run r WHERE status = 'canceling' OR (stage = ANY(%s)
                     AND status IN ('waiting', 'submitted', 'pending', 'running')
+                    AND NOT EXISTS (SELECT FROM reconcile_retry d WHERE d.run_id=r.id
+                                    AND d.attempt=r.attempt AND d.next_at>now())
                     AND (status <> 'waiting' OR NOT EXISTS (
                         SELECT FROM run_task_input i JOIN run p ON p.id=i.source_run_id
                         WHERE i.run_id=r.id AND p.status <> 'succeeded'
@@ -49,7 +53,7 @@ class Controller:
                 return
             try:
                 self.reconcile(run["id"])
-            except (ApiException, OSError, ValueError):
+            except (ApiException, HTTPError, OSError, ValueError):
                 log.exception("Could not reconcile run %s", run["id"])
 
     def reconcile(self, run_id):
@@ -72,12 +76,18 @@ class Controller:
                 """SELECT *, EXISTS (SELECT 1 FROM training_usage u WHERE u.run_id=run.id
                      AND u.attempt=run.attempt AND u.settled_at IS NULL) AS reserved FROM run WHERE id = %s
                    AND status IN ('waiting', 'submitted', 'pending', 'running', 'canceling')
+                   AND (status='canceling' OR NOT EXISTS (
+                       SELECT FROM reconcile_retry d WHERE d.run_id=run.id AND d.attempt=run.attempt AND d.next_at>now()
+                   ))
                    FOR UPDATE SKIP LOCKED""", (run_id,),
             ).fetchone()
             if run is None:
                 return
             if run["status"] != "waiting":
-                catalog.register_checkpoints(connection, self.root, run)
+                try:
+                    catalog.register_checkpoints(connection, self.root, run)
+                except OSError:
+                    log.warning("Checkpoint directory unavailable for %s", run_id, exc_info=True)
             if run["status"] == "canceling":
                 self.cancel(connection, run)
                 return
@@ -138,17 +148,26 @@ class Controller:
                 except ValueError as error:
                     self.update(connection, run_id, "failed", message=str(error))
                     return
-                write_json(directory / "request.json", {
-                    "stage": run["stage"], "config": run["config"],
-                    "inputs": inputs,
-                    "resume_checkpoint": resume,
-                })
+                try:
+                    write_json(directory / "request.json", {
+                        "stage": run["stage"], "config": run["config"],
+                        "inputs": inputs,
+                        "resume_checkpoint": resume,
+                    })
+                except OSError as error:
+                    self.defer(connection, run, "request", f"写入任务清单失败（{type(error).__name__}）")
+                    return
                 try:
                     job = self.batch.create_namespaced_job(namespace, job_spec, _request_timeout=10)
-                except ApiException as error:
-                    if error.status not in {400, 422}:
-                        raise  # Unknown outcome or transient failure: reconcile the same reservation.
-                    self.update(connection, run_id, "failed", message=f"Kubernetes rejected Job ({error.status})")
+                except (ApiException, HTTPError, OSError) as error:
+                    status = getattr(error, "status", None)
+                    if status in {400, 401, 404, 405, 413, 415, 422}:
+                        self.update(connection, run_id, "failed", message=f"Kubernetes rejected Job ({status})")
+                    elif status in {403, 429}:
+                        self.defer(connection, run, "denied", f"Kubernetes 拒绝创建 Job ({status})")
+                    else:
+                        # Timeout, conflict or server error: never give away a possibly live Job's quota.
+                        self.defer(connection, run, "unknown", f"Job 创建结果待核对 ({status or '连接异常'})")
                     return
                 self.update(connection, run_id, "submitted", uid=job.metadata.uid)
                 return
@@ -172,11 +191,10 @@ class Controller:
                     result = json.loads(result_path.read_text(encoding="utf-8"))
                     if not isinstance(result, dict):
                         raise ValueError("Result must be a JSON object")
+                    verify_output(self.root, directory, run["stage"], run["config"], result,
+                                  catalog.worker_inputs(connection, run_id))
                 except (OSError, ValueError) as error:
-                    self.update(connection, run_id, "failed", uid, f"Invalid result manifest: {error}")
-                    return
-                if not result.get(catalog.OUTPUTS[run["stage"]][2]):
-                    self.update(connection, run_id, "failed", uid, "任务未提交预期产物")
+                    self.defer(connection, run, "output", f"产物校验失败：{error}", uid)
                     return
                 catalog.register_result(connection, run, result)
                 self.update(connection, run_id, "succeeded", uid, result=result)
@@ -222,8 +240,27 @@ class Controller:
             ), _request_timeout=10)
         self.update(connection, run_id, "canceling", job.metadata.uid)
 
+    def defer(self, connection, run, reason, message, uid=None):
+        previous = connection.execute(
+            "SELECT failures FROM reconcile_retry WHERE run_id=%s AND attempt=%s AND reason=%s",
+            (run["id"], run["attempt"], reason)).fetchone()
+        failures = previous["failures"] + 1 if previous else 1
+        if reason != "unknown" and failures >= 3:
+            self.update(connection, run["id"], "failed", uid, f"{message}，连续 {failures} 次失败")
+            return
+        delay = 2 ** min(failures + 1, 6)
+        if failures >= 3:
+            log.warning("Job outcome still unknown for %s after %d checks", run["id"], failures)
+        self.update(connection, run["id"], "running" if uid else "waiting", uid,
+                    f"{message}，第 {failures} 次，{delay} 秒后复查")
+        connection.execute(
+            """INSERT INTO reconcile_retry(run_id,attempt,reason,failures,next_at)
+               VALUES (%s,%s,%s,%s,clock_timestamp()+%s*interval '1 second')""",
+            (run["id"], run["attempt"], reason, failures, delay))
+
     @staticmethod
     def update(connection, run_id, state, uid=None, message=None, result=None):
+        connection.execute("DELETE FROM reconcile_retry WHERE run_id=%s", (run_id,))
         if state in {"succeeded", "failed", "canceled", "blocked"}:
             tenancy.settle(connection, run_id, state)
         connection.execute(

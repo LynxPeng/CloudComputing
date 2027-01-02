@@ -17,6 +17,7 @@ FONT_SIZE = 100 * 1024
 FONT_COUNT = 512
 FONT_LIMIT = 16 * 1024 * 1024
 LIMIT = 8 * 1024 * 1024
+MAP_LIMIT = 900_000
 SERVICES = ("api", "controller", "web")
 
 
@@ -78,6 +79,27 @@ def install_fonts(data):
             os.link(staging, FONTS / name)
 
 
+def code_parts(sha, code):
+    """Pack whole files in deterministic, immutable, per-revision ConfigMaps."""
+    parts = {}
+    current = {}
+    used = 0
+    for filename, content in sorted(code.items(), key=lambda item: (item[0] == "_example_data.py", item[0])):
+        size = len(content.encode("utf-8"))
+        if size > MAP_LIMIT:
+            raise ValueError(f"Single module exceeds ConfigMap budget: {filename}")
+        if filename == "_example_data.py":
+            parts["tc-examples-" + sha] = {filename: content}
+            continue
+        if not current or used + size > MAP_LIMIT:
+            current = {}
+            parts[f"tc-src-{sha}-{len(parts)}"] = current
+            used = 0
+        current[filename] = content
+        used += size
+    return parts
+
+
 def unpack(data, runtime):
     if len(data) > LIMIT:
         raise ValueError("Package too large")
@@ -104,8 +126,7 @@ def unpack(data, runtime):
     required = {"__init__.py", "api.py", "jobs.py", "schema.sql", "controller.py", "worker.py"}
     if not required <= code.keys() or "index.html" not in web or not any(k.endswith(".js") for k in web):
         raise ValueError("Incomplete package")
-    if sum(len(s.encode()) for s in code.values()) > 900_000:
-        raise ValueError("Code no longer fits in one ConfigMap")
+    code_parts(sha, code)
     return sha, code, web
 
 
@@ -115,15 +136,21 @@ def kubectl(*args, body=None):
                           capture_output=True, text=True, timeout=110, check=True).stdout
 
 
-def save_release(sha, code, web):
-    name = "tc-code-" + sha
+def save_map(sha, name, code):
     existing = kubectl("get", "cm", name, "--ignore-not-found", "-o", "json")
     if existing:
-        if json.loads(existing)["data"] != code:
+        item = json.loads(existing)
+        if not item.get("immutable") or item.get("binaryData") or item["data"] != code:
             raise ValueError("Revision already has different code")
     else:
         kubectl("create", "-f", "-", body={"apiVersion": "v1", "kind": "ConfigMap", "immutable": True,
                 "metadata": {"name": name, "labels": {"traincloud.io/release": sha}}, "data": code})
+
+
+def save_release(sha, code, web):
+    parts = code_parts(sha, code)
+    for name, part in parts.items():
+        save_map(sha, name, part)
     target = ROOT / sha
     if not target.exists():
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
@@ -136,10 +163,10 @@ def save_release(sha, code, web):
             temp.rename(target)
     if any((target / path).read_bytes() != raw for path, raw in web.items()):
         raise ValueError("Revision already has different web assets")
-    return name
+    return list(parts)
 
 
-def template(previous, service, sha, name):
+def template(previous, service, sha, names):
     new = copy.deepcopy(previous)
     new["metadata"].setdefault("annotations", {})["traincloud.io/revision"] = sha
     spec = new["spec"]
@@ -153,12 +180,13 @@ def template(previous, service, sha, name):
         mounts[:] = [v for v in mounts if v["name"] != "web-fonts"]
         mounts.append({"name": "web-fonts", "mountPath": path + "/fonts", "readOnly": True})
     else:
-        volume = {"configMap": {"name": name}}
+        maps = [name for name in names if service == "api" or not name.startswith("tc-examples-")]
+        volume = {"projected": {"sources": [{"configMap": {"name": name}} for name in maps]}}
         path = "/app/traincloud"
     if service == "controller":
         env = container.setdefault("env", [])
         env[:] = [item for item in env if item["name"] != "TRAINCLOUD_CODE_MAP"]
-        env.append({"name": "TRAINCLOUD_CODE_MAP", "value": name})
+        env.append({"name": "TRAINCLOUD_CODE_MAP", "value": ",".join(maps)})
     for entries, entry in [(spec["volumes"], volume),
                            (container["volumeMounts"], {"mountPath": path, "readOnly": True})]:
         entries[:] = [item for item in entries if item["name"] != "release-code"]
@@ -202,12 +230,12 @@ def current(service):
 def deploy(sha, code, web):
     if missing_fonts(font_digests(web)):
         raise ValueError("Missing shared fonts. Sync fonts before deploying.")
-    name = save_release(sha, code, web)
+    names = save_release(sha, code, web)
     changed = {}
     try:
         for service in SERVICES:
             previous = current(service)
-            new = template(previous, service, sha, name)
+            new = template(previous, service, sha, names)
             if new != previous:
                 patch(service, previous, new)
                 changed[service] = previous

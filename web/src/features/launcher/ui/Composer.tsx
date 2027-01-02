@@ -182,10 +182,10 @@ export function Composer({
     return { model, objective: model?.objective, context: asNumber(model?.context_length) };
   }
   const modelInputs = inputs.map(input => modelInfo(input.model));
-  const grpoIndex = steps.findIndex((step) => step.stage === 'grpo');
-  const { data: contract } = useTrainingConfigSchema('grpo', grpoIndex >= 0);
-  const budgetError = grpoIndex < 0 ? '' :
-    grpoBudgetError(configs[grpoIndex], contract?.limits, modelInputs[grpoIndex].context);
+  const { data: contract } = useTrainingConfigSchema('grpo', steps.some((step) => step.stage === 'grpo'));
+  const budgetErrors = steps.map((step, index) => step.stage === 'grpo'
+    ? grpoBudgetError(configs[index], contract?.limits, modelInputs[index].context) : '');
+  const budgetError = budgetErrors.some(Boolean);
   const plans = steps.map(({ stage }, index) =>
     resourcePlan(
       stage,
@@ -567,7 +567,7 @@ export function Composer({
                     onChange={(fields) => setDrafts((current) => ({ ...current, [step.stage]: fields }))}
                   />
                 )}
-                {index === grpoIndex && budgetError && <div className="alert alert-danger" role="alert">{budgetError}</div>}
+                {budgetErrors[index] && <div className="alert alert-danger" role="alert">{budgetErrors[index]}</div>}
                 {step.jsonError && (
                   <div className="alert alert-danger" role="alert">
                     {step.jsonError}
@@ -611,7 +611,7 @@ export function Composer({
         <PipelineReview name={name.trim()} versionNames={versionNames}
           rows={steps.map(({stage}, index) => ({
             stage, inputs: inputs[index], config: configs[index],
-            budgetError: index === grpoIndex ? budgetError : '',
+            budgetError: budgetErrors[index],
             resources: plans[index].resources, gpu: capacities?.[stage]?.gpu_resource,
             hourly: plans[index].cost?.total,
           }))}

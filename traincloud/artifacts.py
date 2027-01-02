@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID
 
+from traincloud.model_import import model_files
+
 
 def run_directory(root: Path, run_id: UUID, attempt: int | None = None) -> Path:
     base = root / "runs" / str(run_id)
@@ -35,7 +37,7 @@ def artifact_path(root: Path, relative: str) -> Path:
     return path
 
 
-def checkpoint_manifest(path: Path) -> dict | None:
+def checkpoint_manifest(path: Path, workers=None) -> dict | None:
     """Read the metadata only when all files needed to restore training are present."""
     try:
         commit = json.loads((path / "commit.json").read_text(encoding="utf-8"))
@@ -49,13 +51,20 @@ def checkpoint_manifest(path: Path) -> dict | None:
     required = {"trainer_state.json", "optimizer.pt", "scheduler.pt"}
     if commit["training_method"] != "full":
         required.add("low_rank.safetensors")
-    if (path / "rng_state_0.pth").exists() or (path / "rng_state_1.pth").exists():
+    if workers == 2 or (workers is None and any(path.glob("rng_state_*.pth"))):
         required.update({"rng_state_0.pth", "rng_state_1.pth"})
     else:
         required.add("rng_state.pth")
-    if not all((path / name).is_file() for name in required):
-        return None
-    if not any((path / name).is_file() for name in ("model.safetensors", "model.safetensors.index.json")):
+    try:
+        if path.is_symlink() or (path / "commit.json").is_symlink():
+            return None
+        if any(p.is_symlink() or not p.is_file() or not p.stat().st_size for p in (path / name for name in required)):
+            return None
+        model_files(path)
+        state = json.loads((path / "trainer_state.json").read_text(encoding="utf-8"))
+        if not isinstance(state, dict) or state.get("global_step") != commit["step"]:
+            return None
+    except (OSError, ValueError):
         return None
     return commit
 

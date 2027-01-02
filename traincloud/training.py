@@ -135,7 +135,7 @@ def training_recorder(output, checkpoints, *, method="full", objective="causal_l
                     return
             path = checkpoints / f"checkpoint-{state.global_step}"
             write_json(path / "commit.json", {"step": state.global_step, "training_method": method, "objective": objective})
-            if checkpoint_manifest(path):
+            if checkpoint_manifest(path, args.world_size):
                 snapshot_checkpoint(path, output / "published-checkpoints")
 
     return Recorder()

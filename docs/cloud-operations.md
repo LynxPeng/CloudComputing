@@ -1,5 +1,11 @@
 # 云端服务器运维交接
 
+## 分卷接收程序升级（2027-01-02）
+
+北京主节点已安装本次 [receive.py](../deploy/ci/receive.py)，核对 SHA-256、root 所有权与 0644 权限。旧应用修订为 `76c83a9`，切换前 34 个任务均已成功，无未结算预留和活动 Job。下文单卷 `tc-code-<SHA>` 为旧部署记录。新版分开挂载源码和 API 示例，见[分卷发布与首次升级](../deploy/ci/README.md#分卷发布与首次升级)。
+
+主节点备份目录为 `/var/backups/traincloud/20270102-1714-76c83a9/`，权限 0700。接收程序旧副本为 `receiver.old`，三个原 Pod 模板为 `api.json`、`controller.json`、`web.json`，已通过服务端 dry-run。另存原代码卷、网页、RUNTIME、数据库逻辑备份、共享产物、HDFS 文件与权限清单，恢复前在目录内执行 `sha256sum -c SHA256SUMS`。备份与服务同机。回退前暂停提交并排空任务，按网页、控制器、API 的次序恢复各自的 `/spec/template` 并核对旧修订及健康检查。接收程序可独立回退，旧副本无法接收合计超过 900,000 字节的代码及示例。切勿用整个旧部署清单覆盖 TLS、Secret 或持久卷。
+
 ## 北京主节点数据库切换（2026-12-29）
 
 已在主节点建立仅管理员可读的备份，位于 `/var/backups/traincloud/20261229-2345-573da038/`。其中 `db.dump` 是旧库逻辑备份，`artifacts.tar` 对应共享目录，`hdfs-files.tar` 与 `hdfs.ls` 分别保存 HDFS 训练文件及其归属权限。已核验摘要、共享目录内容和 HDFS 文件大小。恢复时按清单还原 HDFS 权限。凭据继续由现有 Secret 提供。备份与服务同机，不能防止整机或磁盘丢失。

@@ -2751,6 +2751,7 @@
     "/api/tasks/{task_id}": {
       "get": {
         "summary": "Task Detail",
+          "description": "失败或取消的训练任务返回 can_retry_resume，表示最新登记快照当前是否能完整恢复。",
         "operationId": "task_detail_api_tasks__task_id__get",
         "parameters": [
           {
@@ -3791,6 +3792,7 @@
     "/api/tasks/{task_id}/retry": {
       "post": {
         "summary": "Retry",
+        "description": "resume=true 要求最新登记的检查点完整且有剩余训练步数，否则返回 409。resume=false 重新开始。",
         "operationId": "retry_api_tasks__run_id__retry_post",
         "parameters": [
           {
@@ -6093,7 +6095,8 @@
           "config": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Config"
+            "title": "Config",
+            "description": "阶段参数。prepare-data 仅接受 fields、trim、shuffle、deduplicate、seed、validation_fraction、test_fraction，两项比例非负且总和小于 1。GRPO 须配置 1 至 8 个 rewards，权重为有限数值且至少一个非零。完整恢复省略 config 和 inputs。"
           },
           "inputs": {
             "additionalProperties": {
@@ -6708,7 +6711,8 @@
           "config": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Config"
+            "title": "Config",
+            "description": "阶段参数。prepare-data 仅接受 fields、trim、shuffle、deduplicate、seed、validation_fraction、test_fraction，两项比例非负且总和小于 1。GRPO 须配置 1 至 8 个 rewards，权重为有限数值且至少一个非零。完整恢复省略 config 和 inputs。"
           },
           "inputs": {
             "additionalProperties": {
@@ -7699,7 +7703,8 @@
           "config": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Config"
+            "title": "Config",
+            "description": "阶段参数。prepare-data 仅接受 fields、trim、shuffle、deduplicate、seed、validation_fraction、test_fraction，两项比例非负且总和小于 1。GRPO 须配置 1 至 8 个 rewards，权重为有限数值且至少一个非零。完整恢复省略 config 和 inputs。"
           },
           "inputs": {
             "additionalProperties": {

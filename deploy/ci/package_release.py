@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from zipfile import ZIP_LZMA, ZIP_STORED, ZipFile
 
-from deploy.ci.receive import FONT_SIZE, LIMIT, font_digests, unpack
+from deploy.ci.receive import FONT_SIZE, LIMIT, MAP_LIMIT, code_parts, font_digests, unpack
 
 
 def build(root: Path):
@@ -22,7 +22,10 @@ def build(root: Path):
             stored = path.name in {"REVISION", "RUNTIME"}
             output.write(path, path.relative_to(root).as_posix(), ZIP_STORED if stored else ZIP_LZMA)
     print(f"Release size: {archive.stat().st_size} / {LIMIT} bytes")
-    _, _, assets = unpack(archive.read_bytes(), (root / "RUNTIME").read_bytes())
+    sha, code, assets = unpack(archive.read_bytes(), (root / "RUNTIME").read_bytes())
+    for name, part in code_parts(sha, code).items():
+        size = sum(len(content.encode()) for content in part.values())
+        print(f"{name}: {size} / {MAP_LIMIT} bytes ({MAP_LIMIT-size} available)")
     sources = {}
     for path in (root / "web/src/fonts").glob("*.woff2"):
         if not re.fullmatch(r"[A-Za-z0-9_-]+\.woff2", path.name) or path.stat().st_size >= FONT_SIZE:

@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from traincloud.artifacts import run_directory, write_json
 from traincloud.worker import execute
+from traincloud.output_validation import verify_output
 
 
 def verify(root):
@@ -34,6 +35,7 @@ def verify(root):
         directory = run_directory(root, identity, 1)
         write_json(directory / "request.json", args)
         result = execute(root, identity, 1, stage)
+        verify_output(root, directory, stage, options, result, inputs)
         return {"id": str(identity), "stage": stage, "result": result}
 
     def prepared_asset(run):
@@ -64,7 +66,23 @@ def verify(root):
     checkpoint_one = Path(before["result"]["checkpoint"]).parent / "checkpoint-1"
     resumed = perform("pretrain", small, {"dataset": prepared_asset(data), "model": model_asset(model)},
                       checkpoint_one.as_posix())
-    assert resumed["result"]["steps"] == small["steps"], resumed
+    assert resumed["result"]["first_step"] == 2 and resumed["result"]["steps"] == small["steps"], resumed
+
+    def state_pair(name, *, weights_only=True):
+        # Only read checkpoints produced above inside this test's private temporary directory.
+        return [torch.load(root / run["result"]["checkpoint"] / name, map_location="cpu", weights_only=weights_only)
+                for run in (before, resumed)]
+
+    original_opt, resumed_opt = state_pair("optimizer.pt")
+    assert original_opt["param_groups"] == resumed_opt["param_groups"]
+    torch.testing.assert_close(original_opt["state"], resumed_opt["state"], atol=1e-6, rtol=1e-6)
+    original_schedule, resumed_schedule = state_pair("scheduler.pt")
+    assert original_schedule == resumed_schedule
+    import numpy as np
+    original_rng, resumed_rng = state_pair("rng_state.pth", weights_only=False)
+    assert original_rng["python"] == resumed_rng["python"]
+    np.testing.assert_equal(original_rng["numpy"], resumed_rng["numpy"])
+    assert torch.equal(original_rng["cpu"], resumed_rng["cpu"])
 
     def weights(run):
         return load_file(root / run["result"]["model"] / "model.safetensors")
@@ -133,9 +151,14 @@ def verify(root):
             destination.write_bytes(archive.extractfile(member).read())
     exported = AutoModelForCausalLM.from_pretrained(export_root / "model", local_files_only=True).eval()
     tokenizer = AutoTokenizer.from_pretrained(export_root / "model", local_files_only=True)
-    prompt = tokenizer(rollouts[0]["prompt"], return_tensors="pt")
+    original_path = root / aligned["result"]["model"]
+    original = AutoModelForCausalLM.from_pretrained(original_path, local_files_only=True).eval()
+    original_tokenizer = AutoTokenizer.from_pretrained(original_path, local_files_only=True)
+    text = rollouts[0]["prompt"]
+    prompt = tokenizer(text, return_tensors="pt")
+    assert tokenizer.encode(text) == original_tokenizer.encode(text)
     with torch.inference_mode():
-        expected = exported(input_ids=prompt.input_ids, attention_mask=prompt.attention_mask).logits
+        expected = original(input_ids=prompt.input_ids, attention_mask=prompt.attention_mask).logits
         torch.testing.assert_close(exported(**prompt).logits, expected)
     identity = uuid4()
     failed_run = run_directory(root, identity, 1)

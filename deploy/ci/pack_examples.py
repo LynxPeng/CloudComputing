@@ -1,4 +1,4 @@
-"""Embed the fixed binary fixtures in the cloud release's UTF-8 code ConfigMap."""
+"""Embed the fixed binary fixtures in a dedicated API-only ConfigMap."""
 from base64 import b85encode
 import lzma
 from pathlib import Path
@@ -23,8 +23,8 @@ def pack(package):
              f"data = decompress(b85decode({data!r}))", "FILES = {", *entries, "}", "del data"]
     output = package / "_example_data.py"
     output.write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
-    if sum(p.stat().st_size for p in package.iterdir() if p.suffix in {".py", ".sql"}) > 900_000:
-        raise ValueError("Code and official examples exceed the cloud release limit")
+    if output.stat().st_size > 900_000:
+        raise ValueError("Official examples exceed their dedicated ConfigMap budget")
     return output
 
 

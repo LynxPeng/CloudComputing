@@ -34,6 +34,8 @@ class ModelLineageTests(unittest.TestCase):
             body["resume_checkpoint_id"] = model
         else:
             body.update(config={"steps": 12}, inputs={"dataset": self.dataset, "model": model})
+            if stage == "grpo":
+                body["config"]["rewards"] = [{"type": "unique_characters"}]
         path = f"/api/experiments/{queue}/tasks" if queue else "/api/tasks"
         response = self.client.post(path, json=body)
         self.assertEqual(response.status_code, 202, response.text)
@@ -41,10 +43,11 @@ class ModelLineageTests(unittest.TestCase):
 
     def write_checkpoint(self, path, step, method="full"):
         write_json(path / "commit.json", {"step": step, "training_method": method, "objective": "causal_lm"})
-        for name in ("optimizer.pt", "scheduler.pt", "trainer_state.json", "rng_state.pth", "model.safetensors"):
-            (path / name).touch()
+        write_json(path / "trainer_state.json", {"global_step": step})
+        for name in ("optimizer.pt", "scheduler.pt", "rng_state.pth", "model.safetensors", "config.json", "tokenizer.json"):
+            (path / name).write_bytes(b"{}")
         if method != "full":
-            (path / "low_rank.safetensors").touch()
+            (path / "low_rank.safetensors").write_bytes(b"adapter")
 
     def test_retry_requires_a_registered_snapshot(self):
         self.dataset = self.seed("prepared_dataset")

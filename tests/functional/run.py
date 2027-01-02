@@ -155,6 +155,7 @@ def fixtures(root, password):
             for filename in ("config.json", "tokenizer.json", "model.safetensors", "optimizer.pt",
                              "scheduler.pt", "trainer_state.json", "rng_state.pth"):
                 (snapshot / filename).write_bytes(b"{}")
+            write_json(snapshot / "trainer_state.json", {"global_step": 3})
             catalog.register_checkpoints(conn, root, db._scoped_run(conn, run, user.id))
             checkpoint = catalog.task_outputs(conn, run)[0]["id"]
             return model, dataset, report, run, checkpoint

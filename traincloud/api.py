@@ -66,7 +66,12 @@ async def validation_error(request: Request, error: RequestValidationError):
         return JSONResponse({"detail": "；".join(e["msg"] for e in error.errors()[:4])}, status_code=422)
     if request.url.path.startswith("/api/auth/") or request.url.path == "/api/admin/users":
         return JSONResponse({"detail": "Invalid account request"}, status_code=422)
-    return await request_validation_exception_handler(request, error)
+    try:
+        return await request_validation_exception_handler(request, error)
+    except ValueError:
+        # JSON numbers such as 1e400 parse as infinity. Echoing them would fail serialization.
+        return JSONResponse({"detail": [{key: item[key] for key in ("loc", "msg", "type")}
+                                        for item in error.errors()]}, status_code=422)
 
 
 class RewardPlugin(BaseModel):
@@ -214,6 +219,7 @@ def cancel(task_id: UUID, request: Request, account: SignedIn):
 
 @app.post("/api/tasks/{task_id}/retry", status_code=status.HTTP_202_ACCEPTED)
 def retry(task_id: UUID, request: Request, account: SignedIn, resume: bool = True):
+    """resume=true 要求最新登记的检查点完整且有剩余训练步数，否则返回 409。resume=false 重新开始。"""
     try:
         attempt = request.app.state.database.retry(task_id, account.id, resume)
     except ValueError as error:

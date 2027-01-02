@@ -201,6 +201,11 @@ def build_collection(origin, password, data, contract, live):
     get("tasks/{{second}}", "b.status === 'waiting' && b.input_tasks.dataset === pm.environment.get('first')")
     inputs = {"dataset": data["dataset"], "model": data["model"]}
     post("tasks", {"stage": "sft", "inputs": inputs, "config": {"unknown": True}}, 422)
+    post("tasks", {"stage": "grpo", "inputs": inputs, "config": {}}, 422)
+    post("tasks", {"stage": "grpo", "inputs": inputs,
+                   "config": {"rewards": [{"type": "unique_characters", "weight": 0}]}}, 422)
+    post("tasks", {"stage": "prepare-data", "inputs": {"source": "{{raw}}"},
+                   "config": {"test_fraction": .8, "validation_fraction": .6}}, 422)
     post("tasks", {"stage": "sft", "inputs": {**inputs, "dataset": "{{raw}}"}}, 422)
     post("tasks", {"stage": "sft", "inputs": inputs, "resume_checkpoint_id": checkpoint}, 422)
     resources = {"cpu_cores": 2, "memory_mib": 3584, "disk_mib": 5120}
@@ -226,7 +231,8 @@ def build_collection(origin, password, data, contract, live):
             {"stage": "pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 1}}},
             {"stage": "continue-pretrain", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 2}}},
             {"stage": "sft", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 3}}},
-            {"stage": "grpo", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 4}}},
+            {"stage": "grpo", "config": {"rewards": [{"type": "unique_characters"}]},
+             "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 4}}},
             {"stage": "evaluate", "inputs": {"dataset": {"task_index": 0}, "model": {"task_index": 5}, "baseline": {"task_index": 2}}},
         ],
     }, 201, f"b.tasks.map(t => t.stage).join(',') === '{','.join(stages)}'", save=("batch", "id"))

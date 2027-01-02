@@ -1,9 +1,11 @@
 """Versioned reward functions evaluated within the training worker."""
 
+import ast
 import importlib.util
 import json
 import math
 import os
+import sys
 from functools import wraps
 from numbers import Real
 from uuid import UUID
@@ -15,15 +17,58 @@ def completion_text(completion):
     return "\n".join(message["content"] for message in completion)
 
 
-def build_rewards(root, specs):
+def validate_rewards(specs):
     if not isinstance(specs, list) or not 1 <= len(specs) <= 8:
         raise ValueError("Specify one to eight reward functions")
-    functions, weights = [], []
+    weights = []
+    for index, spec in enumerate(specs):
+        prefix = f"rewards[{index}]"
+        if not isinstance(spec, dict):
+            raise ValueError(f"{prefix} must be an object")
+        kind = spec.get("type")
+        allowed = {"type", "weight"}
+        if kind == "exact_match":
+            allowed.add("target_field")
+            field = spec.get("target_field", "target")
+            if not isinstance(field, str) or not field.strip():
+                raise ValueError(f"{prefix}.target_field must be nonempty text")
+        elif kind == "python":
+            allowed.update({"plugin_id", "function", "parameters"})
+            if not isinstance(spec.get("parameters", {}), dict):
+                raise ValueError(f"{prefix}.parameters must be an object")
+        elif kind != "unique_characters":
+            raise ValueError(f"{prefix}.type is not supported")
+        if spec.keys() - allowed:
+            raise ValueError(f"{prefix}: unsupported fields {sorted(spec.keys() - allowed)}")
+        weight = spec.get("weight", 1)
+        if type(weight) not in (int, float) or not abs(weight) <= sys.float_info.max:
+            raise ValueError(f"{prefix}.weight must be a finite number")
+        weights.append(float(weight))
+    if not any(weights):
+        raise ValueError("At least one reward weight must be nonzero")
+    return weights
+
+
+def plugin_entry(root, entry):
+    if os.getenv("ALLOW_PYTHON_REWARDS") != "true":
+        raise ValueError("This deployment does not permit uploaded Python rewards")
+    plugin_id = UUID(str(entry.get("plugin_id")))
+    path = root / "plugins" / f"{plugin_id}.py"
+    name = entry.get("function", "reward")
+    if not isinstance(name, str) or not name.isidentifier() or name.startswith("_"):
+        raise ValueError("Invalid reward entry point")
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("Reward plugin not found")
+    if not any(isinstance(fn, ast.FunctionDef) and fn.name == name for fn in ast.parse(path.read_bytes()).body):
+        raise ValueError("Unknown reward function")
+    return path, name
+
+
+def build_rewards(root, specs):
+    weights = validate_rewards(specs)
+    functions = []
     for index, spec in enumerate(specs):
         kind = spec["type"]
-        weight = float(spec.get("weight", 1))
-        if not math.isfinite(weight):
-            raise ValueError("Reward weights must be finite")
         if kind == "unique_characters":
             def reward(completions, **kwargs):
                 return [len(set(completion_text(item))) for item in completions]
@@ -37,21 +82,12 @@ def build_rewards(root, specs):
         else:
             raise ValueError(f"Unknown reward function {kind!r}")
         functions.append(checked_reward(reward, f"{kind}_{index + 1}"))
-        weights.append(weight)
-    if not any(weights):
-        raise ValueError("At least one reward weight must be nonzero")
     return functions, weights
 
 
 def load_plugin(root, entry):
-    if os.getenv("ALLOW_PYTHON_REWARDS") != "true":
-        raise ValueError("This worker does not permit uploaded Python rewards")
-    plugin_id = UUID(entry["plugin_id"])
-    path = root / "plugins" / f"{plugin_id}.py"
-    name = entry.get("function", "reward")
-    if not name.isidentifier() or name.startswith("_"):
-        raise ValueError("Invalid reward entry point")
-    spec = importlib.util.spec_from_file_location(f"traincloud_reward_{plugin_id.hex}", path)
+    path, name = plugin_entry(root, entry)
+    spec = importlib.util.spec_from_file_location(f"traincloud_reward_{path.stem}", path)
     if spec is None or spec.loader is None:
         raise ValueError("Reward plugin could not be loaded")
     module = importlib.util.module_from_spec(spec)

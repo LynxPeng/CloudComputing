@@ -1,10 +1,12 @@
 """Versioned assets and lineage backed by PostgreSQL and the artifact volume."""
 
+import os
+from pathlib import Path
 from uuid import uuid5
 
 from psycopg.types.json import Jsonb
 
-from traincloud.artifacts import checkpoint_manifest, run_directory
+from traincloud.artifacts import artifact_path, checkpoint_manifest, run_directory
 
 
 TRAINING_STAGES = frozenset({"pretrain", "continue-pretrain", "sft", "grpo"})
@@ -43,6 +45,39 @@ def describe_version(row):
                                   and row["step"] is not None and row["source_total_steps"] is not None
                                   and row["step"] < row["source_total_steps"])
     return row
+
+
+def require_resume(checkpoint, source):
+    if not checkpoint["can_full_resume"] or not source or source["id"] != checkpoint["source_run_id"]:
+        raise ValueError("Checkpoint cannot resume: original inputs or remaining steps are unavailable")
+    root = Path(os.getenv("ARTIFACT_ROOT", "/artifacts"))
+    try:
+        path = artifact_path(root, checkpoint["storage_path"])
+    except (OSError, RuntimeError) as error:
+        raise ValueError("Checkpoint storage is unavailable") from error
+    config = source["config"]
+    from traincloud.training_config import validate_training
+    validate_training(source["stage"], config)
+    commit = checkpoint_manifest(path, config.get("workers", 1))
+    if (not commit or commit["step"] != checkpoint["step"]
+            or commit["training_method"] != config.get("training_method", "full")
+            or commit["objective"] != checkpoint["metadata"].get("objective")):
+        raise ValueError("Checkpoint files are incomplete or inconsistent with the saved training state")
+
+
+def retry_checkpoint(connection, run):
+    """A later attempt supersedes older progress even if it has a smaller step number."""
+    published = connection.execute(
+        """SELECT id FROM asset_version WHERE source_run_id = %s AND format = 'checkpoint'
+           ORDER BY source_attempt DESC, step DESC LIMIT 1""", (run["id"],),
+    ).fetchone()
+    if not published:
+        raise ValueError("No registered checkpoint is available. Choose a fresh retry.")
+    snapshot = version(connection, published["id"], run["owner_id"], internal=True)
+    if snapshot is None:
+        raise ValueError("Checkpoint unavailable")
+    require_resume(snapshot, run)
+    return snapshot["storage_path"]
 
 
 def list_versions(connection, owner_id, *, kind=None, format=None, asset_id=None, limit=50, offset=0):
@@ -207,7 +242,7 @@ def register_checkpoints(connection, root, run):
         step = int(path.name.removeprefix("checkpoint-"))
         if step in seen:
             continue
-        commit = checkpoint_manifest(path)
+        commit = checkpoint_manifest(path, run["config"].get("workers", 1))
         if commit is None:
             continue
         add_version(connection, asset_id=output_collection(run, "model"),

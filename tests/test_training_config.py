@@ -4,6 +4,45 @@ from traincloud.workflow import StageRequest
 
 
 class StrictTrainingConfigTests(unittest.TestCase):
+    def test_reject_bad_reward_and_data_options_before_scheduling(self):
+        for rewards in ([], [{"type": "unique_characters"}] * 9,
+                        [{"type": "unique_characters", "weight": float("inf")}],
+                        [{"type": "exact_match", "target_field": " "}],
+                        [{"type": "unique_characters", "weight": 0}],
+                        [{"type": "unique_characters", "weight": "bad"}],
+                        [{"type": "exact_match", "weight": True}]):
+            with self.subTest(rewards=rewards), self.assertRaises(ValidationError):
+                StageRequest(stage="grpo", config={"rewards": rewards})
+        for config in ({"shuffel": False}, {"fields": {}}, {"fields": {"text": " "}},
+                       {"seed": True}, {"test_fraction": "0.1"}, {"validation_fraction": .6, "test_fraction": .8}):
+            with self.subTest(config=config), self.assertRaises(ValidationError):
+                StageRequest(stage="prepare-data", config=config)
+
+    def test_plugin_entry_is_checked_without_executing_module(self):
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from uuid import uuid4
+        from traincloud.rewards import plugin_entry
+        with TemporaryDirectory() as d, patch.dict(os.environ, ALLOW_PYTHON_REWARDS="true"):
+            root = Path(d)
+            key = str(uuid4())
+            entry = {"type": "python", "plugin_id": key}
+            with self.assertRaises(ValueError):
+                plugin_entry(root, entry)
+            (root / "plugins").mkdir()
+            (root / "plugins" / f"{key}.py").write_text("raise RuntimeError()\ndef score(**kw): pass\n")
+            with self.assertRaises(ValueError):
+                plugin_entry(root, entry)
+            self.assertEqual(plugin_entry(root, {**entry, "function": "score"})[1], "score")
+
+    def test_worker_entry_needs_no_training_or_control_packages(self):
+        import subprocess
+        import sys
+        subprocess.run([sys.executable, "-S", "-m", "traincloud.worker", "--help"],
+                       check=True, capture_output=True)
+
     def test_unknown_and_stage_inapplicable_parameters_rejected(self):
         for stage, values in [('sft', {'learing_rate': .1}), ('pretrain', {'lora_rank': 4}),
                               ('sft', {'text_field': 'body'}), ('grpo', {'eval_steps': 3}), ('grpo', {'data_seed': 23}),

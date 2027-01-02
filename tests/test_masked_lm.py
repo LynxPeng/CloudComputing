@@ -112,7 +112,8 @@ class MaskedLMTests(unittest.TestCase):
         for stage in ("sft", "grpo", "evaluate"):
             with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "masked_lm"):
                 {"sft": run_training, "grpo": run_grpo, "evaluate": evaluate}[stage](
-                    self.root, target, {"stage": stage, "inputs": inputs, "config": {}})
+                    self.root, target, {"stage": stage, "inputs": inputs,
+                                        "config": {"rewards":[{"type":"unique_characters"}]} if stage == "grpo" else {}})
 
     def test_decoder_does_not_silently_accept_mlm_options(self):
         model = {"id": "causal-bert", "format": "model", "path": publish(self.root, *bundle("micro-bert"))}
@@ -166,10 +167,42 @@ class MaskedLMTests(unittest.TestCase):
             result = import_model(self.root, dest, {"repo_id":"demo/encoder"})
         self.assertEqual(result["objective"], "masked_lm")
         self.assertEqual(result["parameters"], model.num_parameters())
+        from traincloud.output_validation import commit_output, verify_output
+        args = self.root, dest, "import-model", {}, result, {}
+        commit_output(*args)
+        verify_output(*args)
 
 
 @unittest.skipUnless(test_auth_api.TEST_DSN, "Requires a PostgreSQL test database")
 class MaskedApiTests(unittest.TestCase):
+    def test_wordpiece_direct_download_roundtrip(self):
+        from test_model_import import ModelImportTests
+        from traincloud.model_import import unpack_model
+        from transformers import AutoTokenizer, BertConfig, BertForMaskedLM
+        import torch
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            source = root / "source"
+            model = BertForMaskedLM(BertConfig(vocab_size=7, hidden_size=16, intermediate_size=32,
+                                              num_attention_heads=2, num_hidden_layers=1)).eval()
+            model.save_pretrained(source, max_shard_size="8KB")
+            (source / "vocab.txt").write_bytes(b"[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nthe\ncat\n")
+            archive = ModelImportTests().make_archive(root, {p.name:p.read_bytes() for p in source.iterdir()})
+            uploaded = self.client.post("/api/models", content=archive.read_bytes())
+            self.assertEqual(uploaded.status_code, 201, uploaded.text)
+            response = self.client.get("/api/asset-versions/" + uploaded.json()["version_id"] + "/download")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.post("/api/models", content=response.content).status_code, 201)
+            archive.write_bytes(response.content)
+            target = root / "unpacked"
+            target.mkdir()
+            unpack_model(archive, target)
+            ids = AutoTokenizer.from_pretrained(target, local_files_only=True).encode("the cat")
+            self.assertEqual(ids, [2,5,6,3])
+            restored = BertForMaskedLM.from_pretrained(target, local_files_only=True).eval()
+            tensor = torch.tensor([ids])
+            torch.testing.assert_close(restored(tensor).logits, model(tensor).logits)
+
     drop_schema = staticmethod(test_auth_api.AuthApiTests.drop_schema)
     bootstrap = test_auth_api.AuthApiTests.bootstrap
     login = test_auth_api.AuthApiTests.login
@@ -200,6 +233,8 @@ class MaskedApiTests(unittest.TestCase):
                  {"stage": "continue-pretrain", "inputs": {"dataset": dataset, "model": {"task_index": 1}}}]
         for stage in ("grpo", "sft", "evaluate"):
             invalid = {"stage": stage, "inputs": {"model": {"task_index": 2}, "dataset": dataset}}
+            if stage == "grpo":
+                invalid["config"] = {"rewards": [{"type": "unique_characters"}]}
             response = self.client.post("/api/experiments", json={"name": "incompatible", "tasks": [*tasks, invalid]})
             self.assertEqual(response.status_code, 422, response.text)
             self.assertIn("masked_lm", response.text)

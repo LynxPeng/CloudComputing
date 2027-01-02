@@ -29,15 +29,24 @@ class HandoffTests(unittest.TestCase):
         root = Path(os.environ['ARTIFACT_ROOT'])
         vid = uuid4()
         path = root / str(vid)
+        if format == "checkpoint":
+            path = path / f"checkpoint-{step}"
         if format == 'report':
             path.write_text('{"metrics":{"loss":1.25}}')
         else:
-            path.mkdir()
+            path.mkdir(parents=True)
             for name, content in {'config.json': '{}', 'model.safetensors': 'weights',
                                   'tokenizer.json': '{}', 'optimizer.pt': 'private state'}.items():
                 (path / name).write_text(content)
         with app.state.database.connect() as connection:
             metadata = {}
+            if format == "checkpoint":
+                from traincloud.artifacts import write_json
+                metadata.update(objective="causal_lm", training_method="full")
+                write_json(path / "commit.json", {"step": step, **metadata})
+                write_json(path / "trainer_state.json", {"global_step": step})
+                for name in ("scheduler.pt", "rng_state.pth"):
+                    (path / name).write_bytes(b"state")
             if run_id:
                 run = connection.execute("SELECT * FROM run WHERE id=%s", (run_id,)).fetchone()
                 metadata["input_versions"] = catalog.input_snapshot(connection, run)
@@ -123,6 +132,44 @@ class HandoffTests(unittest.TestCase):
         self.assertFalse(self.client.get('/api/asset-versions/' + orphan).json()['can_full_resume'])
         self.assertEqual(self.client.post('/api/tasks', json={'stage': 'sft', 'resume_checkpoint_id': orphan}).status_code, 422)
 
+    def test_grpo_resume_inherits_rewards_and_retries_keep_the_same_checkpoint(self):
+        config = {"steps": 4, "rewards": [{"type": "unique_characters", "weight": 0.5}]}
+        task = {"stage": "grpo", "config": config,
+                "inputs": {"model": self.seed("model"), "dataset": self.seed("prepared_dataset")}}
+        response = self.client.post("/api/tasks", json=task)
+        self.assertEqual(response.status_code, 202, response.text)
+        run = UUID(response.json()["id"])
+        vid = self.seed("checkpoint", run_id=run, step=2)
+        restored = self.client.post("/api/tasks", json={"stage": "grpo", "resume_checkpoint_id": vid})
+        self.assertEqual(restored.status_code, 202, restored.text)
+        self.assertEqual(self.client.get("/api/tasks/" + restored.json()["id"]).json()["config"], config)
+        for attempt in (2, 3):
+            with app.state.database.connect() as conn:
+                conn.execute("UPDATE run SET status='failed' WHERE id=%s", (run,))
+            self.assertTrue(self.client.get(f"/api/tasks/{run}").json()["can_retry_resume"])
+            response = self.client.post(f"/api/tasks/{run}/retry?resume=true")
+            self.assertEqual(response.status_code, 202, response.text)
+            with app.state.database.connect() as conn:
+                row = conn.execute("SELECT * FROM run WHERE id=%s", (run,)).fetchone()
+                self.assertEqual((row["attempt"], row["config"]), (attempt, config))
+                self.assertTrue(row["resume_checkpoint"].endswith("/checkpoint-2"))
+
+    def test_failed_final_step_and_damaged_snapshot_cannot_resume(self):
+        import os
+        for step in (10, 3):
+            vid = self.checkpoint(step)
+            with app.state.database.connect() as conn:
+                row = catalog.version(conn, vid, self.owner, internal=True)
+                run = row["source_run_id"]
+                conn.execute("UPDATE run SET status='failed' WHERE id=%s", (run,))
+            if step == 3:
+                (Path(os.environ["ARTIFACT_ROOT"]) / row["storage_path"] / "optimizer.pt").unlink()
+            self.assertFalse(self.client.get(f"/api/tasks/{run}").json()["can_retry_resume"])
+            self.assertFalse(self.client.get(f"/api/asset-versions/{vid}").json()["can_full_resume"])
+            self.assertEqual(self.client.post(f"/api/tasks/{run}/retry?resume=true").status_code, 409)
+            self.assertEqual(self.client.post("/api/tasks", json={"stage":"sft","resume_checkpoint_id":vid}).status_code, 422)
+            self.assertEqual(self.client.post(f"/api/tasks/{run}/retry?resume=false").status_code, 202)
+
     def test_experiment_summary_and_consumer_context(self):
         source = self.client.post('/api/datasets', content=b'{"text":"hello"}\n').json()['version_id']
         queue = self.client.post('/api/experiments', json={'name': 'queue name'}).json()['id']
@@ -172,6 +219,39 @@ class HandoffTests(unittest.TestCase):
         self.assertIn('attachment', response.headers['content-disposition'])
         self.login('outsider')
         self.assertEqual(self.client.get(f'/api/asset-versions/{checkpoint}/download').status_code, 404)
+
+    def test_bpe_model_download_preserves_token_ids_and_logits(self):
+        import torch
+        from tempfile import TemporaryDirectory
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from test_model_import import ModelImportTests
+        from traincloud.model_import import unpack_model
+        from traincloud.official_examples import bundle, publish
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            example, files = bundle("nano-gpt")
+            original = root / publish(root, example, files)
+            archive = ModelImportTests().make_archive(root, files)
+            uploaded = self.client.post("/api/models", content=archive.read_bytes())
+            self.assertEqual(uploaded.status_code, 201, uploaded.text)
+            response = self.client.get(f'/api/asset-versions/{uploaded.json()["version_id"]}/download')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.post("/api/models", content=response.content).status_code, 201)
+            archive.write_bytes(response.content)
+            restored = root / "restored"
+            restored.mkdir()
+            unpack_model(archive, restored)
+
+            def predict(path):
+                ids = AutoTokenizer.from_pretrained(path, local_files_only=True).encode("Hello, cloud!")
+                model = AutoModelForCausalLM.from_pretrained(path, local_files_only=True).eval()
+                with torch.inference_mode():
+                    return ids, model(torch.tensor([ids])).logits
+
+            ids, expected = predict(original)
+            actual_ids, actual = predict(restored)
+            self.assertEqual(ids, actual_ids)
+            torch.testing.assert_close(actual, expected)
 
     def test_invalid_promotions_filters_and_missing_download(self):
         import os

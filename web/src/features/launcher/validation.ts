@@ -27,9 +27,9 @@ export function validatePromptTemplate(stage: Stage, config: Config) {
 
 export function invalidSplit(stage: Stage, config: Config) {
   if (stage !== 'prepare-data') return false;
-  const validation = Number(config.validation_fraction ?? 0.1);
-  const test = Number(config.test_fraction ?? 0.1);
-  return !(validation >= 0 && test >= 0 && validation + test < 1);
+  const { validation_fraction: validation = 0.1, test_fraction: test = 0.1 } = config;
+  return !(typeof validation === 'number' && typeof test === 'number' &&
+    validation >= 0 && test >= 0 && validation + test < 1);
 }
 
 // An omitted length is resolved by the worker against the actual model.
@@ -46,6 +46,20 @@ export function grpoBudgetError(config: Config, limits?: Record<string, number>,
   const prompt = asNumber(config.max_prompt_length) ?? (context ? Math.min(256, context - completion) : 1);
   if (completion >= max || prompt + completion > max)
     return `提示词长度与生成长度合计不能超过 ${max} 个 Token，请调整 GRPO 生成参数。`;
+  if (!Array.isArray(config.rewards) || !config.rewards.length || config.rewards.length > 8)
+    return '请配置 1 至 8 个奖励函数。';
+  let nonzero = false;
+  for (const reward of config.rewards) {
+    if (!isRecord(reward)) return '请检查奖励配置。';
+    const { weight = 1, target_field: target = 'target' } = reward;
+    if (!Number.isFinite(weight)) return '奖励权重须为有限数值。';
+    if (weight !== 0) nonzero = true;
+    if (reward.type === 'exact_match' && (typeof target !== 'string' || !target.trim()))
+      return '请填写精确匹配的目标字段。';
+    if (reward.type === 'python' && (typeof reward.plugin_id !== 'string' || !reward.plugin_id.trim()))
+      return '请填写奖励插件 ID。';
+  }
+  if (!nonzero) return '至少一个奖励权重须非零。';
   return '';
 }
 

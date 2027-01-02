@@ -99,6 +99,8 @@ function PrepareDataResult({ result }: { result: Record<string, unknown> }) {
 
   return (
     <div className="result-stack">
+      {Array.isArray(result.warnings) && result.warnings.map((warning, index) =>
+        typeof warning === 'string' && <div role="status" className="alert alert-warning" key={index}>{warning}</div>)}
       <div className="stat-grid">
         <div className="stat-card">
           <span className="stat-label">可用样本总数</span>

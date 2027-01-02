@@ -46,6 +46,11 @@ class StaticCpuTests(unittest.TestCase):
         self.assertEqual(pod["volumes"][0]["nfs"], {"server": "master", "path": "/shared"})
         self.assertEqual(pod["volumes"][1]["configMap"]["name"], "tc-code-123")
         self.assertTrue(pod["containers"][0]["volumeMounts"][1]["readOnly"])
+        os.environ["TRAINCLOUD_CODE_MAP"] = "tc-src-rev-0,tc-src-rev-1"
+        pod = training_job(uuid4(), 1, "pretrain", job_settings(),
+                           TaskResources(cpu_cores=1, memory_mib=2048, disk_mib=4096))["spec"]["template"]["spec"]
+        self.assertEqual(pod["volumes"][1]["projected"]["sources"],
+                         [{"configMap":{"name": "tc-src-rev-0"}}, {"configMap":{"name": "tc-src-rev-1"}}])
 
     def test_fail_fast_for_unsafe_placement_or_incomplete_storage(self):
         for invalid in ({"CPU_NODE_SELECTOR": "{}"}, {"TRAIN_DEVICE": "invalid"},

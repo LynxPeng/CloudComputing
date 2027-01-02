@@ -10,7 +10,7 @@ from numbers import Real
 
 from traincloud.artifacts import write_json
 from traincloud.evaluation_config import evaluation_options, metric_source
-from traincloud.model_import import MODEL_FILE
+from traincloud.model_import import model_files
 from traincloud.prepare_model import dataset_for, dimension
 from traincloud.training import budget, select_model
 from traincloud.training_samples import causal_samples, load_causal_tokenizer, load_rows, text_field
@@ -129,9 +129,8 @@ def evaluate(root, output, request):
     package = output / "model.tar.gz"
     pending = package.with_suffix(".tmp")
     with tarfile.open(pending, "w:gz") as archive:
-        for item in sorted(model_path.iterdir()):
-            if item.is_file() and not item.is_symlink() and MODEL_FILE.fullmatch(item.name):
-                archive.add(item, arcname=f"model/{item.name}")
+        for item in model_files(model_path):
+            archive.add(item, arcname=f"model/{item.name}")
         archive.add(report, arcname="report.json")
     pending.replace(package)
     return {"export": package.relative_to(root).as_posix(), "report": report.relative_to(root).as_posix(), **summary}

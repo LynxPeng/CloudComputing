@@ -55,6 +55,32 @@ jobs:
           HF_HUB_OFFLINE: '1'
         run: python tests/verify_training_worker.py
 
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build standalone images and verify offline worker hand-off
+        run: |
+          for image in control-plane data-worker training-worker web; do
+            docker build -f containers/$image.Dockerfile -t traincloud/$image:check \
+              --build-arg BASE_IMAGE=python:3.11-slim --build-arg INSTALL_CPU_TORCH=true .
+          done
+          docker run --rm --network none traincloud/control-plane:check python -c 'import traincloud.api, traincloud.controller'
+          docker run --rm --network none --add-host traincloud-api:127.0.0.1 traincloud/web:check nginx -t
+          shared=$(mktemp -d)
+          sudo chown 10001:10001 "$shared"
+          for stage in prepare train; do
+            image=data-worker
+            if [[ $stage == train ]]; then image=training-worker; fi
+            docker run --rm --network none "traincloud/$image:check" --help
+            docker run --rm --network none -v "$shared:/artifacts" -v "$PWD/tests:/checks:ro" \
+              -e PYTHONPATH=/app -e TRAIN_DEVICE=cpu --entrypoint python "traincloud/$image:check" \
+              /checks/verify_worker_images.py "$stage"
+          done
+
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -155,7 +181,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [backend, frontend, apifox, apifox-team]
+    needs: [backend, frontend, images, apifox, apifox-team]
     runs-on: ubuntu-24.04
     environment: beijing
     concurrency:

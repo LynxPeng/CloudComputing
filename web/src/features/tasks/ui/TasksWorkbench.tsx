@@ -330,6 +330,8 @@ export function TasksWorkbench({
                       {trainingStage && (
                         <Button
                           icon={<PlayCircleOutlined />}
+                          disabled={taskDetail.can_retry_resume === false}
+                          title={taskDetail.can_retry_resume === false ? '没有可继续训练的完整检查点，请重新运行。' : undefined}
                           loading={taskActionMutation.isPending}
                           onClick={() => void act('retry?resume=true', '已提交断点恢复请求。')}
                         >

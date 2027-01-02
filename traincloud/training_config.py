@@ -123,26 +123,14 @@ class GRPOTraining(CommonTraining):
     epsilon_high: float | None = Field(None, gt=0, lt=1)
     scale_rewards: Literal['group', 'batch', 'none'] = 'group'
     loss_type: Literal['grpo', 'bnpo', 'dr_grpo', 'dapo'] = 'grpo'
-    rewards: list[dict] = Field(default_factory=list, max_length=8)
+    rewards: list[dict] = Field(min_length=1, max_length=8)
 
     @model_validator(mode='after')
     def generation_batch(self):
         if self.batch_size * self.gradient_accumulation % self.num_generations:
             raise ValueError('batch_size * gradient_accumulation must be divisible by num_generations')
-        if 'rewards' in self.model_fields_set:
-            if not self.rewards:
-                raise ValueError('Specify one to eight reward functions')
-            for reward in self.rewards:
-                allowed = {'type', 'weight'}
-                kind = reward.get('type')
-                if kind == 'exact_match':
-                    allowed.add('target_field')
-                elif kind == 'python':
-                    allowed.update({'plugin_id', 'function', 'parameters'})
-                elif kind != 'unique_characters':
-                    raise ValueError(f'Unknown reward type: {kind}')
-                if set(reward) - allowed:
-                    raise ValueError(f'Unsupported {kind} reward parameters: {sorted(set(reward)-allowed)}')
+        from traincloud.rewards import validate_rewards
+        validate_rewards(self.rewards)
         return self
 
 

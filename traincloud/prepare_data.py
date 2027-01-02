@@ -3,7 +3,6 @@
 import hashlib
 import io
 import json
-import math
 import os
 import random
 import re
@@ -96,19 +95,34 @@ def verified_blocks(path, digest):
         raise ValueError("Dataset checksum mismatch")
 
 
+def data_options(config):
+    """Shared admission and execution contract, also usable in the small data image."""
+    unknown = config.keys() - {"fields", "trim", "shuffle", "deduplicate", "seed",
+                               "validation_fraction", "test_fraction"}
+    if unknown:
+        raise ValueError(f"Unknown prepare-data options: {', '.join(sorted(unknown))}")
+    for key in ("shuffle", "trim", "deduplicate"):
+        if key in config and type(config[key]) is not bool:
+            raise ValueError(f"{key} must be a boolean")
+    if type(config.get("seed", 42)) is not int:
+        raise ValueError("seed must be an integer")
+    fields = config.get("fields", {"text": "text"})
+    if not isinstance(fields, dict) or not fields or not all(
+        isinstance(key, str) and key.strip() and isinstance(value, str) and value.strip() for key, value in fields.items()
+    ):
+        raise ValueError("fields must map output field names to input field names")
+    validation = config.get("validation_fraction", 0.1)
+    test = config.get("test_fraction", 0.1)
+    if any(type(f) not in (float, int) or not 0 <= f < 1 for f in (validation, test)) or validation + test >= 1:
+        raise ValueError("validation_fraction and test_fraction must be nonnegative numbers with sum < 1")
+    return fields, validation, test
+
+
 def prepare_data(root: Path, output: Path, config: dict, asset: dict | None) -> dict:
     if not asset or "id" not in asset or "path" not in asset:
         raise ValueError("prepare-data requires a registered source dataset version")
     asset_id = UUID(asset["id"])
-    fields = config.get("fields", {"text": "text"})
-    if not isinstance(fields, dict) or not fields or not all(
-        isinstance(key, str) and key and isinstance(value, str) and value for key, value in fields.items()
-    ):
-        raise ValueError("fields must map output field names to input field names")
-    validation = float(config.get("validation_fraction", 0.1))
-    test = float(config.get("test_fraction", 0.1))
-    if not (math.isfinite(validation + test) and 0 <= validation and 0 <= test and validation + test < 1):
-        raise ValueError("Split fractions must be nonnegative and sum to less than one")
+    fields, validation, test = data_options(config)
 
     if asset["path"].startswith("hdfs-private/"):
         rows, digest, fmt = private_rows(asset, fields)
@@ -200,4 +214,8 @@ def split_rows(db, rows, output, config, fields, validation, test, source_format
         with (output / f"{split}.jsonl").open("w", encoding="utf-8", newline="\n") as file:
             for index in records:
                 file.write(db.execute("SELECT content FROM samples WHERE rowid=?", (index,)).fetchone()[0] + "\n")
-    return {"counts": {name: len(rows) for name, rows in splits.items()}, "removed": removed, "preview": preview}
+    result = {"counts": {name: len(rows) for name, rows in splits.items()}, "removed": removed, "preview": preview}
+    empty = [key for key, fraction in (("validation", validation), ("test", test)) if fraction and not splits[key]]
+    if empty:
+        result["warnings"] = [f"划分后为空的分集：{', '.join(empty)}，请增加样本或调整划分比例。"]
+    return result

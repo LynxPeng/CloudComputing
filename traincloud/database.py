@@ -203,15 +203,7 @@ class Database:
             if run["attempt"] >= 999999:
                 raise ValueError("This task has reached the supported attempt count")
             tenancy.settle(connection, run_id, run["status"])
-            checkpoint = None
-            if resume:
-                published = connection.execute(
-                    """SELECT storage_path FROM asset_version WHERE source_run_id = %s AND format = 'checkpoint'
-                       ORDER BY source_attempt DESC, step DESC LIMIT 1""", (run_id,),
-                ).fetchone()
-                if not published:
-                    raise ValueError("No registered checkpoint is available. Choose a fresh retry.")
-                checkpoint = published["storage_path"]
+            checkpoint = catalog.retry_checkpoint(connection, run) if resume else None
             connection.execute(
                 """INSERT INTO run_attempt (run_id, attempt, status, job_uid, message, result, resume_checkpoint)
                    SELECT id, attempt, status, job_uid, message, result, resume_checkpoint FROM run WHERE id = %s

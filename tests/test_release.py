@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 import hashlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,7 +13,52 @@ from deploy.ci import package_release, receive
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_large_revision_projects_all_code_and_separates_examples(self):
+        _, code, _ = receive.unpack(self.bundle({"traincloud/large.py":"a"*600000,
+                                                 "traincloud/more.py":"b"*600000,
+                                                 "traincloud/_example_data.py":"c"*500000}), b"pinned")
+        parts = receive.code_parts(self.sha, code)
+        self.assertEqual(len(parts), 3)
+        self.assertEqual({k:v for part in parts.values() for k,v in part.items()}, code)
+        for part in parts.values():
+            self.assertLessEqual(sum(len(x.encode()) for x in part.values()), 900000)
+        for service in ("api","controller"):
+            prev = {"metadata": {}, "spec": {"volumes": [], "containers": [{"name": service, "volumeMounts": []}]}}
+            template = receive.template(prev, service, self.sha, list(parts))
+            spec = template["spec"]
+            maps = [s["configMap"]["name"] for s in spec["volumes"][0]["projected"]["sources"]]
+            self.assertEqual(maps, [name for name in parts if service=="api" or "_example_data.py" not in parts[name]])
+            if service=="controller":
+                self.assertEqual(spec["containers"][0]["env"][-1]["value"], ",".join(maps))
+            self.assertEqual(receive.template(template, service, self.sha, list(parts)),template)
+        with self.assertRaises(ValueError):
+            receive.unpack(self.bundle({"traincloud/large.py":"大"*300001}), b"pinned")
+
     sha = "1" * 40
+
+    def test_existing_maps_must_be_immutable_and_match_every_file(self):
+        maps = {}
+
+        def kubectl(*args, body=None):
+            if args[0] == "get":
+                return json.dumps(maps[args[2]]) if args[2] in maps else ""
+            self.assertEqual(args[0], "create")
+            name = body["metadata"]["name"]
+            self.assertNotIn(name, maps)
+            maps[name] = body
+
+        code = {"api.py": "大" * 300000, "worker.py": "worker", "_example_data.py": "examples"}
+        with tempfile.TemporaryDirectory() as root, patch.object(receive, "ROOT", Path(root)), \
+                patch.object(receive, "kubectl", side_effect=kubectl):
+            names = receive.save_release(self.sha, code, {})
+            self.assertEqual(names, list(maps))
+            self.assertEqual(len(maps), 3)
+            self.assertEqual(names, receive.save_release(self.sha, dict(reversed(list(code.items()))), {}))
+            with self.assertRaisesRegex(ValueError, "different code"):
+                receive.save_release(self.sha, {**code, "worker.py": "changed"}, {})
+            maps[names[-1]]["immutable"] = False
+            with self.assertRaisesRegex(ValueError, "different code"):
+                receive.save_release(self.sha, code, {})
 
     def bundle(self, extra=None):
         files = {"REVISION": self.sha, "RUNTIME": "pinned", "web/dist/index.html": "web",
@@ -111,7 +157,7 @@ class ReleaseTests(unittest.TestCase):
 
         with patch.object(receive, "current", side_effect=live.get), \
              patch.object(receive, "patch", side_effect=apply), \
-             patch.object(receive, "wait"), patch.object(receive, "save_release", return_value="tc-code"), \
+             patch.object(receive, "wait"), patch.object(receive, "save_release", return_value=["tc-code"]), \
              patch.object(receive, "health", side_effect=RuntimeError("unhealthy")):
             with self.assertRaisesRegex(RuntimeError, "unhealthy"):
                 receive.deploy(self.sha, {}, {})

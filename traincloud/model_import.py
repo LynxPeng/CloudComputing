@@ -41,16 +41,30 @@ def unpack_model(archive_path, destination):
             with source, (destination / name.name).open("xb") as output:
                 shutil.copyfileobj(source, output)
             written.add(name.name)
-    if "config.json" not in written or not any(name.endswith(".safetensors") for name in written):
-        raise ValueError("Model archive must contain config.json and safetensors weights")
-    if not {"tokenizer.json", "tokenizer.model", "vocab.json", "vocab.txt"} & written:
-        raise ValueError("Model archive must contain tokenizer files")
-    if "model.safetensors.index.json" in written:
+    model_files(destination)
+
+
+def model_files(directory, *, initialized=True):
+    """One portable file contract for uploads, published weights, downloads and exports."""
+    files = sorted(p for p in directory.iterdir() if MODEL_FILE.fullmatch(p.name)
+                   and not p.is_symlink() and p.is_file() and p.stat().st_size)
+    names = {p.name for p in files}
+    if "config.json" not in names or not {"tokenizer.json", "tokenizer.model", "vocab.json", "vocab.txt"} & names:
+        raise ValueError("Model requires config.json and tokenizer files")
+    if not initialized:
+        return files
+    index_path = directory / "model.safetensors.index.json"
+    if index_path.is_symlink() or (index_path.exists() and index_path.name not in names):
+        raise ValueError("Invalid safetensors shard index")
+    if index_path.name in names:
         try:
-            index = json.loads((destination / "model.safetensors.index.json").read_text(encoding="utf-8"))
+            index = json.loads(index_path.read_text(encoding="utf-8"))
             shards = set(index["weight_map"].values())
         except (AttributeError, TypeError, KeyError, ValueError) as error:
             raise ValueError("Invalid safetensors shard index") from error
-        if not shards or not all(isinstance(shard, str) and shard.endswith(".safetensors") and shard in written
+        if not shards or not all(isinstance(shard, str) and shard.endswith(".safetensors") and shard in names
                                 for shard in shards):
             raise ValueError("Safetensors index references files outside the model bundle")
+    elif "model.safetensors" not in names:
+        raise ValueError("Model requires safetensors weights or a complete shard index")
+    return files

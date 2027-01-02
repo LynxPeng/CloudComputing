@@ -128,6 +128,7 @@ export type TaskListItem = {
 };
 
 export type TaskDetail = Run & {
+  can_retry_resume?: boolean;
   owner_id: string;
   experiment_id: string | null;
   position: number;

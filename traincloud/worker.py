@@ -10,11 +10,9 @@ from pathlib import Path
 from uuid import UUID
 
 from traincloud.artifacts import run_directory, write_json
+from traincloud.output_validation import commit_output
 from traincloud.prepare_data import prepare_data
 from traincloud.prepare_model import prepare_model
-from traincloud.training import run_training
-from traincloud.grpo import run_grpo
-from traincloud.evaluation import evaluate
 from traincloud.tracking import archive_run
 
 
@@ -75,16 +73,20 @@ def execute(root, run_id, attempt, stage):
         result = prepare_model(root, directory, request["config"], inputs.get("dataset"))
     elif stage in {"pretrain", "continue-pretrain", "sft"}:
         from traincloud.distributed import process_group
+        from traincloud.training import run_training
         with process_group(directory, request["config"].get("workers", 1)) as rank:
             result = run_training(root, directory, request)
             if rank:
                 return
     elif stage == "grpo":
+        from traincloud.grpo import run_grpo
         result = run_grpo(root, directory, request)
     elif stage == "evaluate":
+        from traincloud.evaluation import evaluate
         result = evaluate(root, directory, request)
     else:
         raise ValueError(f"Unknown worker stage {stage}")
+    commit_output(root, directory, stage, request["config"], result, inputs)
     try:
         tracking_id = archive_run(root, directory, run_id, attempt, request, result)
         if tracking_id:

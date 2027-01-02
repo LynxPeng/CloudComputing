@@ -147,6 +147,15 @@ CREATE TABLE IF NOT EXISTS run (
 CREATE INDEX IF NOT EXISTS run_by_status ON run (status, created_at);
 CREATE INDEX IF NOT EXISTS run_by_owner ON run (owner_id, created_at DESC, id DESC);
 
+-- At most one outstanding reconciliation delay per task. Never delay cancellation.
+CREATE TABLE IF NOT EXISTS reconcile_retry (
+    run_id UUID PRIMARY KEY REFERENCES run(id) ON DELETE CASCADE,
+    attempt INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    failures INTEGER NOT NULL,
+    next_at TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS run_attempt (
     run_id UUID NOT NULL REFERENCES run(id),
     attempt INTEGER NOT NULL,

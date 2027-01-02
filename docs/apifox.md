@@ -109,6 +109,8 @@ python tests/functional/run.py --cloud
 
 推送或手动运行 `main` 时，独立的 `apifox-team` 作业在隔离的本机服务上执行全部 8 个团队场景。团队场景需为登录、后续请求和退出指定对应的 `X-TrainCloud-Portal`。新建任务需使用 `config.shape`，原始指标按 `next_cursor` 向后翻页。在 Actions 日志中搜索 `Scenario` 查看每个场景的请求数和断言数。两个 Apifox 作业都通过才允许发布。
 
+七阶段成功用例中的 GRPO 必须显式提供奖励，例如 `"config":{"rewards":[{"type":"unique_characters"}]}`。仓库集合覆盖省略奖励、权重全零和非法数据划分的 422。团队场景与仓库集合分开维护，合入前核对团队的批量请求和[恢复条件](frontend-backend-handoff.md#任务准入和恢复2027-01-02)。
+
 在 GitHub 仓库 Settings → Environments → `apifox-ci` 中仅允许 `main` 分支，并将访问令牌保存为环境密钥 `APIFOX_ACCESS_TOKEN`。PR 不使用此密钥。密钥缺失或登录失败时，团队场景作业会失败。轮换时优先使用仅有测试所需权限的 CI 账号。
 
 测试使用预置训练任务和模型文件验证接口与持久化。另一个 `backend` 作业用 CPU 真实执行[七阶段微型训练](../tests/verify_training_worker.py)，检查恢复权重、GRPO 更新、评估和导出重载。外部邮件投递、Hub 实际下载、Kubernetes 调度、GPU 并发及 MLflow 归档需在对应环境做[集群验收](../README.md#自动回归与集群验收)。

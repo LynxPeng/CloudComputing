@@ -268,8 +268,9 @@ class TenantTests(unittest.TestCase):
     def test_uncertain_creation_keeps_one_reservation_and_missing_end_is_not_charged(self):
         task = self.submit()
         self.batch.create_namespaced_job.side_effect = ApiException(status=504)
-        with self.assertRaises(ApiException):
-            self.controller.reconcile(task)
+        self.controller.reconcile(task)
+        with self.controller.db.connect() as conn:
+            conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (task,))
         self.assertEqual(self.bill()["occupied"]["max_tasks"], 1)
         self.observe_job(task, Obj(terminated=None, running=Obj(started_at=datetime.now(timezone.utc))))
         self.controller.reconcile(task)
@@ -279,6 +280,92 @@ class TenantTests(unittest.TestCase):
         self.controller.reconcile(task)
         self.assertEqual(self.bill()["occupied"]["max_tasks"], 0)
         self.assertIsNone(self.bill()["items"][0]["credits"])
+
+    def test_transient_output_read_failure_recovers_once_after_restart(self):
+        from traincloud.worker import execute
+        task = self.submit()
+        self.controller.reconcile(task)
+        result = execute(self.controller.root, task, 1, "prepare-data")
+        self.assertIn("validation", result["warnings"][0])
+        self.observe_job(task, Obj(terminated=None, running=None))
+        self.core.list_namespaced_pod.return_value.items = []
+        self.batch.read_namespaced_job.return_value.status.conditions = [Obj(type="Complete", status="True")]
+        with patch("traincloud.controller.verify_output", side_effect=OSError("volume unavailable")):
+            self.controller.reconcile(task)
+        self.assertFalse(self.client.get(f"/api/tasks/{task}").json()["outputs"])
+        restarted = Controller(app.state.database, self.batch, self.core, self.controller.settings,
+                               self.controller.root, ["prepare-data"])
+        self.assertEqual(self.bill()["occupied"]["max_tasks"], 1)
+        with self.controller.db.connect() as conn:
+            conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (task,))
+        restarted.tick(lambda: False)
+        restarted.reconcile(task)
+        detail = self.client.get(f"/api/tasks/{task}").json()
+        self.assertEqual(detail["status"], "succeeded", detail)
+        self.assertEqual(len(detail["outputs"]), 1)
+        self.assertEqual(self.bill()["total"], 1)
+        self.assertEqual(self.bill()["occupied"]["max_tasks"], 0)
+        self.batch.create_namespaced_job.assert_called_once()
+
+    def test_unwritable_volume_does_not_leave_a_permanent_reservation(self):
+        task = self.submit()
+        with patch("traincloud.controller.write_json", side_effect=OSError("read only")):
+            for _ in range(3):
+                with self.controller.db.connect() as conn:
+                    conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (task,))
+                self.controller.reconcile(task)
+        self.batch.create_namespaced_job.assert_not_called()
+        self.assertEqual(self.bill()["occupied"]["max_tasks"], 0)
+        self.assertEqual(self.bill()["items"][0]["status"], "failed")
+
+    def test_repeated_denial_is_bounded_and_releases_reservation(self):
+        task = self.submit()
+        other = self.submit()
+        self.batch.create_namespaced_job.side_effect = ApiException(status=403)
+        self.controller.reconcile(task)
+        self.controller.reconcile(task)
+        self.assertEqual(self.batch.create_namespaced_job.call_count, 1)
+        self.assertIn("403", self.client.get(f"/api/tasks/{task}").json()["message"])
+        self.controller = Controller(app.state.database, self.batch, self.core, self.controller.settings,
+                                     self.controller.root, ["prepare-data"])
+        for _ in range(2):
+            with self.controller.db.connect() as conn:
+                conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (task,))
+            self.controller.reconcile(task)
+        self.assertEqual(self.bill()["items"][0]["status"], "failed")
+        self.assertEqual(self.bill()["occupied"]["max_tasks"], 0)
+        self.batch.create_namespaced_job.side_effect = None
+        self.controller.reconcile(other)
+        self.assertEqual(self.client.get(f"/api/tasks/{other}").json()["status"], "submitted")
+
+    def test_connection_loss_checks_existing_job_and_keeps_the_reservation(self):
+        task = self.submit()
+        self.batch.create_namespaced_job.side_effect = TimeoutError("no response")
+        self.controller.reconcile(task)
+        self.assertEqual(self.bill()["occupied"]["max_tasks"], 1)
+        with self.controller.db.connect() as conn:
+            conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (task,))
+        self.observe_job(task, Obj(terminated=None, running=Obj(started_at=datetime.now(timezone.utc))))
+        self.controller.reconcile(task)
+        self.assertEqual(self.client.get(f"/api/tasks/{task}").json()["status"], "running")
+        self.batch.create_namespaced_job.assert_called_once()
+        self.assertEqual(self.bill()["total"], 1)
+
+    def test_throttling_recovers_or_can_be_canceled_during_backoff(self):
+        task = self.submit()
+        self.batch.create_namespaced_job.side_effect = ApiException(status=429)
+        self.controller.reconcile(task)
+        self.client.post(f"/api/tasks/{task}/cancel").raise_for_status()
+        self.controller.tick(lambda: False)
+        self.assertEqual(self.bill()["occupied"]["max_tasks"], 0)
+        task = self.submit()
+        self.controller.reconcile(task)
+        with self.controller.db.connect() as conn:
+            conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (task,))
+        self.batch.create_namespaced_job.side_effect = None
+        self.controller.reconcile(task)
+        self.assertEqual(self.client.get(f"/api/tasks/{task}").json()["status"], "submitted")
+        self.assertEqual(self.bill()["total"], 2)
 
     def test_rejected_job_releases_quota_and_policy_audit_is_attributed(self):
         task = self.submit()

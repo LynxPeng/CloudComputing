@@ -197,7 +197,9 @@ def training_job(run_id: UUID, attempt: int, stage: str, settings: JobSettings,
             pod["volumes"] = [{"name": "artifacts", "nfs": {"server": settings.nfs_server,
                                                             "path": settings.nfs_path}}]
         if settings.code_map:
-            pod["volumes"].append({"name": "release-code", "configMap": {"name": settings.code_map}})
+            sources = [{"configMap": {"name": name}} for name in settings.code_map.split(",")]
+            volume = sources[0] if len(sources) == 1 else {"projected": {"sources": sources}}
+            pod["volumes"].append({"name": "release-code", **volume})
             container["volumeMounts"].append({"name": "release-code", "mountPath": "/app/traincloud",
                                               "readOnly": True})
     if gpu and settings.runtime_class:

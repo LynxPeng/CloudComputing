@@ -89,6 +89,69 @@ class ExperimentGraphTests(unittest.TestCase):
         self.assertEqual(self.client.put(self.path + "/tasks/" + b, json=self.task).status_code, 409)
         self.assertEqual([t["status"] for t in self.detail()["tasks"]], ["waiting"] * 2)
 
+    def test_missing_bundle_never_publishes_or_unblocks_consumers(self):
+        from types import SimpleNamespace as Obj
+        from traincloud.artifacts import run_directory, write_json
+        parent = self.add()
+        child = self.add(stage="evaluate", inputs={"model": {"task_id": parent}, "dataset": self.data})
+        self.start()
+        self.reconcile(parent)
+        directory = run_directory(self.controller.root, UUID(parent), 1)
+        write_json(directory / "result.json", {"model": (directory / "model").relative_to(self.controller.root).as_posix()})
+        self.batch.read_namespaced_job.side_effect = None
+        self.batch.read_namespaced_job.return_value = Obj(
+            metadata=Obj(uid="uid", labels={"traincloud.io/run":parent}),
+            status=Obj(conditions=[Obj(type="Complete", status="True")]))
+        self.controller.core.list_namespaced_pod.return_value.items = []
+        self.reconcile(parent)
+        self.assertEqual(self.detail()["tasks"][0]["status"], "running")
+        for _ in range(2):
+            with self.db.connect() as conn:
+                conn.execute("UPDATE reconcile_retry SET next_at=now() WHERE run_id=%s", (parent,))
+            self.reconcile(parent)
+        self.reconcile(child)
+        self.assertEqual([t["status"] for t in self.detail()["tasks"]], ["failed", "blocked"])
+        self.assertFalse(self.client.get("/api/tasks/" + parent).json()["outputs"])
+        self.assertEqual(self.client.get("/api/billing").json()["occupied"]["max_tasks"], 0)
+
+    def test_invalid_grpo_rolls_back_batch_and_edit(self):
+        item = {**self.task, "stage": "grpo"}
+        self.assertEqual(self.client.post("/api/tasks", json=item).status_code, 422)
+        extreme = self.client.post("/api/tasks", headers={"Content-Type": "application/json"},
+                                   content='{"stage":"grpo","config":{"rewards":[{"type":"exact_match","weight":1e400}]}}')
+        self.assertEqual(extreme.status_code, 422, extreme.text)
+        for path in (self.path + "/batch", "/api/experiments"):
+            body = {"tasks": [self.task, item]}
+            if path == "/api/experiments":
+                body["name"] = "invalid"
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 422, response.text)
+            self.assertIn("rewards", response.text)
+            self.assertIn(1, response.json()["detail"][0]["loc"])
+        self.assertFalse(self.detail()["tasks"])
+        config = {"rewards": [{"type": "unique_characters"}]}
+        key = self.add(stage="grpo", config=config)
+        self.assertEqual(self.client.put(self.path + "/tasks/" + key, json=item).status_code, 422)
+        self.assertEqual(self.detail()["tasks"][0]["config"], config)
+
+    def test_grpo_python_entry_is_authorized_and_checked_before_batch_insert(self):
+        self.enterContext(patch.dict(os.environ, ALLOW_PYTHON_REWARDS="true"))
+        self.login("admin")
+        plugin = self.client.post("/api/rewards", json={
+            "source": "raise RuntimeError('must not execute at admission')\ndef score(**kwargs): return []"})
+        self.assertEqual(plugin.status_code, 201, plugin.text)
+        spec = {"type": "python", "plugin_id": plugin.json()["plugin_id"]}
+        item = {**self.task, "stage": "grpo", "config": {"rewards": [spec]}}
+        result = self.client.post("/api/experiments", json={"name": "check", "tasks": [self.task, item]})
+        self.assertEqual(result.status_code, 422, result.text)
+        self.assertIn("tasks[1]", result.text)
+        self.assertIn("rewards[0]", result.text)
+        spec["function"] = "score"
+        created = self.client.post("/api/tasks", json=item)
+        self.assertEqual(created.status_code, 202, created.text)
+        self.login("owner")
+        self.assertEqual(self.client.post("/api/tasks", json=item).status_code, 403)
+
     def test_fan_out_join_and_capacity_reservations(self):
         a = self.add(config={"learning_rate": .0001})
         b = self.add(config={"learning_rate": .0002}, resources={**self.task["resources"], "cpu_cores": 2})
