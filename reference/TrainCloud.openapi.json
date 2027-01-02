@@ -2751,7 +2751,6 @@
     "/api/tasks/{task_id}": {
       "get": {
         "summary": "Task Detail",
-          "description": "失败或取消的训练任务返回 can_retry_resume，表示最新登记快照当前是否能完整恢复。",
         "operationId": "task_detail_api_tasks__task_id__get",
         "parameters": [
           {
@@ -2803,7 +2802,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。message 提示等待 Kueue 准入。成功任务按配置返回 result.distributed 各节点步数和参数摘要、result.hdfs 各分集路径、字节数及摘要。训练结果含实际训练方法与可训练参数量。评估结果含 primary_metric、higher_is_better、metrics、sample_only、available_samples 和可选 baseline。基准另含 metrics.subjects 分科结果，GSM8K 提供 unparsed 数量。"
+        "description": "查询任务状态、执行次数、配置、输入版本、上游任务及已登记的产物。失败或取消的训练任务返回 can_retry_resume，表示最新登记快照当前是否能完整恢复。message 提示等待 Kueue 准入。成功任务按配置返回 result.distributed 各节点步数和参数摘要、result.hdfs 各分集路径、字节数及摘要。训练结果含实际训练方法与可训练参数量。评估结果含 primary_metric、higher_is_better、metrics、sample_only、available_samples 和可选 baseline。基准另含 metrics.subjects 分科结果，GSM8K 提供 unparsed 数量。"
       }
     },
     "/api/experiments/{experiment_id}/tasks": {
@@ -3792,7 +3791,6 @@
     "/api/tasks/{task_id}/retry": {
       "post": {
         "summary": "Retry",
-        "description": "resume=true 要求最新登记的检查点完整且有剩余训练步数，否则返回 409。resume=false 重新开始。",
         "operationId": "retry_api_tasks__run_id__retry_post",
         "parameters": [
           {
@@ -3869,7 +3867,7 @@
         "tags": [
           "训练任务"
         ],
-        "description": "仅任务所有者可重试失败或已取消的任务。自动重新检查受阻的后继任务，独立分支保持原状态。每次执行单独结算。"
+        "description": "仅任务所有者可重试失败或已取消的任务。resume=true 要求最新登记的检查点完整且有剩余训练步数，否则返回 409。resume=false 重新开始。自动重新检查受阻的后继任务，独立分支保持原状态。每次执行单独结算。"
       }
     },
     "/api/tasks/{task_id}/metrics": {
